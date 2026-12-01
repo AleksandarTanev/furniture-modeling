@@ -9,6 +9,10 @@
   <data name="Width"><value>Width</value></data>
   <data name="Height"><value>Height</value></data>
   <data name="Depth"><value>Depth</value></data>
+  <data name="Shelves"><value>Shelves</value></data>
+  <data name="Doors"><value>Doors</value></data>
+  <data name="Undo"><value>Undo</value></data>
+  <data name="Redo"><value>Redo</value></data>
   <data name="ShowDoors"><value>Show doors</value></data>
   <data name="ZoomToFit"><value>Zoom to fit</value></data>
   <data name="ColumnNumber"><value>No.</value></data>
@@ -23,12 +27,12 @@
   <data name="PartShelf"><value>Shelf</value></data>
   <data name="PartDoor"><value>Door</value></data>
   <data name="PartBack"><value>Back</value></data>
-  <data name="ErrorNotANumber"><value>Enter a number for width, height and depth.</value></data>
+  <data name="ErrorNotANumber"><value>Enter a number.</value></data>
   <data name="ErrorWidthTooSmall"><value>The width is too small for this cabinet.</value></data>
   <data name="ErrorHeightTooSmall"><value>The height is too small for this cabinet.</value></data>
   <data name="ErrorDepthTooSmall"><value>The depth is too small for this cabinet.</value></data>
   <data name="ErrorTooLarge"><value>Sizes can be at most {0} mm.</value></data>
   <data name="ErrorTooPrecise"><value>Sizes must be in steps of {0} mm.</value></data>
-  <data name="ErrorInvalidCount"><value>The number of shelves or doors is invalid.</value></data>
+  <data name="ErrorInvalidCount"><value>Enter a whole number, 0 or more.</value></data>
   <data name="ShowingLastValid"><value>The last valid cabinet is shown.</value></data>
 </root>

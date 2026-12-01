@@ -23,15 +23,33 @@
                 <Style TargetType="TextBox">
                     <Setter Property="Margin" Value="0,2,0,10" />
                     <Setter Property="Padding" Value="4" />
+                    <Setter Property="IsUndoEnabled" Value="False" />
+                    <EventSetter Event="GotFocus" Handler="OnFieldGotFocus" />
+                    <EventSetter Event="LostFocus" Handler="OnFieldLostFocus" />
                 </Style>
             </StackPanel.Resources>
+            <UniformGrid Columns="2" Margin="0,0,0,16">
+                <Button AutomationProperties.AutomationId="Undo" Content="{r:Loc Undo}" Command="{Binding UndoCommand}"
+                        ToolTip="Ctrl+Z" Focusable="False" Padding="8,4" Margin="0,0,4,0" />
+                <Button AutomationProperties.AutomationId="Redo" Content="{r:Loc Redo}" Command="{Binding RedoCommand}"
+                        ToolTip="Ctrl+Y" Focusable="False" Padding="8,4" Margin="4,0,0,0" />
+            </UniformGrid>
             <TextBlock Text="{r:Loc CabinetHeading}" FontWeight="SemiBold" Margin="0,0,0,12" />
             <TextBlock Text="{r:Loc Width}" />
-            <TextBox AutomationProperties.AutomationId="Width" Text="{Binding Width, UpdateSourceTrigger=PropertyChanged}" />
+            <TextBox AutomationProperties.AutomationId="Width" DataContext="{Binding Width}"
+                     Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
             <TextBlock Text="{r:Loc Height}" />
-            <TextBox AutomationProperties.AutomationId="Height" Text="{Binding Height, UpdateSourceTrigger=PropertyChanged}" />
+            <TextBox AutomationProperties.AutomationId="Height" DataContext="{Binding Height}"
+                     Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
             <TextBlock Text="{r:Loc Depth}" />
-            <TextBox AutomationProperties.AutomationId="Depth" Text="{Binding Depth, UpdateSourceTrigger=PropertyChanged}" />
+            <TextBox AutomationProperties.AutomationId="Depth" DataContext="{Binding Depth}"
+                     Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
+            <TextBlock Text="{r:Loc Shelves}" />
+            <TextBox AutomationProperties.AutomationId="Shelves" DataContext="{Binding Shelves}"
+                     Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
+            <TextBlock Text="{r:Loc Doors}" />
+            <TextBox AutomationProperties.AutomationId="Doors" DataContext="{Binding Doors}"
+                     Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
             <CheckBox AutomationProperties.AutomationId="ShowDoors" Content="{r:Loc ShowDoors}"
                       IsChecked="{Binding ShowDoors}" Margin="0,4,0,12" />
             <Button AutomationProperties.AutomationId="ZoomToFit" Content="{r:Loc ZoomToFit}"

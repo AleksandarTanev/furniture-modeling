@@ -23,7 +23,7 @@ internal readonly record struct CabinetLayout(
             : RoundDown((p.Width - 2 * s.DoorMargin - (p.DoorCount - 1) * s.DoorGap) / p.DoorCount);
 
         return new CabinetLayout(
-            ShelfOpening: RoundDown((innerHeight - p.ShelfCount * t) / (p.ShelfCount + 1)),
+            ShelfOpening: RoundDown((innerHeight - p.ShelfCount * t) / (p.ShelfCount + 1m)),
             Side: new(p.Height, p.Depth),
             TopBottom: new(innerWidth, p.Depth),
             Shelf: new(innerWidth - s.ShelfWidthClearance, p.Depth - s.ShelfDepthReduction),

@@ -2,7 +2,7 @@
 
 This file records the order of work and its progress. What to build, and why, is in the design document, `FurnitureProgram_Design.md`. Section numbers below refer to that document.
 
-**Current step: 1.1**
+**Current step: 1.1.** Implemented, waits for the user to try it.
 
 ## Approach
 
@@ -152,3 +152,7 @@ P2 and P3 features are planned after version 1.0, according to what the workshop
 | 2026-12-01 | Assumption, accepted with phase 0: sizes are in steps of 0.1 mm and calculated sizes round down. Doors that do not divide evenly leave the remainder at the right margin |
 | 2026-12-01 | Assumption, accepted with phase 0: width, height and depth are at most 5000 mm |
 | 2026-12-01 | Stop point A passed: the user accepted phase 0 and the technology |
+| 2026-12-01 | One visit to a field is one undo step. Leaving a field with invalid text restores the last valid value |
+| 2026-12-01 | History stores immutable states, not reverse operations. View settings (show doors, camera) are not in the history |
+| 2026-12-01 | Undo with invalid text in a field first discards that text, as a step of its own |
+| 2026-12-01 | Commit locally after each step. Push only when the user asks |

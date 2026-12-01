@@ -1,7 +1,9 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Furniture.App.Resources;
 using Furniture.Core.Cabinets;
+using Furniture.Core.Editing;
 using Furniture.Core.Parts;
 
 namespace Furniture.App.ViewModels;
@@ -11,16 +13,10 @@ public sealed record PartRowViewModel(
 
 public sealed partial class MainViewModel : ObservableObject
 {
-    private readonly WorkshopStandards _standards = WorkshopStandards.Default;
+    private readonly CabinetDocument _document =
+        new(new CabinetParameters(800m, 720m, 560m), WorkshopStandards.Default);
 
-    [ObservableProperty]
-    private string _width = "800";
-
-    [ObservableProperty]
-    private string _height = "720";
-
-    [ObservableProperty]
-    private string _depth = "560";
+    private readonly FieldViewModel[] _fields;
 
     [ObservableProperty]
     private bool _showDoors = true;
@@ -34,44 +30,91 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private string _errorMessage = "";
 
-    public MainViewModel() => Update();
-
-    partial void OnWidthChanged(string value) => Update();
-
-    partial void OnHeightChanged(string value) => Update();
-
-    partial void OnDepthChanged(string value) => Update();
-
-    private void Update()
+    public MainViewModel()
     {
-        if (!TryParse(Width, out var w) || !TryParse(Height, out var h) || !TryParse(Depth, out var d))
-        {
-            ShowError(Text.Get("ErrorNotANumber"));
-            return;
-        }
+        Width = SizeField(p => p.Width, v => new SetWidth(v));
+        Height = SizeField(p => p.Height, v => new SetHeight(v));
+        Depth = SizeField(p => p.Depth, v => new SetDepth(v));
+        Shelves = CountField(p => p.ShelfCount, v => new SetShelfCount(v));
+        Doors = CountField(p => p.DoorCount, v => new SetDoorCount(v));
+        _fields = [Width, Height, Depth, Shelves, Doors];
 
-        var parameters = new CabinetParameters(w, h, d);
-        if (CabinetValidator.Validate(parameters, _standards) is { } error)
-        {
-            ShowError(Describe(error));
-            return;
-        }
-
-        ErrorMessage = "";
-        Parts = CabinetBuilder.Build(parameters, _standards);
-        Rows = PartList.From(Parts, _standards).Select(ToRow).ToList();
+        _document.Changed += (_, _) => ShowCabinet();
+        ShowCabinet();
     }
 
-    private void ShowError(string message) =>
-        ErrorMessage = message + " " + Text.Get("ShowingLastValid");
+    public FieldViewModel Width { get; }
+
+    public FieldViewModel Height { get; }
+
+    public FieldViewModel Depth { get; }
+
+    public FieldViewModel Shelves { get; }
+
+    public FieldViewModel Doors { get; }
+
+    private bool HasInvalidText => _fields.Any(f => f.Error is not null);
+
+    private bool CanUndo => HasInvalidText || _document.CanUndo;
+
+    private bool CanRedo => _document.CanRedo;
+
+    /// <summary>Text that was never applied is discarded first, as a step of its own.</summary>
+    [RelayCommand(CanExecute = nameof(CanUndo))]
+    private void Undo()
+    {
+        if (!HasInvalidText) _document.Undo();
+        RestoreFields();
+    }
+
+    [RelayCommand(CanExecute = nameof(CanRedo))]
+    private void Redo()
+    {
+        _document.Redo();
+        RestoreFields();
+    }
+
+    private void RestoreFields()
+    {
+        foreach (var field in _fields) field.Restore();
+        Refresh();
+    }
+
+    private void ShowCabinet()
+    {
+        Parts = _document.Parts;
+        Rows = PartList.From(Parts, _document.Standards).Select(ToRow).ToList();
+    }
+
+    private void Refresh()
+    {
+        var error = _fields.Select(f => f.Error).FirstOrDefault(e => e is not null);
+        ErrorMessage = error is null ? "" : error + " " + Text.Get("ShowingLastValid");
+        UndoCommand.NotifyCanExecuteChanged();
+        RedoCommand.NotifyCanExecuteChanged();
+    }
+
+    private FieldViewModel SizeField(Func<CabinetParameters, decimal> read, Func<decimal, ICabinetCommand> command) =>
+        new(_document, () => Format(read(_document.Parameters)),
+            text => TryParse(text, out var value) ? Execute(command(value)) : Text.Get("ErrorNotANumber"),
+            Refresh);
+
+    private FieldViewModel CountField(Func<CabinetParameters, int> read, Func<int, ICabinetCommand> command) =>
+        new(_document, () => read(_document.Parameters).ToString(CultureInfo.CurrentCulture),
+            text => int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value)
+                ? Execute(command(value)) : Text.Get("ErrorInvalidCount"),
+            Refresh);
+
+    private string? Execute(ICabinetCommand command) =>
+        _document.Execute(command) is { } error ? Describe(error) : null;
 
     private string Describe(CabinetError error)
     {
         var text = Text.Get("Error" + error);
         return error switch
         {
-            CabinetError.TooLarge => string.Format(text, Format(_standards.MaxDimension)),
-            CabinetError.TooPrecise => string.Format(text, Format(_standards.SizeStep)),
+            CabinetError.TooLarge => string.Format(text, Format(_document.Standards.MaxDimension)),
+            CabinetError.TooPrecise => string.Format(text, Format(_document.Standards.SizeStep)),
             _ => text,
         };
     }
