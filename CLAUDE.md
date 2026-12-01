@@ -29,4 +29,5 @@ The design document is `FurnitureProgram_Design.md`, in the parent folder of thi
 - Interface text goes in `Strings.resx`.
 - Package versions go in `Directory.Packages.props`. Check the license before adding a package.
 - Use `ChoiceBox`, never `ComboBox`. Test lists and trees with the real control (see `PartTreeTests`).
+- Document every feature in `docs` in the same step, for the workshop people who use it: how, rules, limits. Correct pages whose behavior changed. Index: `docs/README.md`.
 - Build and run all tests before calling a step done.

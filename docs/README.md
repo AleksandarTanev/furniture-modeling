@@ -1,0 +1,19 @@
+# Documentation
+
+For the people in the workshop who use the program. All sizes are in millimeters.
+
+| Page | What it explains | Since step |
+|---|---|---|
+| [Cabinet](cabinet.md) | Size, doors, how parts are calculated, the part list, undo | 0.5, 1.1 |
+| [Inside](inside.md) | Shelves, dividers, exact sizes, removing boards | 1.4 |
+| [Parts](parts.md) | Selecting parts, names, materials, grain, edge bands | 1.2, 1.5 |
+| [Drilling](drilling.md) | Holes, grooves and rebates | 2.1 |
+| [View](view.md) | Views, dimensions, measuring, hiding, transparent display | 1.6c |
+| [Standards and library](standards-and-library.md) | Gaps, boards, materials, bands, your defaults | 1.7 |
+| [Files](files.md) | Saving, autosave, recovery, locks, versions | 1.3, 1.9 |
+| [Designing by prompt](furn-guide.md) | The `furn` tool | 1.9 |
+| [Instructions for an AI](furn-for-ai.md) | What an AI must read before it uses `furn` | 1.9 |
+
+## For developers
+
+Every feature has a page here, written in the same step as the feature. A page says how to use it, which rules apply and what it cannot do. When behavior changes, the page changes in the same commit. What is planned is in [IMPLEMENTATION_PLAN.md](../IMPLEMENTATION_PLAN.md).

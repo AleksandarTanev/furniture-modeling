@@ -25,8 +25,9 @@ Build in small vertical slices. Each step adds one capability through calculatio
 3. Collect the expected numbers. They come from the user, the design document or a datasheet, not from the code being tested.
 4. For calculations, write the tests first, then the code.
 5. Build, run all tests, and try the result in the app.
-6. Tick the step, update "Current step", and add any decision to the log below.
-7. Commit. Update the design document if a decision changed it.
+6. Document the feature in `docs`, and correct the pages whose behavior changed.
+7. Tick the step, update "Current step", and add any decision to the log below.
+8. Commit. Update the design document if a decision changed it.
 
 A step should fit in one session. If it does not, split it. Do not start the next step while a test is failing.
 
@@ -35,6 +36,7 @@ A step should fit in one session. If it does not, split it. Do not start the nex
 - [ ] The "done when" condition of the step is met
 - [ ] The solution builds and all tests pass
 - [ ] The user has tried it in the app, where there is something to see
+- [ ] The feature is documented in `docs` (index: `docs/README.md`): how to use it, its rules and its limits
 - [ ] This file is updated and the work is committed
 
 (This is a checklist to apply to every step. Leave it unticked.)
@@ -232,3 +234,4 @@ P2 and P3 features are planned after version 1.0, according to what the workshop
 | 2026-12-01 | Holes and grooves belong to the part like its other changes: they have permanent IDs, and parts that are drilled differently get separate rows in the part list |
 | 2026-12-01 | Project file format 5 stores holes and grooves |
 | 2026-12-01 | The plan has the step "conflicting holes" in 2.6. Until then, holes may overlap |
+| 2026-12-01 | Every feature is documented in `docs` in the same step, for the people who use the program. The pages for all features up to 2.1 were written afterwards |
