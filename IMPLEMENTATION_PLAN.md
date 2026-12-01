@@ -71,6 +71,23 @@ A step should fit in one session. If it does not, split it. Do not start the nex
 - [ ] **1.7 Libraries and standards:** materials, banding and a standards editor.
   Done when changing a gap recalculates the cabinet, and a library change does not alter a saved project.
 
+### Design by prompt
+
+The user describes a change in words, and an AI applies it to the design. The AI only chooses commands. It never calculates sizes and never edits a project file directly. The program itself keeps working fully offline.
+
+- [ ] **1.8 Stored section IDs:** sections keep their ID in the project file, so that they can be referred to from outside. Needs a new format version. Do it earlier if another step changes the format first.
+  Done when a section has the same ID after save and open, and files of every older version still open.
+- [ ] **1.9 Command-line tool:** show a project (structure, IDs, part list, materials), apply commands, export the part list. Uses `Core` and `Storage`, with machine-readable input and output.
+  Done when:
+  - an AI builds the bookcase of step 1.4 from a prompt, using only the tool and its help text, and all sizes match;
+  - several commands are applied together or not at all, and can be tried without saving;
+  - an error says what is wrong and changes nothing;
+  - a project that is open in the app is not overwritten without warning, in either direction.
+- [ ] **1.10 MCP server for the running app:** the same commands, on the project that is open.
+  Done when a prompt in Claude changes the cabinet on the screen, one prompt is one Ctrl+Z, typing in the app at the same time loses nothing, and the server accepts connections only from this computer and only after the user turns it on.
+
+A command that is added in a later step (drilling, joints, doors, drawers, room) must also be added to the tool and the server.
+
 ## Phase 2: Components and drilling
 
 - [ ] **2.1 Operations:** holes, grooves and rebates on parts.
@@ -124,6 +141,8 @@ The program can be used for production from here.
 
 ## Later
 
+- **Prompt box inside the app.** Not decided. Needs an API key, internet access and usage costs.
+
 P2 and P3 features are planned after version 1.0, according to what the workshop needs most.
 
 ## Information needed from the workshop
@@ -138,6 +157,7 @@ P2 and P3 features are planned after version 1.0, according to what the workshop
 | 3.4 | Label size and printer type | Open |
 | 4.1 | Sheet sizes, saw kerf, edge trim | Open |
 | 4.3 | CNC or cutting service, and its file format | Open |
+| 1.10 | Which AI program will be used (Claude or another), and whether a prompt box inside the app is wanted | Open |
 
 ## Decision log
 
@@ -177,3 +197,5 @@ P2 and P3 features are planned after version 1.0, according to what the workshop
 | 2026-12-01 | The materials and bands to choose from are examples until the libraries of step 1.7 |
 | 2026-12-01 | Project file format 3 stores changes of single parts and the materials and bands to choose from |
 | 2026-12-01 | In WPF, lists and trees change their selection by themselves. Use ChoiceBox instead of ComboBox, and test selection with the real control, not only the view model |
+| 2026-12-01 | Designs must be editable by AI prompt. Order: stored section IDs (1.8), command-line tool (1.9), MCP server (1.10), after the libraries of 1.7. Changes always go through the commands of `Core` |
+| 2026-12-01 | Privacy: with a cloud AI, the design data that it reads goes to the AI provider. Nothing is sent unless the user connects one |
