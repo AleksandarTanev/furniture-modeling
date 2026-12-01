@@ -1,0 +1,51 @@
+<Window x:Class="Furniture.App.Views.LibraryWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:r="clr-namespace:Furniture.App.Resources"
+        Title="{r:Loc LibraryTitle}" Width="640" Height="620" MinWidth="480" MinHeight="360"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <DockPanel Margin="16">
+        <TextBlock DockPanel.Dock="Top" Text="{r:Loc LibraryHint}" TextWrapping="Wrap" Foreground="#666666" Margin="0,0,0,12" />
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+            <Button DockPanel.Dock="Left" AutomationProperties.AutomationId="Import" Content="{r:Loc LibraryImport}"
+                    Click="OnImport" Padding="10,4" Margin="0,0,6,0" />
+            <Button DockPanel.Dock="Left" AutomationProperties.AutomationId="Export" Content="{r:Loc LibraryExport}"
+                    Click="OnExport" Padding="10,4" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button AutomationProperties.AutomationId="LibrarySave" Content="{r:Loc LibrarySave}" IsDefault="True"
+                        Click="OnSave" Padding="16,4" Margin="0,0,6,0" />
+                <Button Content="{r:Loc LibraryCancel}" IsCancel="True" Padding="16,4" />
+            </StackPanel>
+        </DockPanel>
+        <TextBlock DockPanel.Dock="Bottom" AutomationProperties.AutomationId="LibraryError" Text="{Binding ErrorMessage}"
+                   Foreground="#B00020" TextWrapping="Wrap" Margin="0,8,0,0" />
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="0,0,8,0">
+                <StackPanel.Resources>
+                    <DataTemplate x:Key="Row">
+                        <DockPanel Margin="0,0,0,4">
+                            <Button DockPanel.Dock="Right" Content="{r:Loc LibraryRemove}" Padding="8,2" Margin="8,0,0,0"
+                                    Command="{Binding DataContext.RemoveCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                    CommandParameter="{Binding}" />
+                            <CheckBox DockPanel.Dock="Right" x:Name="Grain" Content="{r:Loc LibraryGrain}" Width="70"
+                                      IsChecked="{Binding HasGrain}" VerticalAlignment="Center" Margin="8,0,0,0"
+                                      Visibility="{Binding Tag, RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
+                            <TextBlock DockPanel.Dock="Right" Text="mm" VerticalAlignment="Center" Margin="4,0,0,0" />
+                            <TextBox DockPanel.Dock="Right" Width="60" Padding="3"
+                                     Text="{Binding Thickness, UpdateSourceTrigger=PropertyChanged}" Margin="8,0,0,0" />
+                            <TextBox Padding="3" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" />
+                        </DockPanel>
+                    </DataTemplate>
+                </StackPanel.Resources>
+                <TextBlock Text="{r:Loc LibraryMaterials}" FontWeight="SemiBold" Margin="0,0,0,6" />
+                <ItemsControl ItemsSource="{Binding Materials}" ItemTemplate="{StaticResource Row}" Tag="Visible" Focusable="False" />
+                <Button AutomationProperties.AutomationId="AddMaterial" Content="{r:Loc LibraryAddMaterial}"
+                        Command="{Binding AddMaterialCommand}" HorizontalAlignment="Left" Padding="10,3" Margin="0,2,0,16" />
+                <TextBlock Text="{r:Loc LibraryBands}" FontWeight="SemiBold" Margin="0,0,0,6" />
+                <ItemsControl ItemsSource="{Binding Bands}" ItemTemplate="{StaticResource Row}" Tag="Hidden" Focusable="False" />
+                <Button AutomationProperties.AutomationId="AddBand" Content="{r:Loc LibraryAddBand}"
+                        Command="{Binding AddBandCommand}" HorizontalAlignment="Left" Padding="10,3" Margin="0,2,0,0" />
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

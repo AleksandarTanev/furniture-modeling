@@ -55,16 +55,55 @@ public sealed class ProjectStoreTests : IDisposable
         var opened = ProjectStore.Load(FilePath).ToDocument();
         Assert.Equal((document.Parameters.Width, document.Parameters.Height, document.Parameters.Depth),
             (opened.Parameters.Width, opened.Parameters.Height, opened.Parameters.Depth));
-        Assert.Equal(Describe(document.Parameters.Interior), Describe(opened.Parameters.Interior));
+        Assert.Equal(document.Parameters.Interior, opened.Parameters.Interior); // includes section IDs
         Assert.Equal(document.Standards, opened.Standards);
         Assert.Equal(document.Parts, opened.Parts); // includes IDs, numbers and positions
     }
 
-    /// <summary>The structure without section IDs, which are not stored.</summary>
-    private static string Describe(Section section) => section is Split split
-        ? $"{split.Direction}({string.Join(", ", split.Children.Select(c => $"{c.Size}:{Describe(c.Section)}"))} | "
-            + string.Join(", ", split.Separators) + ")"
-        : "space";
+    /// <summary>A file of format version 4. It must stay readable forever; never edit it.</summary>
+    private static readonly string Version4 = Version3
+        .Replace("\"formatVersion\": 3", "\"formatVersion\": 4")
+        .Replace("\"interior\": {}", """
+            "interior": {
+              "id": "00000000-0000-0000-0000-0000000000a1", "direction": "rows",
+              "children": [
+                { "id": "00000000-0000-0000-0000-0000000000a2", "size": 300 },
+                { "id": "00000000-0000-0000-0000-0000000000a3" }
+              ],
+              "separators": [{ "id": "00000000-0000-0000-0000-000000000009", "fixed": false }]
+            }
+            """);
+
+    [Fact]
+    public void Version_4_files_stay_readable()
+    {
+        WriteRaw(Version4);
+        var root = Assert.IsType<Split>(ProjectStore.Load(FilePath).Cabinet.Interior);
+        Assert.Equal(["a1", "a2", "a3"], new[] { root.Id, root.Children[0].Section.Id, root.Children[1].Section.Id }
+            .Select(id => id.Value.ToString()[^2..]));
+    }
+
+    [Theory]
+    [InlineData("0000000000a3", "0000000000a2")]
+    [InlineData("0000000000a3", "000000000000")]
+    [InlineData("\"id\": \"00000000-0000-0000-0000-0000000000a1\", ", "")]
+    [InlineData("{ \"id\": \"00000000-0000-0000-0000-0000000000a3\" }", "{}")]
+    public void Invalid_section_ids_are_rejected(string find, string replace)
+    {
+        Assert.Contains(find, Version4);
+        WriteRaw(Version4.Replace(find, replace));
+        Assert.Equal(ProjectFileError.Damaged,
+            Assert.Throws<ProjectFileException>(() => ProjectStore.Load(FilePath)).Error);
+    }
+
+    [Fact]
+    public void Sections_of_older_files_get_ids_that_stay()
+    {
+        WriteRaw(Version2);
+        var project = ProjectStore.Load(FilePath);
+        ProjectStore.Save(FilePath, project);
+        Assert.Equal(project.Cabinet.Interior, ProjectStore.Load(FilePath).Cabinet.Interior);
+    }
 
     [Fact]
     public void Changes_of_single_parts_are_identical()
@@ -446,7 +485,7 @@ public sealed class ProjectStoreTests : IDisposable
     }
 
     [Theory]
-    [InlineData("\"formatVersion\": 1", "\"formatVersion\": 4", ProjectFileError.NewerVersion)]
+    [InlineData("\"formatVersion\": 1", "\"formatVersion\": 5", ProjectFileError.NewerVersion)]
     [InlineData("\"formatVersion\": 1", "\"formatVersion\": 0", ProjectFileError.Damaged)]
     [InlineData("\"width\": 800", "\"width\": 10", ProjectFileError.Damaged)]
     [InlineData("\"width\": 800", "\"width\": 1e28", ProjectFileError.Damaged)]

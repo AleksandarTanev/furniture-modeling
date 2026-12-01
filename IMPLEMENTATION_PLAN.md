@@ -2,7 +2,7 @@
 
 This file records the order of work and its progress. What to build, and why, is in the design document, `FurnitureProgram_Design.md`. Section numbers below refer to that document.
 
-**Current step: 1.7**
+**Current step: 1.7.** Implemented (together with 1.8), waits for the user to try it.
 
 ## Approach
 
@@ -75,7 +75,7 @@ A step should fit in one session. If it does not, split it. Do not start the nex
 
 The user describes a change in words, and an AI applies it to the design. The AI only chooses commands. It never calculates sizes and never edits a project file directly. The program itself keeps working fully offline.
 
-- [ ] **1.8 Stored section IDs:** sections keep their ID in the project file, so that they can be referred to from outside. Needs a new format version. Do it earlier if another step changes the format first.
+- [x] **1.8 Stored section IDs:** sections keep their ID in the project file, so that they can be referred to from outside. Needs a new format version. Do it earlier if another step changes the format first.
   Done when a section has the same ID after save and open, and files of every older version still open.
 - [ ] **1.9 Command-line tool:** show a project (structure, IDs, part list, materials), apply commands, export the part list. Uses `Core` and `Storage`, with machine-readable input and output.
   Done when:
@@ -214,3 +214,9 @@ P2 and P3 features are planned after version 1.0, according to what the workshop
 | 2026-12-01 | If the app is running while the code is built, build with `--artifacts-path` into another folder. Never close an app that the user may be using |
 | 2026-12-01 | Step 1.6c accepted by the user |
 | 2026-12-01 | Libraries: one PC, copied to others by export and import. The example materials and gaps stay until the user enters the real ones |
+| 2026-12-01 | The standards of a project are part of its history and can be undone like the cabinet |
+| 2026-12-01 | The library (SQLite, %LocalAppData%/Furniture/library.db) holds materials, bands and the standards for new projects. A project keeps its own copy of everything it uses, so a library change never changes a project |
+| 2026-12-01 | If the library cannot be read, the program works with the examples and never writes to the library file |
+| 2026-12-01 | Two windows can use one library. A save fails if another window has changed it since, so nothing is overwritten |
+| 2026-12-01 | Project file format 4 stores section IDs (step 1.8). It has nothing to see in the app, so it was ticked on tests alone |
+| 2026-12-01 | Microsoft.Data.Sqlite 10.0.15 (MIT) |

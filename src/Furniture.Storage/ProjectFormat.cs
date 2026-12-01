@@ -12,7 +12,7 @@ namespace Furniture.Storage;
 /// </summary>
 internal static class ProjectFormat
 {
-    public const int CurrentVersion = 3;
+    public const int CurrentVersion = 4;
 
     /// <summary>Upper limits that keep a damaged file from exhausting memory or time.</summary>
     private const decimal MaxSize = 100_000m;
@@ -55,10 +55,12 @@ internal static class ProjectFormat
 
     private sealed record CabinetDto2(decimal Width, decimal Height, decimal Depth, SectionDto Interior, int Doors);
 
-    /// <summary>A space has neither children nor separators. Size is null for automatic.</summary>
+    /// <summary>
+    /// A space has neither children nor separators. Size is null for automatic. Before version 4 there was no ID.
+    /// </summary>
     private sealed record SectionDto(
         decimal? Size = null, DirectionDto? Direction = null, SectionDto[]? Children = null,
-        SeparatorDto[]? Separators = null);
+        SeparatorDto[]? Separators = null, Guid? Id = null);
 
     private sealed record SeparatorDto(Guid Id, bool Fixed);
 
@@ -111,11 +113,7 @@ internal static class ProjectFormat
             CurrentVersion,
             new CabinetDto(c.Width, c.Height, c.Depth, ToDto(c.Interior, null), c.DoorCount,
                 c.Overrides.OrderBy(o => o.Key.Value).Select(o => ToDto(o.Key, o.Value)).ToArray()),
-            new StandardsDto(
-                ToDto(s.Board), ToDto(s.BackPanel), ToDto(s.Band),
-                s.BackMargin, s.ShelfWidthClearance, s.ShelfDepthReduction, s.DoorMargin, s.DoorGap,
-                s.PreMilling, s.SizeStep, s.MaxDimension,
-                s.Materials.Select(ToDto).ToArray(), s.Bands.Select(ToDto).ToArray()),
+            ToDto(s),
             project.PartIds
                 .OrderBy(p => p.Key.Role).ThenBy(p => p.Key.Index)
                 .Select(p => new PartDto(ToDto(p.Key.Role), p.Key.Index, p.Value.Value))
@@ -137,38 +135,15 @@ internal static class ProjectFormat
             2 => Upgrade(Read<FileDto2>(json)),
             _ => Read<FileDto>(json),
         };
-        var s = file.Standards;
+        var sectionIds = ReadVersion(json) < 4 ? null : new HashSet<Guid>();
         var cabinet = new CabinetParameters(
             file.Cabinet.Width, file.Cabinet.Height, file.Cabinet.Depth, file.Cabinet.Doors)
         {
-            Interior = FromDto(file.Cabinet.Interior),
+            Interior = FromDto(file.Cabinet.Interior, sectionIds),
             Overrides = ReadChanges(file.Cabinet.Changes),
         };
         if (file.Cabinet.Interior.Size is not null) throw Invalid("interior size");
-        var standards = new WorkshopStandards
-        {
-            Board = FromDto(s.Board),
-            BackPanel = FromDto(s.BackPanel),
-            Band = FromDto(s.Band),
-            Materials = new(Limited(s.Materials).Select(FromDto)),
-            Bands = new(Limited(s.Bands).Select(FromDto)),
-            BackMargin = s.BackMargin,
-            ShelfWidthClearance = s.ShelfWidthClearance,
-            ShelfDepthReduction = s.ShelfDepthReduction,
-            DoorMargin = s.DoorMargin,
-            DoorGap = s.DoorGap,
-            PreMilling = s.PreMilling,
-            SizeStep = s.SizeStep,
-            MaxDimension = s.MaxDimension,
-        };
-
-        decimal[] positive = [s.SizeStep, s.MaxDimension];
-        decimal[] notNegative =
-        [
-            s.BackMargin, s.ShelfWidthClearance, s.ShelfDepthReduction, s.DoorMargin, s.DoorGap, s.PreMilling,
-        ];
-        if (positive.Any(v => v is <= 0 or > MaxSize) || notNegative.Any(v => v is < 0 or > MaxSize))
-            throw Invalid("standards");
+        var standards = FromDto(file.Standards);
 
         // Checked before the cabinet is built, so that a wrong count cannot create millions of parts.
         if (file.Parts.Length > MaxParts || file.Parts.Length != 5L + cabinet.DoorCount)
@@ -193,6 +168,38 @@ internal static class ProjectFormat
 
     private static PartOverrides ReadChanges(OverrideDto[] changes) =>
         new(Limited(changes).ToDictionary(c => new PartId(c.Part), FromDto));
+
+    public static string SerializeStandards(WorkshopStandards s) => JsonSerializer.Serialize(ToDto(s), Options);
+
+    public static WorkshopStandards DeserializeStandards(string json) =>
+        FromDto(JsonSerializer.Deserialize<StandardsDto>(json, Options) ?? throw Invalid("empty"));
+
+    private static StandardsDto ToDto(WorkshopStandards s) => new StandardsDto(
+            ToDto(s.Board), ToDto(s.BackPanel), ToDto(s.Band),
+            s.BackMargin, s.ShelfWidthClearance, s.ShelfDepthReduction, s.DoorMargin, s.DoorGap,
+            s.PreMilling, s.SizeStep, s.MaxDimension,
+            s.Materials.Select(ToDto).ToArray(), s.Bands.Select(ToDto).ToArray());
+
+    private static WorkshopStandards FromDto(StandardsDto s)
+    {
+        var standards = new WorkshopStandards
+        {
+            Board = FromDto(s.Board),
+            BackPanel = FromDto(s.BackPanel),
+            Band = FromDto(s.Band),
+            Materials = new(Limited(s.Materials).Select(FromDto)),
+            Bands = new(Limited(s.Bands).Select(FromDto)),
+            BackMargin = s.BackMargin,
+            ShelfWidthClearance = s.ShelfWidthClearance,
+            ShelfDepthReduction = s.ShelfDepthReduction,
+            DoorMargin = s.DoorMargin,
+            DoorGap = s.DoorGap,
+            PreMilling = s.PreMilling,
+            SizeStep = s.SizeStep,
+            MaxDimension = s.MaxDimension,
+        };
+        return StandardsValidator.IsValid(standards) ? standards : throw Invalid("standards");
+    }
 
     private static FileDto Upgrade(FileDto2 old)
     {
@@ -275,12 +282,21 @@ internal static class ProjectFormat
             size,
             split.Direction == SplitDirection.Columns ? DirectionDto.Columns : DirectionDto.Rows,
             split.Children.Select(c => ToDto(c.Section, c.Size)).ToArray(),
-            split.Separators.Select(x => new SeparatorDto(x.Id.Value, x.IsFixed)).ToArray())
-        : new SectionDto(size, null, null, null);
+            split.Separators.Select(x => new SeparatorDto(x.Id.Value, x.IsFixed)).ToArray(),
+            section.Id.Value)
+        : new SectionDto(size, Id: section.Id.Value);
 
-    private static Section FromDto(SectionDto dto)
+    /// <param name="ids">The IDs so far, or null for files of a version without IDs, which get new ones.</param>
+    private static Section FromDto(SectionDto dto, HashSet<Guid>? ids)
     {
-        if (dto is { Direction: null, Children: null, Separators: null }) return Space.New();
+        var id = SectionId.New();
+        if (ids is not null)
+        {
+            if (dto.Id is not { } stored || stored == default || !ids.Add(stored)) throw Invalid("section id");
+            id = new SectionId(stored);
+        }
+
+        if (dto is { Direction: null, Children: null, Separators: null }) return new Space(id);
         if (dto.Direction is not { } direction || dto.Children is null || dto.Separators is null
             || dto.Children.Length < 2 || dto.Separators.Length != dto.Children.Length - 1
             || dto.Separators.Length > SectionTree.MaxSeparators
@@ -288,9 +304,9 @@ internal static class ProjectFormat
             throw Invalid("section");
 
         return new Split(
-            SectionId.New(),
+            id,
             direction == DirectionDto.Columns ? SplitDirection.Columns : SplitDirection.Rows,
-            new(dto.Children.Select(c => new SplitChild(FromDto(c), c.Size))),
+            new(dto.Children.Select(c => new SplitChild(FromDto(c, ids), c.Size))),
             new(dto.Separators.Select(x => new Separator(new PartId(x.Id), x.Fixed))));
     }
 

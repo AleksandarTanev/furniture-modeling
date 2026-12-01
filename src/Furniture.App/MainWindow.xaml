@@ -24,6 +24,9 @@
             <Separator />
             <MenuItem Header="{r:Loc MenuExit}" Click="OnExit" InputGestureText="Alt+F4" />
         </MenuItem>
+        <MenuItem Header="{r:Loc MenuLibrary}" AutomationProperties.AutomationId="MenuLibrary">
+            <MenuItem Header="{r:Loc MenuEditLibrary}" AutomationProperties.AutomationId="EditLibrary" Command="{Binding EditLibraryCommand}" />
+        </MenuItem>
     </Menu>
     <Grid>
         <Grid.ColumnDefinitions>
@@ -75,6 +78,8 @@
             <Button DockPanel.Dock="Top" AutomationProperties.AutomationId="ZoomToFit" Content="{r:Loc ZoomToFit}"
                     Padding="8,4" Click="OnZoomToFit" />
             <TextBlock DockPanel.Dock="Bottom" Text="{Binding AutosaveWarning}" Foreground="#B00020" TextWrapping="Wrap" />
+            <TextBlock DockPanel.Dock="Bottom" AutomationProperties.AutomationId="Notice" Text="{Binding Notice}"
+                       Foreground="#1F5FA8" TextWrapping="Wrap" Margin="0,6,0,0" />
             <TextBlock DockPanel.Dock="Bottom" AutomationProperties.AutomationId="Error" Text="{Binding ErrorMessage}"
                        Foreground="#B00020" TextWrapping="Wrap" Margin="0,8,0,0" />
             <TextBlock DockPanel.Dock="Top" Text="{r:Loc TreeHeading}" FontWeight="SemiBold" Margin="0,14,0,6" />
@@ -120,7 +125,9 @@
             </Grid>
         </DockPanel>
 
-        <DockPanel Grid.Column="2" Margin="16">
+        <TabControl Grid.Column="2" Margin="8">
+            <TabItem Header="{r:Loc TabInside}" AutomationProperties.AutomationId="TabInside">
+        <DockPanel Margin="8">
             <TextBlock DockPanel.Dock="Top" Text="{r:Loc SectionsHeading}" FontWeight="SemiBold" />
             <TextBlock DockPanel.Dock="Top" Text="{r:Loc SectionsHint}" Foreground="#666666" Margin="0,2,0,8" />
             <Viewbox DockPanel.Dock="Top" Stretch="Uniform" Height="210">
@@ -249,6 +256,63 @@
             </StackPanel>
             </ScrollViewer>
         </DockPanel>
+            </TabItem>
+            <TabItem Header="{r:Loc TabStandards}" AutomationProperties.AutomationId="TabStandards">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel Margin="8">
+                    <StackPanel.Resources>
+                        <Style TargetType="TextBox" BasedOn="{StaticResource Field}" />
+                    </StackPanel.Resources>
+                    <TextBlock Text="{r:Loc StandardsHint}" TextWrapping="Wrap" Foreground="#666666" Margin="0,0,0,10" />
+                    <TextBlock Text="{r:Loc StandardBoard}" Margin="0,0,0,2" />
+                    <views:ChoiceBox AutomationProperties.AutomationId="Board" ItemsSource="{Binding BoardOptions}" Choice="{Binding Board}" Margin="0,0,0,8">
+                        <views:ChoiceBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock>
+                                    <Run Text="{Binding Name, Mode=OneWay}" /><Run Text=" (" /><Run Text="{Binding Thickness, Mode=OneWay, StringFormat=0.##}" /><Run Text=" mm)" />
+                                </TextBlock>
+                            </DataTemplate>
+                        </views:ChoiceBox.ItemTemplate>
+                    </views:ChoiceBox>
+                    <TextBlock Text="{r:Loc StandardBackPanel}" Margin="0,0,0,2" />
+                    <views:ChoiceBox AutomationProperties.AutomationId="BackPanel" ItemsSource="{Binding BoardOptions}" Choice="{Binding BackPanel}" Margin="0,0,0,8">
+                        <views:ChoiceBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock>
+                                    <Run Text="{Binding Name, Mode=OneWay}" /><Run Text=" (" /><Run Text="{Binding Thickness, Mode=OneWay, StringFormat=0.##}" /><Run Text=" mm)" />
+                                </TextBlock>
+                            </DataTemplate>
+                        </views:ChoiceBox.ItemTemplate>
+                    </views:ChoiceBox>
+                    <TextBlock Text="{r:Loc StandardBand}" Margin="0,0,0,2" />
+                    <views:ChoiceBox AutomationProperties.AutomationId="Band" ItemsSource="{Binding BandOptions}" Choice="{Binding Band}" Margin="0,0,0,8">
+                        <views:ChoiceBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock>
+                                    <Run Text="{Binding Name, Mode=OneWay}" /><Run Text=" (" /><Run Text="{Binding Thickness, Mode=OneWay, StringFormat=0.##}" /><Run Text=" mm)" />
+                                </TextBlock>
+                            </DataTemplate>
+                        </views:ChoiceBox.ItemTemplate>
+                    </views:ChoiceBox>
+                    <ItemsControl ItemsSource="{Binding StandardFields}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Label}" TextWrapping="Wrap" />
+                                    <TextBox AutomationProperties.AutomationId="{Binding DataContext.Id, RelativeSource={RelativeSource AncestorType=StackPanel}}" DataContext="{Binding Field}" Style="{StaticResource Field}"
+                                             Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Button AutomationProperties.AutomationId="SaveAsDefault" Content="{r:Loc StandardsSave}" Focusable="False"
+                            Command="{Binding SaveAsDefaultCommand}" Padding="8,4" Margin="0,4,0,6" />
+                    <Button AutomationProperties.AutomationId="UseDefault" Content="{r:Loc StandardsUse}" Focusable="False"
+                            Command="{Binding UseDefaultCommand}" Padding="8,4" />
+                </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
 
         <DataGrid Grid.Row="1" Grid.ColumnSpan="3" AutomationProperties.AutomationId="PartList"
                   ItemsSource="{Binding Rows}" AutoGenerateColumns="False" IsReadOnly="True"

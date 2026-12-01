@@ -10,7 +10,7 @@ namespace Furniture.Core.Editing;
 /// </summary>
 public sealed class CabinetDocument
 {
-    private sealed record State(CabinetParameters Parameters, IReadOnlyList<Part> Parts);
+    private sealed record State(CabinetParameters Parameters, WorkshopStandards Standards, IReadOnlyList<Part> Parts);
 
     private readonly Stack<State> _undo = new();
     private readonly Stack<State> _redo = new();
@@ -29,15 +29,14 @@ public sealed class CabinetDocument
         CabinetParameters parameters, WorkshopStandards standards,
         IReadOnlyDictionary<PartSlot, PartId>? partIds = null)
     {
-        Standards = standards;
-        _state = new State(parameters,
+        _state = new State(parameters, standards,
             CabinetBuilder.Build(parameters, standards, partIds is null ? null : slot => partIds[slot]));
     }
 
     /// <summary>Raised after the cabinet has changed.</summary>
     public event EventHandler? Changed;
 
-    public WorkshopStandards Standards { get; }
+    public WorkshopStandards Standards => _state.Standards;
 
     public CabinetParameters Parameters => _state.Parameters;
 
@@ -54,20 +53,56 @@ public sealed class CabinetDocument
 
     public bool CanRedo => _redo.Count > 0 && !GroupHasChanges;
 
-    private bool GroupHasChanges => _groupStart is not null && _groupStart.Parameters != Parameters;
+    private bool GroupHasChanges => _groupStart is not null && !HasContent(_groupStart, Parameters, Standards);
 
     /// <summary>Returns why the change is not possible, or null if it was made.</summary>
     public CabinetError? Execute(ICabinetCommand command)
     {
+        var start = _groupStart ?? _state;
+        return Change(() => (command.Apply(start.Parameters, start.Standards), start.Standards));
+    }
+
+    /// <summary>
+    /// Returns why the change is not possible, or null if it was made. A part with a material of its own that no
+    /// longer has the right thickness returns to the default material.
+    /// </summary>
+    public CabinetError? Execute(SetStandards command)
+    {
+        var start = _groupStart ?? _state;
+        return Change(() =>
+        {
+            if (!StandardsValidator.IsValid(command.Standards))
+                throw new CabinetCommandException(CabinetError.StandardInvalid);
+
+            var parameters = start.Parameters with { Overrides = PartOverrides.Empty };
+            if (CabinetValidator.Validate(parameters, command.Standards) is { } error)
+                throw new CabinetCommandException(error);
+
+            var ids = start.Parts.ToDictionary(p => p.Slot, p => p.Id);
+            var overrides = start.Parameters.Overrides;
+            foreach (var part in CabinetBuilder.Build(parameters, command.Standards, slot => ids[slot]))
+            {
+                var change = overrides[part.Id];
+                if (change.Material is { } material && material.Thickness != part.Material.Thickness)
+                    overrides = overrides.With(part.Id, change with { Material = null });
+            }
+
+            return (start.Parameters with { Overrides = overrides }, command.Standards);
+        });
+    }
+
+    private CabinetError? Change(Func<(CabinetParameters, WorkshopStandards)> change)
+    {
         CabinetParameters next;
+        WorkshopStandards standards;
         IReadOnlyList<Part> parts;
         try
         {
-            next = command.Apply((_groupStart ?? _state).Parameters, Standards);
-            if (CabinetValidator.Validate(next, Standards) is { } error) return error;
+            (next, standards) = change();
+            if (CabinetValidator.Validate(next, standards) is { } error) return error;
 
             if (_groupStart is null) ResetKnownIds();
-            parts = CabinetBuilder.Build(next, Standards, IdFor);
+            parts = CabinetBuilder.Build(next, standards, IdFor);
         }
         catch (CabinetCommandException e)
         {
@@ -75,14 +110,18 @@ public sealed class CabinetDocument
         }
 
         next = next with { Overrides = next.Overrides.Only(parts) };
-        if (next == Parameters) return null;
+        if (HasContent(_state, next, standards)) return null;
 
         if (_groupStart is null) Record(_state);
 
         // Typing back to where the group started is the same state, not an equal new one.
-        MoveTo(next == _groupStart?.Parameters ? _groupStart : new State(next, parts));
+        MoveTo(_groupStart is not null && HasContent(_groupStart, next, standards)
+            ? _groupStart : new State(next, standards, parts));
         return null;
     }
+
+    private static bool HasContent(State state, CabinetParameters parameters, WorkshopStandards standards) =>
+        state.Parameters == parameters && state.Standards == standards;
 
     /// <summary>The part as it would be if the user had changed nothing about it.</summary>
     public Part DefaultOf(PartId id)

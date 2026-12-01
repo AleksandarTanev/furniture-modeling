@@ -1,6 +1,7 @@
 using System.Windows;
 using Furniture.App.Resources;
 using Furniture.App.ViewModels;
+using Furniture.Core.Cabinets;
 using Furniture.Storage;
 using Microsoft.Win32;
 
@@ -41,6 +42,12 @@ public sealed class Dialogs(Window owner) : IDialogs
             FileName = suggestedName,
         };
         return dialog.ShowDialog(owner) == true ? dialog.FileName : null;
+    }
+
+    public WorkshopStandards? EditLibrary(WorkshopStandards library)
+    {
+        var window = new LibraryWindow(library) { Owner = owner };
+        return window.ShowDialog() == true ? window.Result : null;
     }
 
     public void ShowError(string message) =>

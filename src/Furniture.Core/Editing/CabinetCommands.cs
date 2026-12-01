@@ -9,6 +9,9 @@ public interface ICabinetCommand
     CabinetParameters Apply(CabinetParameters current, WorkshopStandards standards);
 }
 
+/// <summary>Replaces the standards of the project. The whole cabinet is recalculated.</summary>
+public sealed record SetStandards(WorkshopStandards Standards);
+
 public sealed record SetWidth(decimal Width) : ICabinetCommand
 {
     public CabinetParameters Apply(CabinetParameters current, WorkshopStandards standards) => current with { Width = Width };

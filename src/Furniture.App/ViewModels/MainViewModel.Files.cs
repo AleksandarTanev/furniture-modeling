@@ -92,7 +92,8 @@ public sealed partial class MainViewModel
     [RelayCommand]
     private void New()
     {
-        if (ConfirmReplace()) Show(CreateDocument(), null, saved: true);
+        if (!ConfirmReplace() || (_isLibraryUsable && !ReloadLibrary())) return;
+        Show(CreateDocument(), null, saved: true);
     }
 
     [RelayCommand]
@@ -188,6 +189,7 @@ public sealed partial class MainViewModel
         _hidden.Clear();
         if (grouping) _document.BeginGroup();
 
+        Notice = "";
         _path = path;
         _savedState = saved ? document.CurrentState : null;
         ClearRecovery();
@@ -203,9 +205,6 @@ public sealed partial class MainViewModel
 
     private void UpdateTitle() =>
         Title = $"{(IsModified ? "*" : "")}{ProjectName} - {Text.Get("AppTitle")}";
-
-    private static CabinetDocument CreateDocument() =>
-        new(new CabinetParameters(800m, 720m, 560m), WorkshopStandards.Default);
 
     private static string NameOf(string? path) =>
         path is null ? Text.Get("Untitled") : Path.GetFileNameWithoutExtension(path);

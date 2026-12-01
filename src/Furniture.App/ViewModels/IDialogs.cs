@@ -1,3 +1,5 @@
+using Furniture.Core.Cabinets;
+
 namespace Furniture.App.ViewModels;
 
 public enum SaveChoice
@@ -24,6 +26,9 @@ public interface IDialogs
     string? PickOpen();
 
     string? PickSave(string suggestedName);
+
+    /// <summary>Lets the user edit the library. Returns null if it was cancelled.</summary>
+    WorkshopStandards? EditLibrary(WorkshopStandards library);
 
     void ShowError(string message);
 }

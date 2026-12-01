@@ -1,5 +1,6 @@
 using System.IO;
 using Furniture.App.ViewModels;
+using Furniture.Core.Cabinets;
 using Furniture.Core.Parts;
 using Furniture.Storage;
 using Xunit;
@@ -35,6 +36,10 @@ public sealed class FakeDialogs : IDialogs
     public string? PickOpen() => Path;
 
     public string? PickSave(string suggestedName) => Path;
+
+    public Func<WorkshopStandards, WorkshopStandards>? EditedLibrary { get; set; }
+
+    public WorkshopStandards? EditLibrary(WorkshopStandards library) => EditedLibrary?.Invoke(library);
 
     public void ShowError(string message) => Errors.Add(message);
 }

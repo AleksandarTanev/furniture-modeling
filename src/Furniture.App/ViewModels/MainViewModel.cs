@@ -17,7 +17,7 @@ public sealed partial class MainViewModel : ObservableObject
 {
     private readonly IDialogs _dialogs;
     private readonly RecoveryStore _recovery;
-    private CabinetDocument _document = CreateDocument();
+    private CabinetDocument _document;
 
     private readonly FieldViewModel[] _fields;
 
@@ -33,10 +33,14 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private string _errorMessage = "";
 
-    public MainViewModel(IDialogs dialogs, RecoveryStore recovery)
+    /// <param name="library">The library. By default, examples that are not kept.</param>
+    public MainViewModel(IDialogs dialogs, RecoveryStore recovery, ILibraryStore? library = null)
     {
         _dialogs = dialogs;
         _recovery = recovery;
+        _libraryStore = library ?? new MemoryLibraryStore();
+        LoadLibrary();
+        _document = CreateDocument();
         _savedState = _document.CurrentState;
         _selectedSection = Interior.Id;
         Width = SizeField(p => p.Width, v => new SetWidth(v));
@@ -47,7 +51,8 @@ public sealed partial class MainViewModel : ObservableObject
         SectionSize = CreateSectionSizeField();
         PartName = CreatePartNameField();
         Doors = CountField(p => p.DoorCount, v => new SetDoorCount(v));
-        _fields = [Width, Height, Depth, Doors, Shelves, Dividers, SectionSize, PartName];
+        CreateStandardFields();
+        _fields = [Width, Height, Depth, Doors, Shelves, Dividers, SectionSize, PartName, .. StandardFields.Select(f => f.Field)];
 
         _document.Changed += OnDocumentChanged;
         ShowCabinet();
@@ -78,6 +83,7 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanUndo))]
     private void Undo()
     {
+        Notice = "";
         if (HasInvalidText) _document.RevertGroup();
         else _document.Undo();
         RestoreFields();
@@ -86,6 +92,7 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanRedo))]
     private void Redo()
     {
+        Notice = "";
         _document.Redo();
         RestoreFields();
     }
@@ -104,6 +111,7 @@ public sealed partial class MainViewModel : ObservableObject
         Rows = PartList.From(Parts, _document.Standards).Select(ToRow).ToList();
         ShowSections();
         ShowViewOfCabinet();
+        ShowStandards();
     }
 
     private void Refresh()
@@ -151,10 +159,10 @@ public sealed partial class MainViewModel : ObservableObject
 
     private static string Format(PanelSize size) => $"{Format(size.Length)} × {Format(size.Width)}";
 
-    private static string Format(decimal value) => value.ToString("0.##", CultureInfo.CurrentCulture);
+    internal static string Format(decimal value) => value.ToString("0.##", CultureInfo.CurrentCulture);
 
     /// <summary>Accepts both comma and point as decimal separator, and no thousands separators.</summary>
-    private static bool TryParse(string text, out decimal value) =>
+    internal static bool TryParse(string text, out decimal value) =>
         decimal.TryParse(
             text.Replace(',', '.'),
             NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingSign

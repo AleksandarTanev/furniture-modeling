@@ -24,6 +24,7 @@ public enum CabinetError
     NameTooLong,
     MaterialThickness,
     PartTooSmall,
+    StandardInvalid,
 }
 
 public static class CabinetValidator

@@ -1,0 +1,401 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Media;
+using Furniture.App.ViewModels;
+using Furniture.App.Views;
+using Furniture.Core.Cabinets;
+using Furniture.Core.Parts;
+using Furniture.Storage;
+using Xunit;
+
+namespace Furniture.App.Tests;
+
+public sealed class StandardsEditingTests : IDisposable
+{
+    private readonly string _folder = Directory.CreateTempSubdirectory("furniture-test-").FullName;
+    private readonly FakeDialogs _dialogs = new();
+    private readonly MemoryLibraryStore _library = new();
+    private readonly MainViewModel _vm;
+
+    public StandardsEditingTests() => _vm = Start();
+
+    public void Dispose() => Directory.Delete(_folder, recursive: true);
+
+    private MainViewModel Start(ILibraryStore? library = null) =>
+        new(_dialogs, new RecoveryStore(Path.Combine(_folder, "recovery")), library ?? _library);
+
+    private FieldViewModel Field(string id) => _vm.StandardFields.Single(f => f.Id == id).Field;
+
+    private Part Of(PartRole role, int index = 0) => _vm.Parts.Single(p => p.Slot == new PartSlot(role, index));
+
+    private static Material Find(MainViewModel vm, string name) => vm.BoardOptions.Single(m => m.Name == name);
+
+    private static void Visit(FieldViewModel field, params string[] texts)
+    {
+        field.BeginEdit();
+        foreach (var text in texts) field.Text = text;
+        field.EndEdit();
+    }
+
+    private void AddToLibrary(params Material[] materials)
+    {
+        var library = _library.Load();
+        _library.Save(library.Standards with { Materials = new(library.Standards.Materials.Concat(materials)) }, library.Version);
+    }
+
+    private static readonly Material Board16 = new("Board 16", 16m, true);
+
+    [Fact]
+    public void Changing_a_gap_recalculates_the_cabinet_and_can_be_undone()
+    {
+        Visit(Field("DoorGap"), "5");
+        Assert.Contains(_vm.Rows, r => r.Finished == "716 × 395.5");
+        Assert.True(_vm.IsModified);
+        _vm.UndoCommand.Execute(null);
+        Assert.Equal("3", Field("DoorGap").Text);
+        Assert.Contains(_vm.Rows, r => r.Finished == "716 × 396.5");
+        Assert.False(_vm.IsModified);
+    }
+
+    public static TheoryData<string> FieldIds =>
+        new("DoorGap", "DoorMargin", "ShelfWidthClearance", "ShelfDepthReduction", "BackMargin", "PreMilling");
+
+    [Theory]
+    [MemberData(nameof(FieldIds))]
+    public void Every_field_changes_exactly_its_own_rule(string id)
+    {
+        Visit(Field(id), "7");
+        Assert.Equal("7", Field(id).Text);
+        Assert.Equal(1, _vm.StandardFields.Count(f => f.Field.Text == "7"));
+        _vm.UndoCommand.Execute(null);
+        Assert.False(_vm.IsModified);
+    }
+
+    [Fact]
+    public void Typing_is_one_step_and_invalid_text_returns_to_the_old_value()
+    {
+        Visit(Field("DoorGap"), "1", "12");
+        _vm.UndoCommand.Execute(null);
+        Assert.Equal("3", Field("DoorGap").Text);
+        Visit(Field("DoorGap"), "1", "x");
+        Assert.Equal("3", Field("DoorGap").Text);
+        Field("DoorGap").Text = "-1";
+        Assert.StartsWith("Values must be", _vm.ErrorMessage);
+    }
+
+    [Fact]
+    public void Another_board_recalculates_everything()
+    {
+        AddToLibrary(Board16);
+        var vm = Start();
+        vm.Board = Find(vm, "Board 16");
+        Assert.Contains(vm.Rows, r => (r.Name, r.Finished, r.Thickness) == ("Top / bottom", "768 × 560", "16"));
+        vm.UndoCommand.Execute(null);
+        Assert.Equal("Board 18", vm.Board!.Name);
+    }
+
+    [Fact]
+    public void Parts_that_lose_their_material_are_named()
+    {
+        AddToLibrary(Board16);
+        var vm = Start();
+        vm.SelectPart(vm.Parts[0].Id);
+        vm.PartMaterial = vm.MaterialOptions.Single(m => m.Name == "Oak 18");
+        vm.Board = Find(vm, "Board 16");
+        Assert.Equal("Back to the default material, because the thickness changed: Left side.", vm.Notice);
+        vm.UndoCommand.Execute(null);
+        Assert.Equal("Oak 18", vm.Parts[0].Material.Name);
+        Assert.Equal("", vm.Notice);
+    }
+
+    [Fact]
+    public void Changing_the_library_never_changes_the_open_project_or_a_saved_one()
+    {
+        _dialogs.Path = Path.Combine(_folder, "a.furn");
+        _vm.SaveCommand.Execute(null);
+        var parts = _vm.Parts;
+        _dialogs.EditedLibrary = s => s with
+        {
+            Board = s.Board with { Thickness = 25m }, DoorGap = 9m,
+            Materials = new([new Material("Other", 25m, false)]), Bands = new([]),
+        };
+        _vm.EditLibraryCommand.Execute(null);
+        Assert.Equal(9m, _library.Load().Standards.DoorGap);
+        Assert.Same(parts, _vm.Parts);
+        Assert.False(_vm.IsModified);
+
+        var other = Start();
+        other.OpenCommand.Execute(null);
+        Assert.Equal(parts, other.Parts);
+        Assert.Contains(other.BoardOptions, m => m.Name == "Oak 18"); // the project kept its list
+        Assert.Contains(other.BoardOptions, m => m.Name == "Other");  // and can use the new one
+    }
+
+    [Fact]
+    public void New_projects_use_the_library()
+    {
+        _dialogs.EditedLibrary = s => s with { DoorGap = 9m };
+        _vm.EditLibraryCommand.Execute(null);
+        _vm.NewCommand.Execute(null);
+        Assert.Equal("9", Field("DoorGap").Text);
+        Assert.False(_vm.IsModified);
+    }
+
+    [Fact]
+    public void Cancelling_the_library_changes_nothing()
+    {
+        _vm.EditLibraryCommand.Execute(null);
+        Assert.Equal(0, _library.Load().Version);
+    }
+
+    [Fact]
+    public void The_rules_of_a_project_can_become_the_default()
+    {
+        Visit(Field("DoorGap"), "5");
+        _vm.SaveAsDefaultCommand.Execute(null);
+        Assert.Equal(5m, _library.Load().Standards.DoorGap);
+        Assert.Equal(WorkshopStandards.Default.Materials, _library.Load().Standards.Materials);
+        Assert.Equal("5", Start().StandardFields.Single(f => f.Id == "DoorGap").Field.Text);
+    }
+
+    [Fact]
+    public void The_default_can_be_applied_to_a_project_and_undone()
+    {
+        Visit(Field("DoorGap"), "5");
+        _vm.UseDefaultCommand.Execute(null);
+        Assert.Equal("3", Field("DoorGap").Text);
+        _vm.UndoCommand.Execute(null);
+        Assert.Equal("5", Field("DoorGap").Text);
+    }
+
+    [Fact]
+    public void A_change_by_another_program_is_used_and_not_overwritten()
+    {
+        AddToLibrary(Board16);
+        Visit(Field("DoorGap"), "5");
+        _vm.SaveAsDefaultCommand.Execute(null);
+        Assert.Contains(Board16, _library.Load().Standards.Materials);
+        Assert.Equal(5m, _library.Load().Standards.DoorGap);
+        Assert.Empty(_dialogs.Errors);
+    }
+
+    [Fact]
+    public void Editing_starts_from_the_library_as_it_is_now()
+    {
+        AddToLibrary(Board16);
+        _dialogs.EditedLibrary = s => s with { DoorGap = 9m };
+        _vm.EditLibraryCommand.Execute(null);
+        Assert.Contains(Board16, _library.Load().Standards.Materials);
+        Assert.Equal(9m, _library.Load().Standards.DoorGap);
+        Assert.Empty(_dialogs.Errors);
+    }
+
+    [Fact]
+    public void A_new_project_uses_the_library_as_it_is_now()
+    {
+        AddToLibrary(Board16);
+        _vm.NewCommand.Execute(null);
+        Assert.Contains(_vm.BoardOptions, m => m == Board16);
+    }
+
+    [Fact]
+    public void Using_the_default_uses_the_library_as_it_is_now()
+    {
+        var library = _library.Load();
+        _library.Save(library.Standards with { DoorGap = 9m }, library.Version);
+        _vm.UseDefaultCommand.Execute(null);
+        Assert.Equal("9", Field("DoorGap").Text);
+    }
+
+    [Fact]
+    public void Using_the_default_keeps_the_materials_of_the_project()
+    {
+        var library = _library.Load();
+        _library.Save(library.Standards with { Materials = new([]), Bands = new([]), DoorGap = 9m }, library.Version);
+        _vm.UseDefaultCommand.Execute(null);
+        Assert.Contains(_vm.BoardOptions, m => m.Name == "Oak 18");
+        Assert.Contains(_vm.BandOptions, b => b.Name == "Band 2");
+    }
+
+    [Fact]
+    public void A_conflict_while_saving_is_reported_and_changes_nothing()
+    {
+        _dialogs.EditedLibrary = s =>
+        {
+            AddToLibrary(Board16); // another window saves while this one is being edited
+            return s with { DoorGap = 9m };
+        };
+        _vm.EditLibraryCommand.Execute(null);
+        Assert.Single(_dialogs.Errors);
+        Assert.Equal(3m, _library.Load().Standards.DoorGap);
+        Assert.Contains(Board16, _library.Load().Standards.Materials);
+    }
+
+    private sealed class BrokenLibrary(LibraryError error) : ILibraryStore
+    {
+        public Library Load() => throw new LibraryException(error);
+
+        public Library Save(WorkshopStandards standards, long expectedVersion) => throw new InvalidOperationException();
+    }
+
+    [Theory]
+    [InlineData(LibraryError.Unavailable)]
+    [InlineData(LibraryError.NewerVersion)]
+    public void Without_a_usable_library_the_program_still_works(LibraryError error)
+    {
+        var vm = Start(new BrokenLibrary(error));
+        Assert.NotEqual("", vm.Notice);
+        Assert.Contains(vm.Rows, r => r.Finished == "716 × 396.5");
+        Assert.False(vm.EditLibraryCommand.CanExecute(null));
+        Assert.False(vm.SaveAsDefaultCommand.CanExecute(null));
+        Visit(vm.Width, "900");
+        Assert.Equal("900", vm.Width.Text);
+    }
+
+    [Fact]
+    public void Standards_survive_save_and_open()
+    {
+        AddToLibrary(Board16);
+        var vm = Start();
+        vm.Board = Find(vm, "Board 16");
+        _dialogs.Path = Path.Combine(_folder, "a.furn");
+        vm.SaveCommand.Execute(null);
+        _vm.OpenCommand.Execute(null);
+        Assert.Equal(Board16, _vm.Board);
+        Assert.Equal(vm.Parts, _vm.Parts);
+    }
+
+    // --- The editor of the library
+
+    private static LibraryViewModel Edit(WorkshopStandards? library = null) => new(library ?? WorkshopStandards.Default);
+
+    [Fact]
+    public void An_unchanged_library_is_identical() =>
+        Assert.Equal(WorkshopStandards.Default, Edit().GetResult());
+
+    [Fact]
+    public void Materials_and_bands_can_be_added_changed_and_removed()
+    {
+        var editor = Edit();
+        editor.AddMaterialCommand.Execute(null);
+        (editor.Materials[^1].Name, editor.Materials[^1].Thickness, editor.Materials[^1].HasGrain) = (" Beech ", "19,5", true);
+        editor.RemoveCommand.Execute(editor.Materials.Single(m => m.Name == "Oak 18"));
+        editor.AddBandCommand.Execute(null);
+        (editor.Bands[^1].Name, editor.Bands[^1].Thickness) = ("Band 3", "3");
+        editor.RemoveCommand.Execute(editor.Bands[0]);
+
+        var result = editor.GetResult()!;
+        Assert.Equal(["Board 18", "Back 3", "White 18", "White 3", "Beech"], result.Materials.Select(m => m.Name));
+        Assert.Equal(new Material("Beech", 19.5m, true), result.Materials[4]);
+        Assert.Equal(["Band 0.4", "Band 2", "Band 3"], result.Bands.Select(b => b.Name));
+    }
+
+    [Fact]
+    public void The_rules_follow_a_changed_material()
+    {
+        var editor = Edit();
+        (editor.Materials[0].Name, editor.Materials[0].Thickness) = ("Egger 18.4", "18.4");
+        editor.Bands[0].Thickness = "0.8";
+        var result = editor.GetResult()!;
+        Assert.Equal(new Material("Egger 18.4", 18.4m, true), result.Board);
+        Assert.Equal(new EdgeBand("Band 1", 0.8m), result.Band);
+        Assert.Equal(WorkshopStandards.Default.BackPanel, result.BackPanel);
+    }
+
+    [Theory]
+    [InlineData("", "18", "Every item needs a name")]
+    [InlineData("back 3", "18", "\"Back 3\" is there twice")]
+    [InlineData("X", "0", "The thickness of \"X\"")]
+    [InlineData("X", "abc", "The thickness of \"X\"")]
+    [InlineData("X", "101", "The thickness of \"X\"")]
+    [InlineData("X", "1.234", "The thickness of \"X\"")]
+    public void Invalid_rows_are_explained(string name, string thickness, string error)
+    {
+        var editor = Edit();
+        (editor.Materials[0].Name, editor.Materials[0].Thickness) = (name, thickness);
+        Assert.Null(editor.GetResult());
+        Assert.StartsWith(error, editor.ErrorMessage);
+    }
+
+    [Fact]
+    public void Export_and_import_copy_a_library_to_another_PC()
+    {
+        var file = Path.Combine(_folder, "a.furnlib");
+        var source = WorkshopStandards.Default with
+        {
+            DoorGap = 5m,
+            Materials = new([new Material("board 18", 18.4m, false), new Material("Beech", 19m, true)]),
+        };
+        Edit(source).Export(file);
+        var editor = Edit();
+        editor.Import(file);
+        var result = editor.GetResult()!;
+        Assert.Equal(5m, result.DoorGap);
+        Assert.Equal(new Material("board 18", 18.4m, false), result.Materials[0]); // replaced
+        Assert.Equal("Beech", result.Materials[^1].Name);                          // added
+        Assert.Contains(result.Materials, m => m.Name == "Oak 18");                // kept
+    }
+
+    [Fact]
+    public void A_bad_import_changes_nothing()
+    {
+        var file = Path.Combine(_folder, "a.furnlib");
+        File.WriteAllText(file, "x");
+        var editor = Edit();
+        editor.Import(file);
+        Assert.NotEqual("", editor.ErrorMessage);
+        Assert.Equal(WorkshopStandards.Default, editor.GetResult());
+        editor.Import(Path.Combine(_folder, "missing.furnlib"));
+        Assert.NotEqual("", editor.ErrorMessage);
+    }
+
+    // --- With the real controls
+
+    [Fact]
+    public void The_library_window_shows_and_edits_every_row() => Ui.Run(_ =>
+    {
+        var window = new LibraryWindow(WorkshopStandards.Default)
+        {
+            Left = -5000, Top = -5000, ShowActivated = false, WindowStartupLocation = WindowStartupLocation.Manual,
+        };
+        window.Show();
+        Ui.Pump();
+        var boxes = Descendants<TextBox>(window).ToList();
+        Assert.Equal(16, boxes.Count); // 5 materials and 3 bands, name and thickness each
+        boxes.Single(b => b.Text == "Oak 18").Text = "Oak 19";
+        Assert.Equal("Oak 19", ((LibraryViewModel)window.DataContext).GetResult()!.Materials[3].Name);
+        Descendants<Button>(window).First(b => (string)b.Content == "Remove").Command.Execute(
+            Descendants<Button>(window).First(b => (string)b.Content == "Remove").CommandParameter);
+        Ui.Pump();
+        Assert.Equal(14, Descendants<TextBox>(window).Count());
+        window.Close();
+    });
+
+    [Fact]
+    public void A_board_can_be_chosen_in_the_real_list() => Ui.Run(vm =>
+    {
+        var box = new ChoiceBox { DataContext = vm };
+        box.SetBinding(ItemsControl.ItemsSourceProperty, new Binding(nameof(vm.BoardOptions)));
+        box.SetBinding(ChoiceBox.ChoiceProperty, new Binding(nameof(vm.Board)));
+        Ui.Pump();
+        box.SelectedItem = Find(vm, "Oak 18");
+        Ui.Pump();
+        Assert.Equal("Oak 18", vm.Parts[0].Material.Name);
+        vm.UndoCommand.Execute(null);
+        Ui.Pump();
+        Assert.Equal("Board 18", ((Material)box.SelectedItem).Name);
+        Assert.False(vm.UndoCommand.CanExecute(null));
+    });
+
+    private static IEnumerable<T> Descendants<T>(DependencyObject root) where T : DependencyObject
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is T match) yield return match;
+            foreach (var inner in Descendants<T>(child)) yield return inner;
+        }
+    }
+}

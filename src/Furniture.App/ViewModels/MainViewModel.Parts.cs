@@ -174,7 +174,7 @@ public sealed partial class MainViewModel
             PartCut = Format(CutSizeCalculator.Calculate(part.Size, part.Banding, _document.Standards.PreMilling));
             CanSetGrain = part.Material.HasGrain;
 
-            var materials = _document.Standards.Materials
+            var materials = _document.Standards.Materials.Concat(_library.Standards.Materials)
                 .Where(m => m.Thickness == standard.Material.Thickness)
                 .Prepend(standard.Material).Append(part.Material).Distinct().ToList();
             if (!materials.SequenceEqual(MaterialOptions)) MaterialOptions = materials;
@@ -195,7 +195,7 @@ public sealed partial class MainViewModel
     private EdgeViewModel CreateEdge(Part part, Part standard, PartEdge edge)
     {
         var (current, normal) = (part.Banding[edge], standard.Banding[edge]);
-        var options = _document.Standards.Bands
+        var options = _document.Standards.Bands.Concat(_library.Standards.Bands)
             .Prepend(_document.Standards.Band).Concat(new[] { current, normal }.OfType<EdgeBand>()).Distinct()
             .Select(b => new BandOption(b.Name, b))
             .Prepend(new BandOption(Text.Get("BandNone"), null)).ToList();

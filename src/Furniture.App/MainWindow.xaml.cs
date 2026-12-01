@@ -13,13 +13,14 @@ public partial class MainWindow : Window
 {
     private static readonly TimeSpan AutosaveInterval = TimeSpan.FromSeconds(60);
 
-    private readonly RecoveryStore _recovery = new(RecoveryFolder());
+    private readonly RecoveryStore _recovery = new(Path.Combine(DataFolder(), "Recovery"));
     private readonly MainViewModel _viewModel;
     private readonly DispatcherTimer _autosave;
 
     public MainWindow()
     {
-        _viewModel = new MainViewModel(new Dialogs(this), _recovery);
+        _viewModel = new MainViewModel(
+            new Dialogs(this), _recovery, new SqliteLibraryStore(Path.Combine(DataFolder(), "library.db")));
         DataContext = _viewModel;
         InitializeComponent();
         View.PartClicked += _viewModel.SelectPart;
@@ -76,10 +77,9 @@ public partial class MainWindow : Window
     }
 
     /// <summary>FURNITURE_DATA_DIR replaces the folder, so that tests do not touch the real one.</summary>
-    private static string RecoveryFolder() => Path.Combine(
+    private static string DataFolder() =>
         Environment.GetEnvironmentVariable("FURNITURE_DATA_DIR")
-            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Furniture"),
-        "Recovery");
+            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Furniture");
 
     private static FieldViewModel? FieldOf(object sender) => (sender as FrameworkElement)?.DataContext as FieldViewModel;
 

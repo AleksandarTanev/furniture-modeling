@@ -1,0 +1,32 @@
+using Furniture.Core.Parts;
+
+namespace Furniture.Core.Cabinets;
+
+/// <summary>Whether standards make sense by themselves, without a cabinet.</summary>
+public static class StandardsValidator
+{
+    public const decimal MaxGap = 1000m;
+    public const decimal MaxThickness = 100m;
+    public const decimal MaxCabinet = 100_000m;
+    public const int MaxNameLength = 60;
+
+    public static bool IsValid(WorkshopStandards s) =>
+        IsValid(s.Board) && IsValid(s.BackPanel) && IsValid(s.Band)
+        && s.Materials.All(IsValid) && s.Bands.All(IsValid)
+        && IsGap(s.BackMargin) && IsGap(s.ShelfWidthClearance) && IsGap(s.ShelfDepthReduction)
+        && IsGap(s.DoorMargin) && IsGap(s.DoorGap) && IsGap(s.PreMilling)
+        && s.SizeStep is >= 0.01m and <= 10m && s.MaxDimension is > 0m and <= MaxCabinet;
+
+    public static bool IsValid(Material m) => IsName(m.Name) && IsThickness(m.Thickness);
+
+    public static bool IsValid(EdgeBand b) => IsName(b.Name) && IsThickness(b.Thickness);
+
+    public static bool IsThickness(decimal value) => value is > 0m and <= MaxThickness && HasTwoDecimals(value);
+
+    public static bool IsName(string name) =>
+        name.Length is > 0 and <= MaxNameLength && name.Trim() == name;
+
+    private static bool IsGap(decimal value) => value is >= 0m and <= MaxGap && HasTwoDecimals(value);
+
+    private static bool HasTwoDecimals(decimal value) => value * 100m % 1m == 0m;
+}
