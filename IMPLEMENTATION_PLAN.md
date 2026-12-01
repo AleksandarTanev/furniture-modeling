@@ -2,7 +2,7 @@
 
 This file records the order of work and its progress. What to build, and why, is in the design document, `FurnitureProgram_Design.md`. Section numbers below refer to that document.
 
-**Current step: 1.5.** Implemented, waits for the user to try it.
+**Current step: 1.6c**
 
 ## Approach
 
@@ -64,10 +64,10 @@ A step should fit in one session. If it does not, split it. Do not start the nex
   Done when a reopened project is identical and work survives a forced close.
 - [x] **1.4 Sections and shelves:** split a space into columns and rows.
   Done when a bookcase can be designed.
-- [ ] **1.5 Selection and properties:** click selection, object tree, property panel.
+- [x] **1.5 Selection and properties:** click selection, object tree, property panel.
   Done when a part can be selected and edited.
-- [ ] **1.6 Editing tools:** move, copy, mirror, array, group, snapping, measuring, hiding, 2D views.
-  Done when a free panel can be placed exactly without typing every coordinate.
+- [ ] **1.6c View tools:** front, top and side views, dimensions, measuring, hiding, isolating, transparent display.
+  Done when a distance in the cabinet can be measured exactly, and every inner part can be seen and clicked.
 - [ ] **1.7 Libraries and standards:** materials, banding and a standards editor.
   Done when changing a gap recalculates the cabinet, and a library change does not alter a saved project.
 
@@ -118,6 +118,13 @@ A command that is added in a later step (drilling, joints, doors, drawers, room)
   Done when every label matches its drawing and cut list entry.
 
 > **Stop point C.** Build a real cabinet using only the program's output. Fix every error found before phase 4.
+
+### Editing tools, moved here from phase 1
+
+- [ ] **1.6a Free panels:** add a panel of any size, move it by typing or dragging, snap to faces, edges and centers. A panel stays attached to the part it was snapped to when the cabinet is resized.
+  Done when a free panel can be placed exactly without typing every coordinate.
+- [ ] **1.6b Copy, mirror, array and group** for free panels.
+  Done when copies have their own permanent IDs and stay exact.
 
 ## Phase 4: Cutting
 
@@ -199,3 +206,6 @@ P2 and P3 features are planned after version 1.0, according to what the workshop
 | 2026-12-01 | In WPF, lists and trees change their selection by themselves. Use ChoiceBox instead of ComboBox, and test selection with the real control, not only the view model |
 | 2026-12-01 | Designs must be editable by AI prompt. Order: stored section IDs (1.8), command-line tool (1.9), MCP server (1.10), after the libraries of 1.7. Changes always go through the commands of `Core` |
 | 2026-12-01 | Privacy: with a cloud AI, the design data that it reads goes to the AI provider. Nothing is sent unless the user connects one |
+| 2026-12-01 | Step 1.5 accepted by the user |
+| 2026-12-01 | Step 1.6 is split. Order: 1.6c (view tools), 1.7, 1.8 to 1.10, phase 2, phase 3, then 1.6a and 1.6b (free panels) |
+| 2026-12-01 | A free panel stays attached to the part it was snapped to when the cabinet is resized |
