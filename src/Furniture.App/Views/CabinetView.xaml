@@ -10,7 +10,7 @@
                     ShowViewCube="False">
         <hx:Viewport3DX.Camera>
             <hx:PerspectiveCamera Position="-1200,-2000,1500"
-                                  LookDirection="1600,2280,-1140"
+                                  LookDirection="1600,2280,-900"
                                   UpDirection="0,0,1"
                                   FarPlaneDistance="100000"
                                   NearPlaneDistance="10" />

@@ -2,7 +2,7 @@
 
 This file records the order of work and its progress. What to build, and why, is in the design document, `FurnitureProgram_Design.md`. Section numbers below refer to that document.
 
-**Current step: 0.1**
+**Current step: stop point A.** Steps 0.4 and 0.5 are implemented and wait for the user to try the app.
 
 ## Approach
 
@@ -41,11 +41,11 @@ A step should fit in one session. If it does not, split it. Do not start the nex
 
 ## Phase 0: Prototype
 
-- [ ] **0.1 Project setup:** solution, libraries, CLAUDE.md, test project.
+- [x] **0.1 Project setup:** solution, libraries, CLAUDE.md, test project.
   Done when it builds, tests run and an empty window opens.
-- [ ] **0.2 Parts:** part, material, edge banding, finished and cut size.
+- [x] **0.2 Parts:** part, material, edge banding, finished and cut size.
   Done when unit tests pass, including the pre-milling allowance (section 5.2).
-- [ ] **0.3 Parametric cabinet:** built from W, H, D and workshop standards, with doors as plain panels.
+- [x] **0.3 Parametric cabinet:** built from W, H, D and workshop standards, with doors as plain panels.
   Done when all sizes match section 5.3.
 - [ ] **0.4 3D view:** show the cabinet.
   Done when it displays correctly and rotates smoothly.
@@ -146,3 +146,8 @@ P2 and P3 features are planned after version 1.0, according to what the workshop
 | 2026-12-01 | Internal workshop tool, without clients, orders or pricing |
 | 2026-12-01 | C# on .NET 10 with WPF, Windows only |
 | 2026-12-01 | Working assumption, not confirmed: panel furniture first |
+| 2026-12-01 | Phase 0 was implemented in one session at the user's request, instead of one step per session |
+| 2026-12-01 | HelixToolkit.Wpf.SharpDX 3.1.2 (MIT). Its own ZoomExtents misplaces the view, so `CabinetView.ZoomToFit` replaces it |
+| 2026-12-01 | Assumption, not confirmed: a shelf is flush with the rear of the body, and openings are equal |
+| 2026-12-01 | Assumption, not confirmed: sizes are in steps of 0.1 mm and calculated sizes round down. Doors that do not divide evenly leave the remainder at the right margin |
+| 2026-12-01 | Assumption, not confirmed: width, height and depth are at most 5000 mm |

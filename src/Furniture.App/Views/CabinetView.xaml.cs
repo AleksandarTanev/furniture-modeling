@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Media3D;
 using Furniture.Core.Parts;
 using Furniture.Rendering;
 using HelixToolkit.SharpDX;
@@ -30,6 +31,7 @@ public partial class CabinetView : UserControl
         Viewport.EffectsManager = _effects;
         Dispatcher.ShutdownStarted += (_, _) => _effects.Dispose();
         Rebuild();
+        Loaded += (_, _) => ZoomToFit();
     }
 
     public IReadOnlyList<Part>? Parts
@@ -44,7 +46,35 @@ public partial class CabinetView : UserControl
         set => SetValue(ShowDoorsProperty, value);
     }
 
-    public void ZoomToFit() => Viewport.ZoomExtents(200);
+    /// <summary>Fits the visible parts in the view, keeping the viewing direction.</summary>
+    /// <remarks>Viewport3DX.ZoomExtents (3.1.2) moved the cabinet out of view, so the fit is calculated here.</remarks>
+    public void ZoomToFit()
+    {
+        if (Parts is not { Count: > 0 } || Viewport.ActualWidth <= 0 || Viewport.ActualHeight <= 0
+            || Viewport.Camera is not HelixToolkit.Wpf.SharpDX.PerspectiveCamera camera)
+            return;
+
+        var bounds = Parts.Where(IsShown).Select(p => p.Bounds).ToList();
+        if (bounds.Count == 0) return;
+
+        var min = new Point3D((double)bounds.Min(b => b.Min.X), (double)bounds.Min(b => b.Min.Y), (double)bounds.Min(b => b.Min.Z));
+        var max = new Point3D((double)bounds.Max(b => b.Max.X), (double)bounds.Max(b => b.Max.Y), (double)bounds.Max(b => b.Max.Z));
+        var center = min + (max - min) / 2;
+        var radius = (max - min).Length / 2;
+
+        // FieldOfView is horizontal; the smaller of the two angles decides the distance.
+        var horizontal = camera.FieldOfView * Math.PI / 180 / 2;
+        var vertical = Math.Atan(Math.Tan(horizontal) * Viewport.ActualHeight / Viewport.ActualWidth);
+        var distance = radius / Math.Sin(Math.Min(horizontal, vertical));
+
+        var direction = camera.LookDirection;
+        direction.Normalize();
+        camera.Position = center - direction * distance;
+        camera.LookDirection = direction * distance;
+        camera.UpDirection = new Vector3D(0, 0, 1);
+    }
+
+    private bool IsShown(Part part) => ShowDoors || part.Kind != PartKind.Door;
 
     private void Rebuild()
     {
@@ -56,7 +86,7 @@ public partial class CabinetView : UserControl
 
         foreach (var part in Parts ?? [])
         {
-            if (part.Kind == PartKind.Door && !ShowDoors) continue;
+            if (!IsShown(part)) continue;
 
             PartsGroup.Children.Add(new MeshGeometryModel3D
             {

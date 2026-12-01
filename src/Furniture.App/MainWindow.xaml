@@ -1,7 +1,60 @@
 <Window x:Class="Furniture.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:r="clr-namespace:Furniture.App.Resources"
         xmlns:views="clr-namespace:Furniture.App.Views"
-        Title="Furniture" Width="1200" Height="800">
-    <views:CabinetView x:Name="View" />
+        xmlns:vm="clr-namespace:Furniture.App.ViewModels"
+        Title="{r:Loc AppTitle}" Width="1200" Height="800" MinWidth="700" MinHeight="500">
+    <Window.DataContext>
+        <vm:MainViewModel />
+    </Window.DataContext>
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="220" />
+            <ColumnDefinition />
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition />
+            <RowDefinition Height="200" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Margin="16">
+            <StackPanel.Resources>
+                <Style TargetType="TextBox">
+                    <Setter Property="Margin" Value="0,2,0,10" />
+                    <Setter Property="Padding" Value="4" />
+                </Style>
+            </StackPanel.Resources>
+            <TextBlock Text="{r:Loc CabinetHeading}" FontWeight="SemiBold" Margin="0,0,0,12" />
+            <TextBlock Text="{r:Loc Width}" />
+            <TextBox AutomationProperties.AutomationId="Width" Text="{Binding Width, UpdateSourceTrigger=PropertyChanged}" />
+            <TextBlock Text="{r:Loc Height}" />
+            <TextBox AutomationProperties.AutomationId="Height" Text="{Binding Height, UpdateSourceTrigger=PropertyChanged}" />
+            <TextBlock Text="{r:Loc Depth}" />
+            <TextBox AutomationProperties.AutomationId="Depth" Text="{Binding Depth, UpdateSourceTrigger=PropertyChanged}" />
+            <CheckBox AutomationProperties.AutomationId="ShowDoors" Content="{r:Loc ShowDoors}"
+                      IsChecked="{Binding ShowDoors}" Margin="0,4,0,12" />
+            <Button AutomationProperties.AutomationId="ZoomToFit" Content="{r:Loc ZoomToFit}"
+                    Padding="8,4" Click="OnZoomToFit" />
+            <TextBlock AutomationProperties.AutomationId="Error" Text="{Binding ErrorMessage}"
+                       Foreground="#B00020" TextWrapping="Wrap" Margin="0,16,0,0" />
+        </StackPanel>
+
+        <views:CabinetView x:Name="View" Grid.Column="1"
+                           Parts="{Binding Parts}" ShowDoors="{Binding ShowDoors}" />
+
+        <DataGrid Grid.Row="1" Grid.ColumnSpan="2" AutomationProperties.AutomationId="PartList"
+                  ItemsSource="{Binding Rows}" AutoGenerateColumns="False" IsReadOnly="True"
+                  HeadersVisibility="Column" GridLinesVisibility="Horizontal" CanUserSortColumns="False">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="{r:Loc ColumnNumber}" Binding="{Binding Number}" Width="50" />
+                <DataGridTextColumn Header="{r:Loc ColumnPart}" Binding="{Binding Name}" Width="*" />
+                <DataGridTextColumn Header="{r:Loc ColumnQuantity}" Binding="{Binding Quantity}" Width="60" />
+                <DataGridTextColumn Header="{r:Loc ColumnFinished}" Binding="{Binding Finished}" Width="*" />
+                <DataGridTextColumn Header="{r:Loc ColumnCut}" Binding="{Binding Cut}" Width="*" />
+                <DataGridTextColumn Header="{r:Loc ColumnThickness}" Binding="{Binding Thickness}" Width="90" />
+                <DataGridTextColumn Header="{r:Loc ColumnMaterial}" Binding="{Binding Material}" Width="*" />
+            </DataGrid.Columns>
+        </DataGrid>
+    </Grid>
 </Window>
