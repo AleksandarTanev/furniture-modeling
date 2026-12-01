@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Furniture.App/Furniture.App.csproj" />
+    <Project Path="src/Furniture.Core/Furniture.Core.csproj" />
+    <Project Path="src/Furniture.Rendering/Furniture.Rendering.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Furniture.Core.Tests/Furniture.Core.Tests.csproj" />
+  </Folder>
+</Solution>
