@@ -2,7 +2,7 @@
 
 This file records the order of work and its progress. What to build, and why, is in the design document, `FurnitureProgram_Design.md`. Section numbers below refer to that document.
 
-**Current step: 2.2, stop point B.** Implemented with example measurements. Waits for the user to try it and to drill a sample joint.
+**Current step: 2.3**
 
 ## Approach
 
@@ -94,10 +94,10 @@ A command that is added in a later step (drilling, joints, doors, drawers, room)
 
 - [x] **2.1 Operations:** holes, grooves and rebates on parts.
   Done when they appear in 3D and their positions are tested.
-- [ ] **2.2 Joints:** screws, dowels and cams between panels.
+- [x] **2.2 Joints:** screws, dowels and cams between panels.
   Done when the holes line up on both parts.
 
-> **Stop point B.** Drill a real sample joint and check it before continuing.
+> **Stop point B.** Drill a real sample joint and check it before continuing. **Open:** on 2026-12-01 the user accepted 2.2 and continued, without reporting a drilled sample. It must be done before stop point C.
 
 - [ ] **2.3 Back panels, shelf pins, plinth and legs.**
   Done when overlay, rebate and groove backs give correct sizes, and shelf pin rows follow the 32 mm system.
@@ -244,3 +244,4 @@ P2 and P3 features are planned after version 1.0, according to what the workshop
 | 2026-12-01 | A joint that does not fit refuses the change, instead of being left out silently |
 | 2026-12-01 | Joints do not split rows of the part list, because mirrored sides are cut equally. Drawings (3.2) must show both |
 | 2026-12-01 | Project file format 6 stores joints. Library schema 2 makes older programs refuse the library, because they would lose the joints |
+| 2026-12-01 | Step 2.2 accepted by the user. 2.3 starts with example measurements |
