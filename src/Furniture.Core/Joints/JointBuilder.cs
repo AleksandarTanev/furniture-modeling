@@ -143,12 +143,12 @@ public static class JointBuilder
                     Dowel(y, joint);
                     break;
                 case JointType.Confirmat:
-                    Face(y, s.ConfirmatFaceDiameter, null, joint);
-                    Edge(y, s.ConfirmatEdgeDiameter, s.ConfirmatEdgeDepth, joint);
+                    Face(y, s.ConfirmatFaceDiameter, null, joint, HolePurpose.Screw);
+                    Edge(y, s.ConfirmatEdgeDiameter, s.ConfirmatEdgeDepth, joint, HolePurpose.Screw);
                     break;
                 default:
-                    Face(y, s.CamBoltDiameter, s.CamBoltDepth, joint);
-                    Edge(y, s.CamEdgeDiameter, s.CamDistance, joint);
+                    Face(y, s.CamBoltDiameter, s.CamBoltDepth, joint, HolePurpose.Cam);
+                    Edge(y, s.CamEdgeDiameter, s.CamDistance, joint, HolePurpose.Cam);
                     Cam(y, joint);
                     break;
             }
@@ -162,34 +162,20 @@ public static class JointBuilder
 
         void Dowel(decimal y, int number)
         {
-            Face(y, s.DowelDiameter, s.DowelFaceDepth, number);
-            Edge(y, s.DowelDiameter, s.DowelEdgeDepth, number);
+            Face(y, s.DowelDiameter, s.DowelFaceDepth, number, HolePurpose.Dowel);
+            Edge(y, s.DowelDiameter, s.DowelEdgeDepth, number, HolePurpose.Dowel);
         }
 
-        void Face(decimal y, decimal diameter, decimal? depth, int number) =>
-            Add(c.Board, c.BoardFace, y, diameter, depth, number, PointAt(y));
+        void Face(decimal y, decimal diameter, decimal? depth, int number, HolePurpose purpose) =>
+            Add(c.Board, c.BoardFace, y, diameter, depth, number, PointAt(c, y), purpose);
 
-        void Edge(decimal y, decimal diameter, decimal depth, int number) =>
-            Add(c.Panel, c.End, y, diameter, depth, number, PointAt(y));
+        void Edge(decimal y, decimal diameter, decimal depth, int number, HolePurpose purpose) =>
+            Add(c.Panel, c.End, y, diameter, depth, number, PointAt(c, y), purpose);
 
-        void Cam(decimal y, int number)
-        {
-            var axis = c.Panel.Placement.LengthAxis;
-            var point = PointAt(y);
-            var center = OperationGeometry.At(point, axis) + (c.End == PartFace.Start ? s.CamDistance : -s.CamDistance);
-            Add(c.Panel, CamFace(c.Panel), y, s.CamDiameter, s.CamDepth, number, OperationGeometry.With(point, axis, center));
-        }
+        void Cam(decimal y, int number) =>
+            Add(c.Panel, CamFace(c.Panel), y, s.CamDiameter, s.CamDepth, number, CamPoint(c, y, s), HolePurpose.Cam);
 
-        // The center of the end of the panel. Both holes are calculated from this one point, so they always line up.
-        Point3 PointAt(decimal y)
-        {
-            var b = c.Panel.Bounds;
-            var axis = c.Panel.Placement.LengthAxis;
-            var middle = new Point3(Middle(b.Min.X, b.Max.X), y, Middle(b.Min.Z, b.Max.Z));
-            return OperationGeometry.With(middle, axis, OperationGeometry.At(c.End == PartFace.Start ? b.Min : b.Max, axis));
-        }
-
-        void Add(Part part, PartFace face, decimal y, decimal diameter, decimal? depth, int number, Point3 point)
+        void Add(Part part, PartFace face, decimal y, decimal diameter, decimal? depth, int number, Point3 point, HolePurpose purpose)
         {
             var f = OperationGeometry.FrameOf(part, face);
             var id = new OperationId(new Guid(SHA256.HashData(Encoding.UTF8.GetBytes(
@@ -197,13 +183,31 @@ public static class JointBuilder
             holes[part.Id].Add((new Hole(id, face,
                 new Measure(OperationGeometry.At(point, f.U) - OperationGeometry.At(part.Bounds.Min, f.U)),
                 new Measure(OperationGeometry.At(point, f.V) - OperationGeometry.At(part.Bounds.Min, f.V)),
-                diameter, depth), number));
+                diameter, depth) { Purpose = purpose }, number));
         }
     }
 
     /// <summary>The face that is seen least: below the bottom and shelves, above the top, right of a divider.</summary>
-    private static PartFace CamFace(Part panel) =>
+    internal static PartFace CamFace(Part panel) =>
         panel.Slot.Role is PartRole.Bottom or PartRole.Shelf ? PartFace.Low : PartFace.High;
+
+    /// <summary>The center of the end of the panel. All holes of a joint are calculated from this point, so they line up.</summary>
+    internal static Point3 PointAt(Connection c, decimal y)
+    {
+        var b = c.Panel.Bounds;
+        var axis = c.Panel.Placement.LengthAxis;
+        var middle = new Point3(Middle(b.Min.X, b.Max.X), y, Middle(b.Min.Z, b.Max.Z));
+        return OperationGeometry.With(middle, axis, OperationGeometry.At(c.End == PartFace.Start ? b.Min : b.Max, axis));
+    }
+
+    /// <summary>The middle of the cam, in the middle of the thickness of the panel.</summary>
+    internal static Point3 CamPoint(Connection c, decimal y, JointStandards s)
+    {
+        var axis = c.Panel.Placement.LengthAxis;
+        var point = PointAt(c, y);
+        return OperationGeometry.With(point, axis,
+            OperationGeometry.At(point, axis) + (c.End == PartFace.Start ? s.CamDistance : -s.CamDistance));
+    }
 
     private static void Check(Part part, List<(Hole Hole, int Joint)> holes)
     {

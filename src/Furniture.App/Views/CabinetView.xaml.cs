@@ -5,6 +5,7 @@ using System.Windows.Media;
 using System.Windows.Media.Media3D;
 using System.Windows.Shapes;
 using Furniture.App.ViewModels;
+using Furniture.Core.Fittings;
 using Furniture.Core.Parts;
 using Furniture.Rendering;
 using HelixToolkit.SharpDX;
@@ -26,7 +27,19 @@ public partial class CabinetView : UserControl
     /// <summary>Only one part is shown. The dimensions of the body are then neither drawn nor fitted.</summary>
     public static readonly DependencyProperty IsIsolatedProperty = DependencyProperty.Register(
         nameof(IsIsolated), typeof(bool), typeof(CabinetView),
-        new PropertyMetadata(false, (d, _) => ((CabinetView)d).DrawOverlay()));
+        new PropertyMetadata(false, (d, _) => ((CabinetView)d).ShowIsolated()));
+
+    public static readonly DependencyProperty FittingsProperty = DependencyProperty.Register(
+        nameof(Fittings), typeof(IReadOnlyList<FittingShape>), typeof(CabinetView),
+        new PropertyMetadata(null, (d, _) => ((CabinetView)d).RebuildFittings()));
+
+    public static readonly DependencyProperty MarksProperty = DependencyProperty.Register(
+        nameof(Marks), typeof(ViewMarks), typeof(CabinetView),
+        new PropertyMetadata(ViewMarks.Default, (d, _) => ((CabinetView)d).Rebuild()));
+
+    public static readonly DependencyProperty SelectedOperationProperty = DependencyProperty.Register(
+        nameof(SelectedOperation), typeof(OperationId?), typeof(CabinetView),
+        new PropertyMetadata(null, (d, _) => ((CabinetView)d).ShowHighlight()));
 
     public static readonly DependencyProperty IsTransparentProperty = DependencyProperty.Register(
         nameof(IsTransparent), typeof(bool), typeof(CabinetView),
@@ -58,6 +71,9 @@ public partial class CabinetView : UserControl
     /// <summary>A point this many pixels from the mouse is found when measuring.</summary>
     private const double SnapRadius = 14;
 
+    /// <summary>A click this far beside a hole, in millimeters, still selects it.</summary>
+    private const decimal HoleTolerance = 1m;
+
     private readonly DefaultEffectsManager _effects = new();
     private readonly PhongMaterial _board = CreateMaterial(0.80f, 0.66f, 0.48f);
     private readonly PhongMaterial _door = CreateMaterial(0.88f, 0.86f, 0.82f);
@@ -66,7 +82,12 @@ public partial class CabinetView : UserControl
     private readonly PhongMaterial _clearBoard = CreateMaterial(0.80f, 0.66f, 0.48f, 0.3f);
     private readonly PhongMaterial _clearDoor = CreateMaterial(0.88f, 0.86f, 0.82f, 0.25f);
     private readonly PhongMaterial _clearBack = CreateMaterial(0.62f, 0.55f, 0.46f, 0.3f);
-    private readonly PhongMaterial _hole = CreateMaterial(0.12f, 0.10f, 0.08f);
+    private readonly Dictionary<HolePurpose, PhongMaterial> _holes =
+        Enum.GetValues<HolePurpose>().ToDictionary(p => p, p => CreateMaterial(MarkColors.Of(p)));
+    private readonly Dictionary<HardwareKind, PhongMaterial> _fittings =
+        Enum.GetValues<HardwareKind>().ToDictionary(k => k, k => CreateMaterial(MarkColors.Of(k)));
+    private readonly PhongMaterial _band = CreateMaterial(MarkColors.Band);
+    private readonly PhongMaterial _highlight = CreateMaterial(MarkColors.Highlight);
     private readonly PhongMaterial _selected = CreateMaterial(0.25f, 0.55f, 0.90f);
     private readonly Dictionary<MeshGeometryModel3D, Part> _models = [];
     private Point? _pressed;
@@ -95,6 +116,28 @@ public partial class CabinetView : UserControl
 
     /// <summary>Raised when a part was clicked, or null when nothing was hit.</summary>
     public event Action<PartId?>? PartClicked;
+
+    /// <summary>Raised when a hole or groove was clicked.</summary>
+    public event Action<PartId, OperationId>? OperationClicked;
+
+    public IReadOnlyList<FittingShape>? Fittings
+    {
+        get => (IReadOnlyList<FittingShape>?)GetValue(FittingsProperty);
+        set => SetValue(FittingsProperty, value);
+    }
+
+    public ViewMarks Marks
+    {
+        get => (ViewMarks)GetValue(MarksProperty);
+        set => SetValue(MarksProperty, value);
+    }
+
+    /// <summary>The hole or groove of the selected part that stands out.</summary>
+    public OperationId? SelectedOperation
+    {
+        get => (OperationId?)GetValue(SelectedOperationProperty);
+        set => SetValue(SelectedOperationProperty, value);
+    }
 
     public PartId? SelectedPart
     {
@@ -150,6 +193,16 @@ public partial class CabinetView : UserControl
     private IReadOnlyList<Part> ShownParts =>
         (Parts ?? []).Where(p => HiddenParts?.Contains(p.Id) != true).ToList();
 
+    /// <summary>A fitting is shown as long as one of its parts is. A single part shows its empty holes instead.</summary>
+    internal IReadOnlyList<FittingShape> ShownFittings => IsIsolated ? [] : (Fittings ?? [])
+        .Where(f => Marks.Shows(f.Kind) && f.Parts.Any(id => HiddenParts?.Contains(id) != true)).ToList();
+
+    /// <summary>The selected hole or groove and its part, if both are shown.</summary>
+    internal (Part Part, Operation Operation)? Highlighted =>
+        SelectedOperation is { } id && ShownParts.FirstOrDefault(p => p.Id == SelectedPart) is { } part
+        && part.AllOperations.FirstOrDefault(o => o.Id == id) is { } operation && Marks.Shows(operation)
+            ? (part, operation) : null;
+
     private bool CanShow => Viewport.ActualWidth > 0 && Viewport.ActualHeight > 0;
 
     /// <summary>Fits the visible parts and dimensions in the view, keeping the viewing direction.</summary>
@@ -180,6 +233,7 @@ public partial class CabinetView : UserControl
 
         var points = ShownParts.SelectMany(Measurement.SnapPoints)
             .Concat((IsIsolated ? [] : Dimensions ?? []).SelectMany(d => new[] { d.From, d.To }))
+            .Concat(ShownFittings.SelectMany(f => f.Cylinders).SelectMany(c => new[] { c.From, c.To }))
             .Select(ViewProjection.ToPoint).ToList();
         if (points.Count == 0) return;
 
@@ -249,6 +303,9 @@ public partial class CabinetView : UserControl
         var measured = MeasuredPoints ?? [];
         if (measured.Count == 2) DrawLine(projection, measured[0], measured[1], null, Brushes.Crimson);
         foreach (var point in measured) DrawPoint(projection, point, Brushes.Crimson);
+        // The mark is also seen if the hole itself is behind a part.
+        if (Highlighted is { } shown)
+            DrawPoint(projection, CenterOf(shown.Part, shown.Operation), new SolidColorBrush(MarkColors.Highlight));
         if (_snapPoint is { } snap) DrawPoint(projection, snap, Brushes.DodgerBlue);
     }
 
@@ -294,6 +351,14 @@ public partial class CabinetView : UserControl
         Overlay.Children.Add(mark);
     }
 
+    private static Point3 CenterOf(Part part, Operation operation)
+    {
+        if (operation is Hole hole) return OperationGeometry.Place(part, hole).Start;
+
+        var b = OperationGeometry.Place(part, (Groove)operation);
+        return new Point3((b.Min.X + b.Max.X) / 2, (b.Min.Y + b.Max.Y) / 2, (b.Min.Z + b.Max.Z) / 2);
+    }
+
     private void OnMouseUp(object sender, MouseButtonEventArgs e)
     {
         var position = e.GetPosition(Viewport);
@@ -312,15 +377,20 @@ public partial class CabinetView : UserControl
             return;
         }
 
-        PartId? hit = null;
         foreach (var result in Viewport.FindHits(position).OrderBy(h => h.Distance))
         {
             if (result.ModelHit is not MeshGeometryModel3D model || !_models.TryGetValue(model, out var part)) continue;
-            hit = part.Id;
-            break;
+
+            var p = result.PointHit;
+            var point = new Point3((decimal)p.X, (decimal)p.Y, (decimal)p.Z);
+            if (OperationGeometry.FindAt(part, point, HoleTolerance, Marks.Shows) is { } operation)
+                OperationClicked?.Invoke(part.Id, operation.Id);
+            else
+                PartClicked?.Invoke(part.Id);
+            return;
         }
 
-        PartClicked?.Invoke(hit);
+        PartClicked?.Invoke(null);
     }
 
     private void ShowSelection()
@@ -330,16 +400,48 @@ public partial class CabinetView : UserControl
             model.Material = MaterialFor(part);
             model.IsTransparent = IsTransparent && part.Id != SelectedPart;
         }
+
+        ShowHighlight();
+    }
+
+    private void ShowIsolated()
+    {
+        RebuildFittings();
+        DrawOverlay();
+    }
+
+    private void ShowHighlight()
+    {
+        Clear(HighlightGroup);
+        if (Highlighted is { } shown)
+            HighlightGroup.Children.Add(Mesh(PartMeshFactory.CreateHighlight(shown.Part, shown.Operation), _highlight));
+        DrawOverlay();
+    }
+
+    private void RebuildFittings()
+    {
+        Clear(FittingsGroup);
+        foreach (var kind in ShownFittings.GroupBy(f => f.Kind))
+            if (PartMeshFactory.CreateFittings(kind) is { } mesh)
+                FittingsGroup.Children.Add(Mesh(mesh, _fittings[kind.Key]));
+    }
+
+    private static MeshGeometryModel3D Mesh(HelixToolkit.SharpDX.MeshGeometry3D geometry, PhongMaterial material) =>
+        new() { Geometry = geometry, Material = material, IsHitTestVisible = false };
+
+    private static void Clear(GroupModel3D group)
+    {
+        foreach (var model in group.Children.ToList())
+        {
+            group.Children.Remove(model);
+            model.Dispose();
+        }
     }
 
     private void Rebuild()
     {
         _models.Clear();
-        foreach (var model in PartsGroup.Children.ToList())
-        {
-            PartsGroup.Children.Remove(model);
-            model.Dispose();
-        }
+        Clear(PartsGroup);
 
         foreach (var part in ShownParts)
         {
@@ -356,9 +458,25 @@ public partial class CabinetView : UserControl
             PartsGroup.Children.Add(model);
         }
 
-        // One object for all holes and one for all edges. Thousands of separate ones would be slow.
-        if (PartMeshFactory.CreateHoles(ShownParts) is { } holes)
-            PartsGroup.Children.Add(new MeshGeometryModel3D { Geometry = holes, Material = _hole, IsHitTestVisible = false });
+        // One object for all holes of a purpose and one for all edges. Thousands of separate ones would be slow.
+        foreach (var (purpose, material) in _holes)
+            if (!Marks.HiddenPurposes.Contains(purpose) && PartMeshFactory.CreateHoles(ShownParts, purpose) is { } holes)
+                PartsGroup.Children.Add(Mesh(holes, material));
+
+        if (Marks.ShowBands && PartMeshFactory.CreateBands(ShownParts) is { } bands)
+        {
+            // In front of the surface of the part, but behind the outline.
+            var model = Mesh(bands, _band);
+            model.DepthBias = 50;
+            PartsGroup.Children.Add(model);
+        }
+
+        if (Marks.ShowGrain && PartMeshFactory.CreateGrain(ShownParts) is { } grain)
+            PartsGroup.Children.Add(new LineGeometryModel3D
+            {
+                Geometry = grain, Color = MarkColors.Grain, Thickness = 1.5, IsHitTestVisible = false,
+            });
+
         PartsGroup.Children.Add(new LineGeometryModel3D
         {
             Geometry = PartMeshFactory.CreateOutlines(ShownParts),
@@ -366,6 +484,8 @@ public partial class CabinetView : UserControl
             Thickness = 1,
             IsHitTestVisible = false,
         });
+        RebuildFittings();
+        ShowHighlight();
     }
 
     private PhongMaterial MaterialFor(Part part)
@@ -379,6 +499,14 @@ public partial class CabinetView : UserControl
             _ => (_board, _clearBoard),
         };
         return IsTransparent ? clear : solid;
+    }
+
+    /// <summary>The color of a mark. It shines by itself, so that it is the same on faces that get no light.</summary>
+    private static PhongMaterial CreateMaterial(Color c)
+    {
+        var material = CreateMaterial(c.R / 400f, c.G / 400f, c.B / 400f);
+        material.EmissiveColor = new HelixToolkit.Maths.Color4(c.R / 400f, c.G / 400f, c.B / 400f, 1f);
+        return material;
     }
 
     private static PhongMaterial CreateMaterial(float r, float g, float b, float opacity = 1f) => new()

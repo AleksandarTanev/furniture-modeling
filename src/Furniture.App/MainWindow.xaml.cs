@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
 using Furniture.App.ViewModels;
@@ -23,6 +24,7 @@ public partial class MainWindow : Window
         DataContext = _viewModel;
         InitializeComponent();
         View.PartClicked += _viewModel.SelectPart;
+        View.OperationClicked += _viewModel.SelectOperation;
         View.PointClicked += _viewModel.Measure;
         _viewModel.FitRequested += View.ZoomToFit;
 
@@ -84,6 +86,11 @@ public partial class MainWindow : Window
     private void OnFieldLostFocus(object sender, RoutedEventArgs e) => FieldOf(sender)?.EndEdit();
 
     private void OnZoomToFit(object sender, RoutedEventArgs e) => View.ZoomToFit();
+
+    private void OnListSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (sender is ListBox { SelectedItem: { } item } list) list.ScrollIntoView(item);
+    }
 
     private void OnExit(object sender, RoutedEventArgs e) => Close();
 }

@@ -32,6 +32,17 @@ public readonly record struct Measure(decimal Offset, bool FromEnd = false)
 /// <summary>Something drilled or milled into a part. Measured on the finished part, with edge bands.</summary>
 public abstract record Operation(OperationId Id, PartFace Face);
 
+/// <summary>What a hole is for.</summary>
+public enum HolePurpose
+{
+    /// <summary>Drilled by the user, for something the program does not know.</summary>
+    Own,
+    Dowel,
+    Screw,
+    Cam,
+    ShelfPin,
+}
+
 /// <param name="Id">The permanent ID.</param>
 /// <param name="Face">The surface it is drilled into.</param>
 /// <param name="U">Position of the center along the first direction of the face.</param>
@@ -39,7 +50,11 @@ public abstract record Operation(OperationId Id, PartFace Face);
 /// <param name="Diameter">Diameter.</param>
 /// <param name="Depth">Depth, or null for a hole through the part.</param>
 public sealed record Hole(OperationId Id, PartFace Face, Measure U, Measure V, decimal Diameter, decimal? Depth)
-    : Operation(Id, Face);
+    : Operation(Id, Face)
+{
+    /// <summary>Not stored: only calculated holes have another purpose than their own.</summary>
+    public HolePurpose Purpose { get; init; }
+}
 
 /// <summary>A groove, or a rebate if it touches an edge of the face. Only in the large faces.</summary>
 /// <param name="Id">The permanent ID.</param>
@@ -157,6 +172,29 @@ public static class OperationGeometry
     }
 
     public static decimal At(Point3 p, Axis axis) => axis switch { Axis.X => p.X, Axis.Y => p.Y, _ => p.Z };
+
+    /// <summary>The hole or groove at a point of the surface of a part, or null. Holes come before grooves.</summary>
+    /// <param name="tolerance">How far the point can be beside it.</param>
+    public static Operation? FindAt(Part part, Point3 point, decimal tolerance, Func<Operation, bool> isShown)
+    {
+        foreach (var hole in part.AllOperations.OfType<Hole>().Where(h => isShown(h)))
+        {
+            var placed = Place(part, hole);
+            var along = (At(point, placed.Axis) - At(placed.Start, placed.Axis)) * (placed.IsPositive ? 1 : -1);
+            var isMouth = Math.Abs(along) <= tolerance || (placed.IsThrough && Math.Abs(along - placed.Depth) <= tolerance);
+            var square = new[] { Axis.X, Axis.Y, Axis.Z }.Where(a => a != placed.Axis)
+                .Sum(a => (At(point, a) - At(placed.Start, a)) * (At(point, a) - At(placed.Start, a)));
+            var radius = placed.Diameter / 2 + tolerance;
+            if (isMouth && square <= radius * radius) return hole;
+        }
+
+        return part.AllOperations.OfType<Groove>().Where(g => isShown(g)).FirstOrDefault(groove =>
+        {
+            var b = Place(part, groove);
+            return new[] { Axis.X, Axis.Y, Axis.Z }.All(a =>
+                At(point, a) >= At(b.Min, a) - tolerance && At(point, a) <= At(b.Max, a) + tolerance);
+        });
+    }
 
     /// <summary>The smallest box around a hole.</summary>
     public static Box BoundsOf(PlacedHole hole)

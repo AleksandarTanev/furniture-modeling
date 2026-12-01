@@ -116,11 +116,31 @@
                 <Button AutomationProperties.AutomationId="ShowAll" Content="{r:Loc ViewShowAll}" Focusable="False"
                         Command="{Binding ShowAllCommand}" Padding="8,3" Margin="0,0,4,4" />
             </WrapPanel>
+            <ItemsControl DockPanel.Dock="Top" AutomationProperties.AutomationId="Legend" ItemsSource="{Binding MarkItems}"
+                          Focusable="False" Margin="8,0,8,4">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <CheckBox AutomationProperties.AutomationId="{Binding Id}" AutomationProperties.Name="{Binding Name}"
+                                  IsChecked="{Binding IsShown}" Focusable="False" Margin="0,0,12,2">
+                            <StackPanel Orientation="Horizontal">
+                                <Border Width="10" Height="10" Margin="0,0,4,0" Background="{Binding Color}" />
+                                <TextBlock Text="{Binding Name}" />
+                            </StackPanel>
+                        </CheckBox>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
             <Grid>
                 <views:CabinetView x:Name="View" Parts="{Binding Parts}" SelectedPart="{Binding SelectedPartId}"
                                    HiddenParts="{Binding HiddenParts}" IsIsolated="{Binding IsIsolated}" IsTransparent="{Binding IsTransparent}"
                                    Dimensions="{Binding Dimensions}" IsMeasuring="{Binding IsMeasuring}"
-                                   MeasuredPoints="{Binding MeasuredPoints}" Kind="{Binding View}" />
+                                   MeasuredPoints="{Binding MeasuredPoints}" Kind="{Binding View}"
+                                   Fittings="{Binding FittingShapes}" Marks="{Binding Marks}" SelectedOperation="{Binding SelectedOperationId}" />
                 <TextBlock AutomationProperties.AutomationId="Measure" Text="{Binding MeasureText}" IsHitTestVisible="False"
                            FontWeight="SemiBold" FontSize="14" Margin="12" VerticalAlignment="Top" />
             </Grid>
@@ -278,6 +298,7 @@
                     </UniformGrid>
                     <ListBox AutomationProperties.AutomationId="Operations" ItemsSource="{Binding Operations}" Height="150"
                              SelectedItem="{Binding SelectedOperationItem, Mode=TwoWay}" Margin="0,0,0,10"
+                             SelectionChanged="OnListSelectionChanged"
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                         <ListBox.ItemTemplate>
                             <DataTemplate>
@@ -336,16 +357,30 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                     <TextBlock Text="{r:Loc JointHolesHeading}" FontWeight="SemiBold" Margin="0,10,0,4" />
-                    <ItemsControl AutomationProperties.AutomationId="JointHoles" ItemsSource="{Binding JointHoles}" Focusable="False">
-                        <ItemsControl.ItemTemplate>
+                    <ListBox AutomationProperties.AutomationId="JointHoles" ItemsSource="{Binding JointHoles}" MaxHeight="260"
+                             SelectedItem="{Binding SelectedJointItem, Mode=TwoWay}" SelectionChanged="OnListSelectionChanged"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <ListBox.Style>
+                            <Style TargetType="ListBox">
+                                <Style.Triggers>
+                                    <Trigger Property="HasItems" Value="False">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ListBox.Style>
+                        <ListBox.ItemTemplate>
                             <DataTemplate>
-                                <StackPanel Margin="0,0,0,4">
-                                    <TextBlock Text="{Binding Name}" />
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Border Width="10" Height="10" Margin="0,0,5,0" Background="{Binding Color}" />
+                                        <TextBlock Text="{Binding Name}" />
+                                    </StackPanel>
                                     <TextBlock Text="{Binding Details}" Foreground="#666666" FontSize="11" TextWrapping="Wrap" />
                                 </StackPanel>
                             </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
                 </StackPanel>
                 </ScrollViewer>
             </TabItem>

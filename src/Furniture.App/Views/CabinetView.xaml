@@ -21,6 +21,8 @@
         <hx:DirectionalLight3D Direction="2,3,-4" Color="#909090" />
         <hx:DirectionalLight3D Direction="-3,2,-1" Color="#303030" />
         <hx:GroupModel3D x:Name="PartsGroup" />
+        <hx:GroupModel3D x:Name="FittingsGroup" />
+        <hx:GroupModel3D x:Name="HighlightGroup" />
     </hx:Viewport3DX>
     <Canvas x:Name="Overlay" IsHitTestVisible="False" />
     </Grid>

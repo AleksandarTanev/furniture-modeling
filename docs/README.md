@@ -10,6 +10,7 @@ For the people in the workshop who use the program. All sizes are in millimeters
 | [Drilling](drilling.md) | Holes, grooves and rebates | 2.1 |
 | [Joints](joints.md) | Dowels, screws and cams between panels, and how to drill a sample | 2.2 |
 | [Back, shelf pins and base](back-pins-base.md) | Where the back is, holes for shelf pins, legs and plinth, hardware | 2.3 |
+| [Holes and fittings in 3D](marks.md) | Colors, shapes of fittings, edge bands, grain, finding a hole | 2.3a |
 | [View](view.md) | Views, dimensions, measuring, hiding, transparent display | 1.6c |
 | [Standards and library](standards-and-library.md) | Gaps, boards, materials, bands, your defaults | 1.7 |
 | [Files](files.md) | Saving, autosave, recovery, locks, versions | 1.3, 1.9 |

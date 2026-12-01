@@ -14,7 +14,7 @@ In the **Standards** tab, under **Joints**:
 4. Select a part and open the **Drilling** tab. **Joints, back and shelf pins (calculated)** lists every hole with its position.
 5. **Save as my defaults**, so that new projects use them.
 
-**Transparent** shows the holes inside the boards.
+**Transparent** shows the holes and the fittings inside the boards. See [Holes and fittings in 3D](marks.md).
 
 ## Types and example measurements
 

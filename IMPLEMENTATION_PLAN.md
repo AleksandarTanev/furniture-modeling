@@ -2,7 +2,7 @@
 
 This file records the order of work and its progress. What to build, and why, is in the design document, `FurnitureProgram_Design.md`. Section numbers below refer to that document.
 
-**Current step: 2.4**
+**Current step: 2.3a (built, waiting for the user to try it)**
 
 ## Approach
 
@@ -101,10 +101,14 @@ A command that is added in a later step (drilling, joints, doors, drawers, room)
 
 - [x] **2.3 Back panels, shelf pins, plinth and legs.**
   Done when overlay, rebate and groove backs give correct sizes, and shelf pin rows follow the 32 mm system.
+- [ ] **2.3a Visual representation:** colors of holes by purpose, simple shapes of fittings, edge bands, grain, selecting a hole in the list or in 3D.
+  Done when every joint, pin and leg can be seen and found in 3D.
 - [ ] **2.4 Doors and hinges:** overlay and inset.
   Done when the drilling matches the hinge datasheet.
 - [ ] **2.5 Drawers and slides.**
   Done when sizes and drilling match the slide datasheet.
+- [ ] **2.5a Models of manufacturers:** exact 3D models instead of the simple shapes. Source and file format of the models are still to be decided.
+  Done when a fitting of the library is drawn with its model, at the right place.
 - [ ] **2.6 Templates and warnings:** overlapping parts, oversized parts, conflicting holes.
   Done when a wardrobe with drawers can be designed and deliberate errors are reported.
 
@@ -253,3 +257,8 @@ P2 and P3 features are planned after version 1.0, according to what the workshop
 | 2026-12-01 | Assumptions, not confirmed: grooves run through, plinth without bands, no drilling for legs, 4 pins for each loose shelf |
 | 2026-12-01 | Project file format 7, library schema 3 |
 | 2026-12-01 | Step 2.3 accepted by the user, before its last checks were finished. They found missing tests, but no fault |
+| 2026-12-02 | Step 2.3a added by the user: show joints, pins, legs, bands and grain in 3D. Models of manufacturers are added later (2.5a; the place in the order is a proposal) |
+| 2026-12-02 | Shapes of fittings are calculated from the standards and not stored, so the project file does not change |
+| 2026-12-02 | Doors are set per section (2.4): recommendation accepted |
+| 2026-12-02 | Fault of 2.3 corrected: with full rows, the hole a shelf rests on could be left out. The change is now refused |
+| 2026-12-02 | Open fault of 2.3: with the example measurements, the front legs stick through the plinth. The user decides |

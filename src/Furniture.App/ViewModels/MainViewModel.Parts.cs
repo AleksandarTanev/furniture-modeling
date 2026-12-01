@@ -143,6 +143,7 @@ public sealed partial class MainViewModel
     public void SelectPart(PartId? id)
     {
         CommitEdits();
+        _selectedOperation = null;
         SelectedPartId = id;
         _selectedSection = id is { } part && SectionTree.FindOwner(Interior, part) is { } owner ? owner.Id : Interior.Id;
         ShowSections();

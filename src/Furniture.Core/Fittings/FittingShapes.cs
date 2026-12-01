@@ -1,0 +1,110 @@
+using Furniture.Core.Cabinets;
+using Furniture.Core.Joints;
+using Furniture.Core.Parts;
+using Furniture.Core.Sections;
+
+namespace Furniture.Core.Fittings;
+
+/// <summary>A cylinder along an axis of the cabinet.</summary>
+/// <param name="From">The center of the end with the smaller coordinate.</param>
+public readonly record struct Cylinder(Point3 From, Axis Axis, decimal Length, decimal Diameter)
+{
+    public Point3 To => OperationGeometry.With(From, Axis, OperationGeometry.At(From, Axis) + Length);
+}
+
+/// <summary>A simple shape of one fitting, for display. Not the model of a manufacturer.</summary>
+/// <param name="Kind">What it is.</param>
+/// <param name="Parts">The parts it is in.</param>
+/// <param name="Cylinders">What it consists of.</param>
+public sealed record FittingShape(HardwareKind Kind, ValueList<PartId> Parts, ValueList<Cylinder> Cylinders);
+
+public static partial class FittingBuilder
+{
+    /// <summary>The standards do not have the diameter of a leg, so this is only for display.</summary>
+    private const decimal ShownLegDiameter = 30m;
+
+    /// <summary>Where the fittings are. Their sizes are those of their holes.</summary>
+    public static IReadOnlyList<FittingShape> Shapes(IReadOnlyList<Part> parts, CabinetParameters p, WorkshopStandards s)
+    {
+        var shapes = new List<FittingShape>();
+        foreach (var c in JointBuilder.FindConnections(parts, CabinetBuilder.LooseShelves(p, s), s.Joints))
+            AddJoints(shapes, c, s.Joints);
+        if (s.Fittings.Pins != PinMode.None) AddPinShapes(shapes, parts, p, s);
+
+        var bottom = parts.First(x => x.Slot.Role == PartRole.Bottom);
+        foreach (var (x, y) in Legs(p, s))
+            shapes.Add(new(HardwareKind.Leg, new([bottom.Id]),
+                new([new Cylinder(new(x, y, -s.Fittings.BaseHeight), Axis.Z, s.Fittings.BaseHeight, ShownLegDiameter)])));
+        return shapes;
+    }
+
+    private static void AddJoints(List<FittingShape> shapes, Connection c, JointStandards s)
+    {
+        // The direction into the panel.
+        var (axis, into) = (c.Panel.Placement.LengthAxis, c.End == PartFace.Start ? 1 : -1);
+        var positions = JointBuilder.Positions(c, s);
+        foreach (var y in positions)
+        {
+            switch (c.Type)
+            {
+                case JointType.Dowel:
+                    Dowel(y);
+                    break;
+                case JointType.Confirmat:
+                    Add(HardwareKind.Confirmat,
+                        Along(y, -c.Board.Material.Thickness, 0m, s.ConfirmatFaceDiameter),
+                        Along(y, 0m, s.ConfirmatEdgeDepth, s.ConfirmatEdgeDiameter));
+                    break;
+                default:
+                    var center = JointBuilder.CamPoint(c, y, s);
+                    var frame = OperationGeometry.FrameOf(c.Panel, PartFace.Low);
+                    var start = JointBuilder.CamFace(c.Panel) == PartFace.Low
+                        ? OperationGeometry.At(c.Panel.Bounds.Min, frame.Normal)
+                        : OperationGeometry.At(c.Panel.Bounds.Max, frame.Normal) - s.CamDepth;
+                    Add(HardwareKind.Cam,
+                        Along(y, -s.CamBoltDepth, s.CamDistance, s.CamBoltDiameter),
+                        new Cylinder(OperationGeometry.With(center, frame.Normal, start), frame.Normal, s.CamDepth, s.CamDiameter));
+                    break;
+            }
+        }
+
+        if (c.Type != JointType.CamAndDowel) return;
+
+        Dowel(positions[0] + s.CamDowelOffset);
+        Dowel(positions[^1] - s.CamDowelOffset);
+
+        void Dowel(decimal y) =>
+            Add(HardwareKind.Dowel, Along(y, -s.DowelFaceDepth, s.DowelEdgeDepth, s.DowelDiameter));
+
+        void Add(HardwareKind kind, params Cylinder[] cylinders) =>
+            shapes.Add(new(kind, new([c.Panel.Id, c.Board.Id]), new(cylinders)));
+
+        // From and to: distance from the end of the panel, negative in the other board.
+        Cylinder Along(decimal y, decimal from, decimal to, decimal diameter)
+        {
+            var point = JointBuilder.PointAt(c, y);
+            var low = OperationGeometry.At(point, axis) + (into > 0 ? from : -to);
+            return new Cylinder(OperationGeometry.With(point, axis, low), axis, to - from, diameter);
+        }
+    }
+
+    /// <summary>The four pins that a shelf rests on. They stick out as far as they are in the board.</summary>
+    private static void AddPinShapes(
+        List<FittingShape> shapes, IReadOnlyList<Part> parts, CabinetParameters p, WorkshopStandards s)
+    {
+        var f = s.Fittings;
+        foreach (var place in LooseShelves(parts, p, s))
+        {
+            if (RestHeight(place, s) is not { } z) continue;
+
+            foreach (var (board, face) in Boards(parts, place, z))
+            {
+                var (front, back) = PinRows(board, face, p, s);
+                var surface = face == PartFace.High ? board.Bounds.Max.X : board.Bounds.Min.X;
+                foreach (var y in new[] { front, back })
+                    shapes.Add(new(HardwareKind.ShelfPin, new([board.Id, place.Shelf.Id]),
+                        new([new Cylinder(new(surface - f.PinDepth, y, z), Axis.X, 2 * f.PinDepth, f.PinDiameter)])));
+            }
+        }
+    }
+}

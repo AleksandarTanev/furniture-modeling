@@ -124,6 +124,7 @@ public sealed partial class MainViewModel
     private void ShowViewOfCabinet()
     {
         ClearMeasurement();
+        ShowFittingShapes();
         ShowHidden();
         ShowBodyDimensions();
     }

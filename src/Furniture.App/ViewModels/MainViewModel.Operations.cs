@@ -3,10 +3,12 @@ using CommunityToolkit.Mvvm.Input;
 using Furniture.App.Resources;
 using Furniture.Core.Editing;
 using Furniture.Core.Parts;
+using Furniture.Rendering;
 
 namespace Furniture.App.ViewModels;
 
-public sealed record OperationItem(OperationId Id, string Name, string Details);
+/// <param name="Color">The color in the 3D view.</param>
+public sealed record OperationItem(OperationId Id, string Name, string Details, string Color);
 
 /// <summary>A choice of a face, or of the edge that something is measured from.</summary>
 public sealed record SideOption(string Name, CabinetSide Side);
@@ -77,6 +79,30 @@ public sealed partial class MainViewModel
         }
     }
 
+    /// <summary>The calculated hole or groove that stands out in the 3D view.</summary>
+    public OperationItem? SelectedJointItem
+    {
+        get => JointHoles.FirstOrDefault(o => o.Id == _selectedOperation);
+        set
+        {
+            if (value is null || value.Id == _selectedOperation) return;
+            CommitEdits();
+            _selectedOperation = value.Id;
+            ShowOperations();
+            RestoreFields();
+        }
+    }
+
+    /// <summary>Selects a hole or groove that was clicked, and its part.</summary>
+    public void SelectOperation(PartId part, OperationId operation)
+    {
+        SelectPart(part);
+        _selectedOperation = operation;
+        ShowOperations();
+        RestoreFields();
+    }
+
+    /// <summary>The selected hole or groove if it is the user's own. Others cannot be changed.</summary>
     private Operation? SelectedOperation => SelectedPart?.Operations.FirstOrDefault(o => o.Id == _selectedOperation);
 
     private bool IsOperationSelected => SelectedOperation is not null;
@@ -160,7 +186,7 @@ public sealed partial class MainViewModel
         JointHoles = part is null ? [] : part.JointHoles.Concat(part.Calculated).Select(o => Describe(part, o)).ToList() is var joints
             && joints.SequenceEqual(JointHoles) ? JointHoles : joints;
         OperationsTitle = part is null ? Text.Get("OperationsNoPart") : NameOf(part);
-        if (SelectedOperation is null) _selectedOperation = null;
+        if (part?.AllOperations.Any(o => o.Id == _selectedOperation) != true) _selectedOperation = null;
 
         var operation = SelectedOperation;
         IsHoleSelected = operation is Hole;
@@ -180,6 +206,7 @@ public sealed partial class MainViewModel
         }
 
         OnPropertyChanged(nameof(SelectedOperationItem));
+        OnPropertyChanged(nameof(SelectedJointItem));
         OnPropertyChanged(nameof(SelectedOperationId));
         AddHoleCommand.NotifyCanExecuteChanged();
         AddGrooveCommand.NotifyCanExecuteChanged();
@@ -261,14 +288,16 @@ public sealed partial class MainViewModel
             Hole h => new(h.Id,
                 string.Format(Text.Get("HoleName"), Format(h.Diameter), h.Depth is { } d ? Format(d) : Text.Get("HoleThrough")),
                 string.Format(Text.Get("HoleDetails"), face,
-                    Format(h.U.Offset), Side(h.U.FromEnd ? uHigh : uLow), Format(h.V.Offset), Side(h.V.FromEnd ? vHigh : vLow))),
+                    Format(h.U.Offset), Side(h.U.FromEnd ? uHigh : uLow), Format(h.V.Offset), Side(h.V.FromEnd ? vHigh : vLow)),
+                MarkColors.Of(h.Purpose).ToString()),
             Groove g => new(g.Id,
                 string.Format(Text.Get(OperationGeometry.IsRebate(part, g) ? "RebateName" : "GrooveName"), Format(g.Width), Format(g.Depth)),
                 string.Format(Text.Get("GrooveDetails"), face, Format(g.Distance.Offset),
                     Side((g.AlongU, g.Distance.FromEnd) switch
                     {
                         (true, false) => vLow, (true, true) => vHigh, (false, false) => uLow, _ => uHigh,
-                    }))),
+                    })),
+                "Transparent"),
             _ => throw new InvalidOperationException(),
         };
     }

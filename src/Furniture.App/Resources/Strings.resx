@@ -236,6 +236,14 @@ Cancel: ask again at the next start.</value></data>
   <data name="ViewMeasure"><value>Measure</value></data>
   <data name="ViewHide"><value>Hide</value></data>
   <data name="ViewIsolate"><value>Isolate</value></data>
+  <data name="MarkOwn"><value>Own holes</value></data>
+  <data name="MarkDowel"><value>Dowels</value></data>
+  <data name="MarkScrew"><value>Screws</value></data>
+  <data name="MarkCam"><value>Cams</value></data>
+  <data name="MarkShelfPin"><value>Shelf pins</value></data>
+  <data name="MarkFittings"><value>Fittings</value></data>
+  <data name="MarkBands"><value>Edge bands</value></data>
+  <data name="MarkGrain"><value>Grain</value></data>
   <data name="ViewShowAll"><value>Show all</value></data>
   <data name="MeasureFirst"><value>Click the first corner or edge center.</value></data>
   <data name="MeasureSecond"><value>Click the second corner or edge center.</value></data>

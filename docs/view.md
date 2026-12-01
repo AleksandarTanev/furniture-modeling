@@ -37,6 +37,10 @@ The result shows the width, depth and height between the points, and the straigh
 - In a flat view, the point closest to you is taken. The two points can be at different depths, so use the width or height, not the straight distance.
 - **Any change of the cabinet discards the measurement.**
 
+## Holes, fittings, bands and grain
+
+See [Holes and fittings in 3D](marks.md).
+
 ## Limits
 
 - If an isolated part changes its size or place, the camera does not follow. Use **Zoom to fit**.

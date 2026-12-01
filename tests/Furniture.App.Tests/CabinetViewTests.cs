@@ -11,7 +11,7 @@ namespace Furniture.App.Tests;
 /// <summary>Compares with what the 3D library really draws. Needs a graphics card, or the Windows software renderer.</summary>
 public class CabinetViewTests
 {
-    private static void Wait(int milliseconds)
+    internal static void Wait(int milliseconds)
     {
         var frame = new DispatcherFrame();
         var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(milliseconds) };
@@ -24,7 +24,7 @@ public class CabinetViewTests
         Dispatcher.PushFrame(frame);
     }
 
-    private static void InWindow(CabinetView view, Action test)
+    internal static void InWindow(CabinetView view, Action test)
     {
         var window = new Window
         {

@@ -34,7 +34,7 @@ public enum HardwareKind
 }
 
 /// <summary>Grooves for the back and holes for shelf pins, and the list of hardware.</summary>
-public static class FittingBuilder
+public static partial class FittingBuilder
 {
     /// <summary>One row of holes in the face of a board.</summary>
     private sealed record Pin(Part Board, PartFace Face, decimal Y, decimal Z, bool IsMain);
@@ -58,15 +58,14 @@ public static class FittingBuilder
         var notices = new List<FittingNotice>();
         foreach (var place in LooseShelves(parts, p, s))
         {
-            var heights = GridHeights(place, s).ToList();
-            if (heights.Count == 0)
+            if (RestHeight(place, s) is not { } rests)
             {
                 notices.Add(new FittingNotice(FittingNoticeKind.NoPinHole, place.Shelf));
                 continue;
             }
 
             var wanted = place.Shelf.Bounds.Min.Z - s.Fittings.PinOffset;
-            var difference = heights.MinBy(z => Math.Abs(z - wanted)) - wanted;
+            var difference = rests - wanted;
             if (difference != 0m) notices.Add(new FittingNotice(FittingNoticeKind.ShelfMoves, place.Shelf, difference));
         }
 
@@ -163,6 +162,16 @@ public static class FittingBuilder
         for (var z = first; z <= place.High - f.PinEndDistance; z += f.PinSpacing) yield return z;
     }
 
+    /// <summary>The height of the pins that a shelf rests on, or null if there is no hole for them.</summary>
+    private static decimal? RestHeight(Place place, WorkshopStandards s)
+    {
+        var wanted = place.Shelf.Bounds.Min.Z - s.Fittings.PinOffset;
+        if (s.Fittings.Pins != PinMode.Row) return wanted;
+
+        var heights = GridHeights(place, s).ToList();
+        return heights.Count == 0 ? null : heights.MinBy(z => Math.Abs(z - wanted));
+    }
+
     private static void AddPins(
         IReadOnlyList<Part> parts, CabinetParameters p, WorkshopStandards s, Dictionary<PartId, List<Operation>> added)
     {
@@ -171,8 +180,9 @@ public static class FittingBuilder
         foreach (var place in LooseShelves(parts, p, s))
         {
             var wanted = place.Shelf.Bounds.Min.Z - f.PinOffset;
+            var rests = RestHeight(place, s);
             var heights = f.Pins == PinMode.Row
-                ? GridHeights(place, s).Select(z => (Z: z, IsMain: false))
+                ? GridHeights(place, s).Select(z => (Z: z, IsMain: z == rests))
                 : Enumerable.Range(-(int)f.PinExtra, 2 * (int)f.PinExtra + 1)
                     .Select(i => (Z: wanted + i * f.PinSpacing, IsMain: i == 0))
                     .Where(h => h.IsMain || (h.Z >= place.Low + f.PinEndDistance && h.Z <= place.High - f.PinEndDistance));
@@ -180,9 +190,7 @@ public static class FittingBuilder
             {
                 foreach (var (board, face) in Boards(parts, place, z))
                 {
-                    // Both faces of a divider can have pins at the same place, so one face is moved like its joints.
-                    var shift = board.Kind == PartKind.Divider && face == PartFace.Low ? s.Joints.OppositeShift : 0m;
-                    var (front, back) = (f.PinFront + shift, CabinetLayout.InnerDepth(p, s) - f.PinBack - shift);
+                    var (front, back) = PinRows(board, face, p, s);
                     if (front >= back) throw new CabinetCommandException(CabinetError.PinsDoNotFit);
 
                     pins.Add(new Pin(board, face, front, z, isMain));
@@ -199,10 +207,13 @@ public static class FittingBuilder
             return index;
         });
         var number = 0;
-        foreach (var pin in pins.DistinctBy(x => (x.Board.Id, x.Face, x.Y, x.Z)).OrderByDescending(x => x.IsMain))
+        foreach (var pin in pins.OrderByDescending(x => x.IsMain).DistinctBy(x => (x.Board.Id, x.Face, x.Y, x.Z)))
         {
-            var hole = new Hole(IdOf(pin.Board, $"pin|{pin.Face}|{pin.Y}|{pin.Z}"), pin.Face,
-                new Measure(pin.Z - pin.Board.Bounds.Min.Z), new Measure(pin.Y - pin.Board.Bounds.Min.Y), f.PinDiameter, f.PinDepth);
+            var hole = new Hole(IdOf(pin.Board, PinName(pin.Face, pin.Y, pin.Z)), pin.Face,
+                new Measure(pin.Z - pin.Board.Bounds.Min.Z), new Measure(pin.Y - pin.Board.Bounds.Min.Y), f.PinDiameter, f.PinDepth)
+            {
+                Purpose = HolePurpose.ShelfPin,
+            };
             var fits = OperationGeometry.Check(pin.Board, hole) is null;
             var box = BoundsOf(pin.Board, hole);
             number++;
@@ -228,6 +239,15 @@ public static class FittingBuilder
             if (b.Min.X == place.Area.X + place.Area.Width) yield return (board, PartFace.Low);
         }
     }
+
+    /// <summary>Both faces of a divider can have pins at the same place, so one face is moved like its joints.</summary>
+    private static (decimal Front, decimal Back) PinRows(Part board, PartFace face, CabinetParameters p, WorkshopStandards s)
+    {
+        var shift = board.Kind == PartKind.Divider && face == PartFace.Low ? s.Joints.OppositeShift : 0m;
+        return (s.Fittings.PinFront + shift, CabinetLayout.InnerDepth(p, s) - s.Fittings.PinBack - shift);
+    }
+
+    private static string PinName(PartFace face, decimal y, decimal z) => $"pin|{face}|{y}|{z}";
 
     private static Box BoundsOf(Part part, Operation operation) => operation switch
     {

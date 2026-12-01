@@ -83,12 +83,13 @@ The line **Hardware:** at the bottom counts what the cabinet needs: dowels, conf
 
 ## Where to see it
 
-Select a part and open the **Drilling** tab: **Joints, back and shelf pins (calculated)** lists every groove and hole with its position. They are also in the 3D view.
+Select a part and open the **Drilling** tab: **Joints, back and shelf pins (calculated)** lists every groove and hole with its position. They are also in the [3D view](marks.md): click one in the list to find it.
 
 ## Limits
 
 - All cabinets of a project have the same choice. There are no different pins for single shelves.
-- Legs are not drawn, and their holes are not drilled.
+- Legs are drawn as [simple shapes](marks.md). Their holes are not drilled.
+- **Legs can stick through the plinth.** With the example measurements they do: set **Legs: distance from the edges** to at least the set back of the plinth + its thickness + half of your leg.
 - A cabinet cannot be without a back panel.
 - A plinth has no edge bands and no joints unless you add them.
 - Holes that you drilled yourself are not compared with these. This comes with step 2.6.
