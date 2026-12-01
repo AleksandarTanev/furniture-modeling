@@ -1,0 +1,211 @@
+using System.Text.Json.Nodes;
+using Furniture.Core.Cabinets;
+using Furniture.Core.Editing;
+using Furniture.Core.Parts;
+using Furniture.Core.Sections;
+
+namespace Furniture.Cli;
+
+/// <summary>Describes a project, and finds sections and parts by their reference or ID.</summary>
+public static class ProjectView
+{
+    /// <param name="brief">Only what is needed to check a design: the sections and the part list.</param>
+    public static JsonObject Describe(CabinetDocument document, WorkshopStandards library, bool brief = false)
+    {
+        var (p, s) = (document.Parameters, document.Standards);
+        var layout = SectionLayout.For(p, s);
+        var result = new JsonObject
+        {
+            ["cabinet"] = new JsonObject
+            {
+                ["width"] = N(p.Width), ["height"] = N(p.Height), ["depth"] = N(p.Depth), ["doors"] = p.DoorCount,
+            },
+            ["outsideWithDoorsAndBack"] = Outside(document.Parts),
+            ["inside"] = Section(p.Interior, "inside", null, layout, document),
+            ["partList"] = Array(PartList.From(document.Parts, s).Select(Row)),
+        };
+        if (brief) return result;
+
+        var details = new JsonObject
+        {
+            ["parts"] = Array(document.Parts.Select(x => Part(x, document))),
+            ["standards"] = new JsonObject
+            {
+                ["board"] = Material(s.Board), ["backPanel"] = Material(s.BackPanel), ["band"] = Band(s.Band),
+                ["doorGap"] = N(s.DoorGap), ["doorMargin"] = N(s.DoorMargin),
+                ["shelfWidthClearance"] = N(s.ShelfWidthClearance), ["shelfDepthReduction"] = N(s.ShelfDepthReduction),
+                ["backMargin"] = N(s.BackMargin), ["preMilling"] = N(s.PreMilling),
+            },
+            ["materials"] = Array(Materials(s, library).Select(Material)),
+            ["bands"] = Array(Bands(s, library).Select(Band)),
+        };
+        foreach (var (name, value) in details.ToList())
+        {
+            details.Remove(name);
+            result[name] = value;
+        }
+
+        return result;
+    }
+
+    private static JsonObject Outside(IReadOnlyList<Part> parts)
+    {
+        var bounds = parts.Select(x => x.Bounds).ToList();
+        return new JsonObject
+        {
+            ["width"] = N(bounds.Max(b => b.Max.X) - bounds.Min(b => b.Min.X)),
+            ["height"] = N(bounds.Max(b => b.Max.Z) - bounds.Min(b => b.Min.Z)),
+            ["depth"] = N(bounds.Max(b => b.Max.Y) - bounds.Min(b => b.Min.Y)),
+        };
+    }
+
+    public static IEnumerable<Material> Materials(WorkshopStandards s, WorkshopStandards library) =>
+        s.Materials.Concat(library.Materials).Concat([s.Board, s.BackPanel]).Distinct();
+
+    public static IEnumerable<EdgeBand> Bands(WorkshopStandards s, WorkshopStandards library) =>
+        s.Bands.Concat(library.Bands).Append(s.Band).Distinct();
+
+    /// <summary>The short name of a part, such as leftSide, door:1 or shelf:2.</summary>
+    public static string RefOf(Part part)
+    {
+        var role = char.ToLowerInvariant(part.Slot.Role.ToString()[0]) + part.Slot.Role.ToString()[1..];
+        return part.Slot.Role is PartRole.Shelf or PartRole.Divider or PartRole.Door
+            ? $"{role}:{part.Slot.Index + 1}" : role;
+    }
+
+    /// <summary>A part by its ID, its ref, or a shelf or divider by its section and number: inside/1#2.</summary>
+    public static PartId? FindPart(CabinetDocument document, string reference)
+    {
+        if (reference.Split('#') is [var path, var number])
+        {
+            return FindSection(document, path) is { } id
+                && SectionTree.Find(document.Parameters.Interior, id) is Split split
+                && int.TryParse(number, out var n) && n >= 1 && n <= split.Separators.Count
+                ? split.Separators[n - 1].Id : null;
+        }
+
+        return document.Parts.Where(p => p.Id.Value.ToString() == reference || RefOf(p) == reference)
+            .Select(p => (PartId?)p.Id).FirstOrDefault();
+    }
+
+    /// <summary>A section by its ID, or by its path: inside, inside/1, inside/1/2 and so on.</summary>
+    public static SectionId? FindSection(CabinetDocument document, string reference)
+    {
+        var root = document.Parameters.Interior;
+        if (Guid.TryParse(reference, out var id)) return SectionTree.Find(root, new SectionId(id))?.Id;
+
+        var steps = reference.Split('/');
+        if (steps[0] != "inside") return null;
+
+        Section section = root;
+        foreach (var step in steps.Skip(1))
+        {
+            if (section is not Split split || !int.TryParse(step, out var number)
+                || number < 1 || number > split.Children.Count)
+                return null;
+            section = split.Children[number - 1].Section;
+        }
+
+        return section.Id;
+    }
+
+    private static JsonObject Section(
+        Section section, string reference, decimal? fixedSize, SectionLayout layout, CabinetDocument document)
+    {
+        var area = layout.Sections.First(x => x.Section.Id == section.Id).Area;
+        var result = new JsonObject
+        {
+            ["ref"] = reference,
+            ["id"] = section.Id.Value.ToString(),
+            ["kind"] = section switch
+            {
+                Split { Direction: SplitDirection.Columns } => "columns",
+                Split => "rows",
+                _ => "space",
+            },
+            ["width"] = N(area.Width), ["height"] = N(area.Height), ["x"] = N(area.X), ["z"] = N(area.Z),
+            ["fixedSize"] = fixedSize is { } size ? N(size) : null,
+        };
+        if (section is not Split split) return result;
+
+        result["children"] = Array(split.Children.Select((c, i) =>
+            Section(c.Section, $"{reference}/{i + 1}", c.Size, layout, document)));
+        result["boards"] = Array(split.Separators.Select((x, i) =>
+        {
+            var placed = layout.Separators.First(y => y.Separator.Id == x.Id);
+            var board = new JsonObject
+            {
+                ["path"] = $"{reference}#{i + 1}", ["ref"] = RefOf(document.Parts.First(y => y.Id == x.Id)), ["id"] = x.Id.Value.ToString(),
+            };
+            if (split.Direction == SplitDirection.Rows)
+            {
+                board["fixed"] = placed.IsFixed;
+                board["fixedBecauseADividerTouchesIt"] = placed.IsForcedFixed;
+            }
+
+            return board;
+        }));
+        return result;
+    }
+
+    private static JsonObject Part(Part part, CabinetDocument document)
+    {
+        var bands = new JsonObject();
+        foreach (var edge in Enum.GetValues<PartEdge>())
+            bands[part.SideOf(edge).ToString().ToLowerInvariant()] = part.Banding[edge]?.Name;
+        var (min, max) = (part.Bounds.Min, part.Bounds.Max);
+        return new JsonObject
+        {
+            ["ref"] = RefOf(part),
+            ["id"] = part.Id.Value.ToString(),
+            ["name"] = part.Name,
+            ["finished"] = Size(part.Size),
+            ["cut"] = Size(CutSizeCalculator.Calculate(part.Size, part.Banding, document.Standards.PreMilling)),
+            ["material"] = Material(part.Material),
+            ["grain"] = Grain(part.Grain),
+            ["bands"] = bands,
+            ["from"] = new JsonObject { ["x"] = N(min.X), ["y"] = N(min.Y), ["z"] = N(min.Z) },
+            ["to"] = new JsonObject { ["x"] = N(max.X), ["y"] = N(max.Y), ["z"] = N(max.Z) },
+            ["changed"] = document.Parameters.Overrides[part.Id] != PartOverride.None,
+        };
+    }
+
+    public static JsonObject Row(PartListRow row) => new()
+    {
+        ["number"] = row.Number,
+        ["part"] = row.Name ?? KindName(row.Kind),
+        ["quantity"] = row.Quantity,
+        ["finished"] = Size(row.Finished),
+        ["cut"] = Size(row.Cut),
+        ["thickness"] = N(row.Material.Thickness),
+        ["material"] = row.Material.Name,
+        ["grain"] = Grain(row.Grain),
+        ["bandsAtLengthEnds"] = Array(new[] { row.Banding.Start, row.Banding.End }.Select(b => JsonValue.Create(b?.Name))),
+        ["bandsAtLongSides"] = Array(new[] { row.Banding.Front, row.Banding.Back }.Select(b => JsonValue.Create(b?.Name))),
+    };
+
+    public static string KindName(PartKind kind) => kind switch
+    {
+        PartKind.TopBottom => "Top / bottom",
+        _ => kind.ToString(),
+    };
+
+    public static string Grain(GrainDirection grain) => grain switch
+    {
+        GrainDirection.AlongLength => "alongLength",
+        GrainDirection.AlongWidth => "alongWidth",
+        _ => "any",
+    };
+
+    /// <summary>471.0 becomes 471.</summary>
+    private static JsonNode N(decimal value) => JsonValue.Create(value / 1.0000000000000000000000000000m);
+
+    private static JsonObject Size(PanelSize size) => new() { ["length"] = N(size.Length), ["width"] = N(size.Width) };
+
+    private static JsonObject Material(Material m) =>
+        new() { ["name"] = m.Name, ["thickness"] = N(m.Thickness), ["hasGrain"] = m.HasGrain };
+
+    private static JsonObject Band(EdgeBand b) => new() { ["name"] = b.Name, ["thickness"] = N(b.Thickness) };
+
+    private static JsonArray Array(IEnumerable<JsonNode?> items) => new(items.ToArray());
+}

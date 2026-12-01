@@ -1,0 +1,145 @@
+using System.Globalization;
+using Furniture.Core.Cabinets;
+
+namespace Furniture.Cli;
+
+/// <summary>Texts of the tool. Always English, because they are read by programs and AIs.</summary>
+public static class Messages
+{
+    public static string Format(decimal value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+
+    public static string Of(CabinetError error, WorkshopStandards s) => error switch
+    {
+        CabinetError.WidthTooSmall => "The width is too small for this cabinet.",
+        CabinetError.HeightTooSmall => "The height is too small for this cabinet.",
+        CabinetError.DepthTooSmall => "The depth is too small for this cabinet.",
+        CabinetError.TooLarge => $"Sizes can be at most {Format(s.MaxDimension)} mm.",
+        CabinetError.TooPrecise => $"Sizes must be in steps of {Format(s.SizeStep)} mm.",
+        CabinetError.InvalidCount => "The number must be 0 or more.",
+        CabinetError.TooManyShelves => "Too many shelves for this height.",
+        CabinetError.TooManyDoors => "Too many doors for this width.",
+        CabinetError.TooManyDividers => "Too many dividers for this width.",
+        CabinetError.SectionTooNarrow => "A section becomes too narrow for its shelf.",
+        CabinetError.SectionSizeInvalid => "The size of a section must be more than 0.",
+        CabinetError.FixedSizesTooLarge => "The fixed sizes of the sections do not fit into the space they share.",
+        CabinetError.NoAutomaticSection =>
+            "One of the sections next to each other must stay automatic. Set the size of another one to null first.",
+        CabinetError.AlreadyDivided =>
+            "This section is already divided in the other direction. Divide one of its children, or set the other count to 0.",
+        CabinetError.SectionNotFound => "The section does not exist, or it is the whole inside, which has no size of its own.",
+        CabinetError.TooDeep => "Too many divisions inside one another.",
+        CabinetError.NameTooLong => "The name can have at most 60 characters.",
+        CabinetError.MaterialThickness =>
+            "One part can only get a material of the same thickness. Use setBoard to change the thickness of the cabinet.",
+        CabinetError.PartTooSmall => "A part becomes too small for its edge bands.",
+        CabinetError.StandardInvalid => "Standards must be from 0 to 1000 mm, with at most two decimals.",
+        _ => throw new ArgumentOutOfRangeException(nameof(error)),
+    };
+
+    public const string Help = """
+        furn - designs cabinets. All sizes are in mm. Sizes of parts are always calculated; never calculate them yourself.
+
+        USAGE
+          furn help
+          furn new <file.furn>                        Creates a project: 800 wide, 720 high, 560 deep, 1 shelf, 2 doors.
+                                                      Standards, materials and bands come from the library of the
+                                                      workshop. An existing file is never replaced.
+          furn show <file.furn> [--brief]             Shows the project as JSON. The full output is long; --brief leaves
+                                                      out the single parts, standards, materials and bands.
+          furn apply <file.furn> <commands.json> [--try] [--brief]
+                                                      Applies commands. "-" as file name reads them from standard input.
+                                                      All of them are applied, or none. --try shows the result and saves nothing.
+          furn export <file.furn> --format csv|json   Writes the part list.
+
+        RESULT
+          JSON on standard output, except help and CSV. {"ok": true, ...} and exit code 0, or
+          {"ok": false, "error": {"code", "message", "command"}} and exit code 1 (2: wrong usage). "command" is the
+          number of the command that failed, from 1. After an error nothing was changed.
+          "apply" returns the new project in the same form as "show". Check the result there.
+
+        THE CABINET
+          Width, height and depth are those of the body: two sides (full height), and top and bottom between them.
+          The doors are in front of the body and the back panel behind it, so they add to the depth.
+          "outsideWithDoorsAndBack" shows the total. The back panel cannot be removed. Doors share the whole front
+          equally; they do not follow the dividers. Say so if a door joint does not meet a divider.
+          x goes from left to right, y from the body front (0) to the back, z from the bottom up.
+
+        SECTIONS
+          The inside is a section. A section is an empty space, or it is divided into columns (by vertical dividers) or
+          into rows (by shelves). Each column or row is a section again, so it can be divided further.
+          n shelves make n + 1 rows; n dividers make n + 1 columns.
+          To get columns that have their own shelves, set the dividers of "inside" first, then the shelves of each column.
+          A new project has 1 shelf, so set the shelves of "inside" to 0 before setting its dividers.
+          Sections next to each other share the space equally, except those with a fixed size. At least one of them must
+          not be fixed, so for n exact sizes fix n - 1 and choose the size of the cabinet so that the last one is right.
+          Equal sizes are in steps of 0.1 mm; the last section that is not fixed takes the rest, which can be a little
+          more. Fixed sizes can have one decimal.
+          A section is named by its "id", or by its path: "inside", "inside/1", "inside/2/1" ...
+          Columns count from the left, rows from the bottom, both from 1. A path may change when sections are added or
+          removed; an ID never does. Commands can use the paths of sections that earlier commands in the list created.
+
+        PARTS
+          A part is named by its "id", or by its "ref": leftSide, rightSide, bottom, top, back, door:1, shelf:1, divider:1.
+          Shelves and dividers are numbered through the whole cabinet, so use the board of a section instead: "inside/1#2"
+          is the second board of section inside/1, counted like its children. It also works for a board that an earlier
+          command in the list created.
+          Refs and paths are looked up again for every command, and may change when parts are added or removed. An ID
+          never does, so use IDs to remove several boards.
+          A shelf is loose: a little narrower and shallower than its opening (see the standards). A fixed shelf has the
+          full width and depth. A shelf that touches a divider is always fixed.
+          "finished" is the size with edge bands, "cut" is the size to saw. A band never changes the finished size.
+          The edges of a part: sides and dividers have bottom, top, front, back; top, bottom and shelves have left, right,
+          front, back; doors have bottom, top, left, right; the back panel has left, right, bottom, top.
+          In the part list, "bandsAtLengthEnds" and "bandsAtLongSides" are in this order: the first two, then the others.
+
+        COMMANDS
+          A JSON list, for example:
+            [
+              {"do": "setWidth", "value": 1000},
+              {"do": "setShelves", "section": "inside", "value": 0},
+              {"do": "setDividers", "section": "inside", "value": 1},
+              {"do": "setShelves", "section": "inside/1", "value": 4}
+            ]
+
+          setWidth, setHeight, setDepth   value: size of the body
+          setDoors                        value: number of doors, 0 for none. They share the whole front equally.
+          setShelves                      section, value: number of shelves in this section. Keeps the content of the
+                                          rows that remain, counted from the bottom.
+          setDividers                     section, value: number of dividers. Keeps the content of the columns that
+                                          remain, counted from the left.
+          setSectionSize                  section, value: the fixed height of a row or width of a column, measured
+                                          inside, or null for automatic
+          setShelfFixed                   part, value: true or false
+          removeBoard                     part: one shelf or divider. Joins the two sections next to it. If both are
+                                          divided, the content of the lower or left one stays. If both had a fixed size,
+                                          the joined one gets their sum and the board thickness; otherwise it becomes
+                                          automatic. All automatic sections of the group then share the space equally
+                                          again, so the other boards move. To keep them in place, fix the sizes of the
+                                          other sections of the group (as "show" prints them) in the same list.
+          setPartName                     part, value: a name, or null for the default
+          setPartMaterial                 part, value: name of a material of the same thickness, or null for the default
+          setPartGrain                    part, value: alongLength, alongWidth, any, or null for the default
+          setPartBand                     part, side: left, right, bottom, top, front or back (a part has four of them),
+                                          value: name of a band, "none", or null for the default
+          resetPart                       part: removes every change of this part
+          setBoard, setBackPanel          value: name of a material. Recalculates the whole cabinet.
+          setBand                         value: name of the normal band
+          setStandard                     name, value: doorGap, doorMargin (distance of the doors to the outside of the
+                                          body), shelfWidthClearance and shelfDepthReduction (how much a loose shelf is
+                                          narrower and shallower), backMargin (how much the back is smaller on every
+                                          side), preMilling (what the banding machine removes from an edge)
+
+          More examples:
+            {"do": "setPartMaterial", "part": "leftSide", "value": "White 18", "thickness": 18}
+            {"do": "setPartBand", "part": "leftSide", "side": "back", "value": "Band 2"}
+            {"do": "setShelfFixed", "part": "inside/2#1", "value": true}
+            {"do": "setStandard", "name": "doorGap", "value": 4}
+
+          Where a material is named, "thickness" can be added if several have the same name.
+          Materials and bands to choose from are listed by "show".
+
+        A project that is open in the furniture program cannot be changed. Ask the user to close it there first.
+        The tool checks that a cabinet can be built, not that it is sensible: it does not judge long unsupported shelves.
+        There is no undo. Use --try first when you are not sure, and tell the user what you changed.
+        """;
+}

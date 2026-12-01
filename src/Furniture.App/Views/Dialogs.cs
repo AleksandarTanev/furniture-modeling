@@ -50,6 +50,10 @@ public sealed class Dialogs(Window owner) : IDialogs
         return window.ShowDialog() == true ? window.Result : null;
     }
 
+    public bool AskOverwrite(string projectName) => MessageBox.Show(
+        owner, string.Format(Text.Get("AskOverwrite"), projectName), Text.Get("AppTitle"),
+        MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
+
     public void ShowError(string message) =>
         MessageBox.Show(owner, message, Text.Get("AppTitle"), MessageBoxButton.OK, MessageBoxImage.Error);
 

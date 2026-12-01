@@ -30,5 +30,8 @@ public interface IDialogs
     /// <summary>Lets the user edit the library. Returns null if it was cancelled.</summary>
     WorkshopStandards? EditLibrary(WorkshopStandards library);
 
+    /// <summary>The file was changed by another program. Whether to replace it with the open project.</summary>
+    bool AskOverwrite(string projectName);
+
     void ShowError(string message);
 }

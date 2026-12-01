@@ -1,0 +1,277 @@
+using System.Text.Json;
+using Furniture.Core.Cabinets;
+using Furniture.Core.Editing;
+using Furniture.Core.Parts;
+
+namespace Furniture.Cli;
+
+/// <summary>Something the caller did wrong, with a message that tells how to do it right.</summary>
+public sealed class ToolException(string code, string message) : Exception(message)
+{
+    public string Code { get; } = code;
+
+    /// <summary>The number of the command that failed, from 1.</summary>
+    public int? Command { get; init; }
+}
+
+/// <summary>Executes the commands of a JSON list on a document, one after another.</summary>
+public sealed class CommandReader(CabinetDocument document, WorkshopStandards library)
+{
+    public const int MaxCommands = 1000;
+
+    private static readonly string[] Names =
+    [
+        "setWidth", "setHeight", "setDepth", "setDoors", "setShelves", "setDividers", "setSectionSize", "setShelfFixed",
+        "removeBoard", "setPartName", "setPartMaterial", "setPartGrain", "setPartBand", "resetPart",
+        "setBoard", "setBackPanel", "setBand", "setStandard",
+    ];
+
+    private JsonElement _command;
+    private readonly HashSet<string> _used = [];
+
+    /// <summary>Reads a list, or an object with a list named "commands". Returns the number of commands.</summary>
+    /// <exception cref="ToolException">A command is wrong or not possible. The document is then not usable.</exception>
+    public int Execute(string json)
+    {
+        using var parsed = Parse(json);
+        var list = parsed.RootElement;
+        if (list.ValueKind == JsonValueKind.Object)
+        {
+            if (!list.TryGetProperty("commands", out var inner) || list.EnumerateObject().Count() != 1)
+                throw new ToolException("badInput", "Expected a list of commands, or an object with only \"commands\".");
+            list = inner;
+        }
+
+        if (list.ValueKind != JsonValueKind.Array)
+            throw new ToolException("badInput", "Expected a list of commands: [{\"do\": \"setWidth\", \"value\": 900}]");
+        if (list.GetArrayLength() > MaxCommands)
+            throw new ToolException("badInput", $"At most {MaxCommands} commands are possible at once.");
+
+        var number = 0;
+        foreach (var command in list.EnumerateArray())
+        {
+            number++;
+            try
+            {
+                ExecuteOne(command);
+            }
+            catch (ToolException e)
+            {
+                throw new ToolException(e.Code, e.Message) { Command = number };
+            }
+        }
+
+        return number;
+    }
+
+    private static JsonDocument Parse(string json)
+    {
+        try
+        {
+            return JsonDocument.Parse(json, new JsonDocumentOptions { AllowDuplicateProperties = false });
+        }
+        catch (JsonException e)
+        {
+            throw new ToolException("badInput", "The commands are not valid JSON: " + e.Message);
+        }
+    }
+
+    private void ExecuteOne(JsonElement command)
+    {
+        if (command.ValueKind != JsonValueKind.Object)
+            throw new ToolException("badInput", "A command must be an object, such as {\"do\": \"setWidth\", \"value\": 900}.");
+
+        _command = command;
+        _used.Clear();
+        var error = Run(Text("do"));
+        if (error is { } e) throw new ToolException(Camel(e.ToString()), Messages.Of(e, document.Standards));
+    }
+
+    private CabinetError? Run(string name)
+    {
+        var s = document.Standards;
+        return name switch
+        {
+            "setWidth" => Do(new SetWidth(Number("value"))),
+            "setHeight" => Do(new SetHeight(Number("value"))),
+            "setDepth" => Do(new SetDepth(Number("value"))),
+            "setDoors" => Do(new SetDoorCount(Count("value"))),
+            "setShelves" => Do(new SetShelfCount(Count("value"), Section())),
+            "setDividers" => Do(new SetDividerCount(Section(), Count("value"))),
+            "setSectionSize" => Do(new SetSectionSize(Section(), IsNull("value") ? null : Number("value"))),
+            "setShelfFixed" => Do(new SetShelfFixed(Board(PartRole.Shelf), Flag("value"))),
+            "removeBoard" => Do(new RemoveSeparator(Board(PartRole.Shelf, PartRole.Divider))),
+            "setPartName" => Do(new SetPartName(Part().Id, IsNull("value") ? null : Text("value"))),
+            "setPartMaterial" => Do(new SetPartMaterial(Part().Id, IsNull("value") ? null : Material("value"))),
+            "setPartGrain" => Do(new SetPartGrain(Part().Id, Grain())),
+            "setPartBand" => SetPartBand(),
+            "resetPart" => Do(new ResetPart(Part().Id)),
+            "setBoard" => Do(s with { Board = Material("value") }),
+            "setBackPanel" => Do(s with { BackPanel = Material("value") }),
+            "setBand" => Do(s with { Band = Band() }),
+            "setStandard" => SetStandard(),
+            _ => throw new ToolException("unknownCommand",
+                $"There is no command \"{name}\". The commands are: {string.Join(", ", Names)}."),
+        };
+    }
+
+    private CabinetError? Do(ICabinetCommand command)
+    {
+        CheckUnused();
+        return document.Execute(command);
+    }
+
+    private CabinetError? Do(WorkshopStandards standards)
+    {
+        CheckUnused();
+        return document.Execute(new SetStandards(standards));
+    }
+
+    private CabinetError? SetPartBand()
+    {
+        var part = Part();
+        var side = Text("side");
+        var edges = Enum.GetValues<PartEdge>();
+        var matches = edges.Where(e => part.SideOf(e).ToString().ToLowerInvariant() == side).ToList();
+        if (matches.Count == 0)
+            throw new ToolException("badValue", $"{ProjectView.RefOf(part)} has no edge \"{side}\". Its edges are: "
+                + string.Join(", ", edges.Select(e => part.SideOf(e).ToString().ToLowerInvariant())) + ".");
+
+        var choice = IsNull("value") ? null
+            : Peek("value") is { ValueKind: JsonValueKind.String } v && v.GetString() == "none" ? new BandChoice(null)
+            : new BandChoice(Band());
+        return Do(new SetPartBand(part.Id, matches[0], choice));
+    }
+
+    private CabinetError? SetStandard()
+    {
+        var s = document.Standards;
+        var name = Text("name");
+        var value = Number("value");
+        return Do(name switch
+        {
+            "doorGap" => s with { DoorGap = value },
+            "doorMargin" => s with { DoorMargin = value },
+            "shelfWidthClearance" => s with { ShelfWidthClearance = value },
+            "shelfDepthReduction" => s with { ShelfDepthReduction = value },
+            "backMargin" => s with { BackMargin = value },
+            "preMilling" => s with { PreMilling = value },
+            _ => throw new ToolException("badValue", $"There is no standard \"{name}\". The standards are: "
+                + "doorGap, doorMargin, shelfWidthClearance, shelfDepthReduction, backMargin, preMilling."),
+        });
+    }
+
+    private Core.Sections.SectionId Section()
+    {
+        var reference = Text("section");
+        return ProjectView.FindSection(document, reference)
+            ?? throw new ToolException("sectionNotFound", $"There is no section \"{reference}\". Use an ID, or a path such as "
+                + "\"inside\" or \"inside/2/1\": the numbers count columns from the left and rows from the bottom, from 1.");
+    }
+
+    private Part Part()
+    {
+        var reference = Text("part");
+        return ProjectView.FindPart(document, reference) is { } id
+            ? document.Parts.First(p => p.Id == id)
+            : throw new ToolException("partNotFound", $"There is no part \"{reference}\". Use an ID, a board of a section such as \"inside/1#2\", or one of: "
+                + string.Join(", ", document.Parts.Select(ProjectView.RefOf)) + ".");
+    }
+
+    private PartId Board(params PartRole[] roles)
+    {
+        var part = Part();
+        return roles.Contains(part.Slot.Role) ? part.Id
+            : throw new ToolException("badValue", $"{ProjectView.RefOf(part)} cannot be used here. Expected a "
+                + string.Join(" or ", roles.Select(r => r.ToString().ToLowerInvariant())) + ".");
+    }
+
+    private Material Material(string field)
+    {
+        var name = Text(field);
+        var all = ProjectView.Materials(document.Standards, library).ToList();
+        var found = all.Where(m => m.Name == name).ToList();
+        if (Peek("thickness") is not null)
+        {
+            var thickness = Number("thickness");
+            found = found.Where(m => m.Thickness == thickness).ToList();
+        }
+
+        return found.Count switch
+        {
+            1 => found[0],
+            0 => throw new ToolException("materialNotFound",
+                $"There is no such material \"{name}\". The materials are: "
+                + string.Join(", ", all.Select(m => $"\"{m.Name}\" ({Messages.Format(m.Thickness)} mm)")) + "."),
+            _ => throw new ToolException("badValue",
+                $"There are several materials \"{name}\". Add \"thickness\" to choose one."),
+        };
+    }
+
+    private EdgeBand Band()
+    {
+        var name = Text("value");
+        var all = ProjectView.Bands(document.Standards, library).ToList();
+        var found = all.Where(b => b.Name == name).ToList();
+        return found.Count switch
+        {
+            1 => found[0],
+            0 => throw new ToolException("bandNotFound", $"There is no band \"{name}\". The bands are: "
+                + string.Join(", ", all.Select(b => $"\"{b.Name}\"")) + "."),
+            _ => throw new ToolException("badValue",
+                $"There are several bands \"{name}\" of different thickness. Rename one in the library."),
+        };
+    }
+
+    private GrainDirection? Grain()
+    {
+        if (IsNull("value")) return null;
+        return Text("value") switch
+        {
+            "alongLength" => GrainDirection.AlongLength,
+            "alongWidth" => GrainDirection.AlongWidth,
+            "any" => GrainDirection.None,
+            _ => throw new ToolException("badValue", "The grain must be alongLength, alongWidth, any or null."),
+        };
+    }
+
+    private JsonElement? Peek(string field) => _command.TryGetProperty(field, out var value) ? value : null;
+
+    private JsonElement Get(string field)
+    {
+        _used.Add(field);
+        return Peek(field) ?? throw new ToolException("missingField", $"The field \"{field}\" is missing.");
+    }
+
+    private bool IsNull(string field) => Get(field).ValueKind == JsonValueKind.Null;
+
+    private string Text(string field) => Get(field) is { ValueKind: JsonValueKind.String } value
+        ? value.GetString()!
+        : throw new ToolException("badValue", $"The field \"{field}\" must be a text.");
+
+    private bool Flag(string field) => Get(field).ValueKind switch
+    {
+        JsonValueKind.True => true,
+        JsonValueKind.False => false,
+        _ => throw new ToolException("badValue", $"The field \"{field}\" must be true or false."),
+    };
+
+    private decimal Number(string field) => Get(field) is { ValueKind: JsonValueKind.Number } value
+        && value.TryGetDecimal(out var number) && Math.Abs(number) <= 1_000_000m
+        ? number
+        : throw new ToolException("badValue", $"The field \"{field}\" must be a number in mm, such as 900 or 396.5.");
+
+    private int Count(string field) => Get(field) is { ValueKind: JsonValueKind.Number } value
+        && value.TryGetInt32(out var number)
+        ? number
+        : throw new ToolException("badValue", $"The field \"{field}\" must be a whole number.");
+
+    /// <summary>A field that is not known is an error, because a typing mistake would otherwise be ignored.</summary>
+    private void CheckUnused()
+    {
+        if (_command.EnumerateObject().Select(p => p.Name).FirstOrDefault(n => !_used.Contains(n)) is { } unknown)
+            throw new ToolException("unknownField", $"This command has no field \"{unknown}\".");
+    }
+
+    public static string Camel(string name) => char.ToLowerInvariant(name[0]) + name[1..];
+}

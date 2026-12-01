@@ -19,6 +19,9 @@
 Yes: restore it.
 No: delete it.
 Cancel: ask again at the next start.</value></data>
+  <data name="AskOverwrite"><value>"{0}" was changed by another program since you opened it. Replace it with your version? The other changes would be lost.</value></data>
+  <data name="FileInUse"><value>This project is open in another window, or is being changed by the command-line tool:
+{0}</value></data>
   <data name="FileDamaged"><value>This file is damaged or is not a furniture project:
 {0}</value></data>
   <data name="FileNewerVersion"><value>This project was made with a newer version of the program:

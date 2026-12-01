@@ -1,0 +1,488 @@
+using System.Text.Json.Nodes;
+using Furniture.Core.Cabinets;
+using Furniture.Core.Parts;
+using Furniture.Storage;
+using Xunit;
+
+namespace Furniture.Cli.Tests;
+
+public sealed class FurnToolTests : IDisposable
+{
+    private readonly string _folder = Directory.CreateTempSubdirectory("furniture-test-").FullName;
+    private readonly MemoryLibraryStore _library = new();
+    private readonly ProjectLocks _locks;
+
+    public FurnToolTests() => _locks = new ProjectLocks(Path.Combine(_folder, "locks"));
+
+    private string FilePath => Path.Combine(_folder, "a.furn");
+
+    public void Dispose() => Directory.Delete(_folder, recursive: true);
+
+    private (int Code, string Text) Run(string input, params string[] args)
+    {
+        var output = new StringWriter();
+        var code = new FurnTool(output, new StringReader(input), _library, _locks).Run(args);
+        return (code, output.ToString());
+    }
+
+    private JsonNode Ok(string input, params string[] args)
+    {
+        var (code, text) = Run(input, args);
+        Assert.True(code == 0, text);
+        var json = JsonNode.Parse(text)!;
+        Assert.True((bool)json["ok"]!);
+        return json;
+    }
+
+    private JsonNode Fails(string input, params string[] args)
+    {
+        var (code, text) = Run(input, args);
+        var json = JsonNode.Parse(text)!;
+        Assert.Equal(1, code);
+        Assert.False((bool)json["ok"]!);
+        return json["error"]!;
+    }
+
+    private JsonNode Apply(string commands) => Ok(commands, "apply", FilePath, "-")["project"]!;
+
+    private void New() => Ok("", "new", FilePath);
+
+    private JsonNode Show() => Ok("", "show", FilePath)["project"]!;
+
+    private static string[] Rows(JsonNode project) => project["partList"]!.AsArray().Select(r =>
+        $"{r!["part"]} {r["quantity"]}x {r["finished"]!["length"]}x{r["finished"]!["width"]} cut {r["cut"]!["length"]}x{r["cut"]!["width"]}").ToArray();
+
+    private static JsonNode Part(JsonNode project, string reference) =>
+        project["parts"]!.AsArray().Single(p => (string)p!["ref"]! == reference)!;
+
+    private const string Bookcase = """
+        [
+          {"do": "setDoors", "value": 0},
+          {"do": "setWidth", "value": 1000}, {"do": "setHeight", "value": 2000}, {"do": "setDepth", "value": 300},
+          {"do": "setShelves", "section": "inside", "value": 0},
+          {"do": "setDividers", "section": "inside", "value": 1},
+          {"do": "setShelves", "section": "inside/1", "value": 4},
+          {"do": "setShelves", "section": "inside/2", "value": 2},
+          {"do": "setSectionSize", "section": "inside/2/1", "value": 400}
+        ]
+        """;
+
+    [Fact]
+    public void A_new_project_is_the_cabinet_of_section_5_3()
+    {
+        New();
+        Assert.Equal(
+            [
+                "Side 2x 720x560 cut 720x559", "Top / bottom 2x 764x560 cut 764x559", "Shelf 1x 762x540 cut 762x539",
+                "Door 2x 716x396.5 cut 714x394.5", "Back 1x 796x716 cut 796x716",
+            ], Rows(Show()));
+    }
+
+    [Fact]
+    public void The_bookcase_of_step_1_4_matches_the_hand_calculation()
+    {
+        New();
+        var project = Apply(Bookcase);
+        Assert.Contains("Shelf 6x 471x280 cut 471x279", Rows(project));
+        Assert.Contains("Divider 1x 1964x300 cut 1964x299", Rows(project));
+        Assert.Equal(418m, (decimal)Part(project, "shelf:5")["from"]!["z"]!);
+        Assert.Equal(1200m, (decimal)Part(project, "shelf:6")["from"]!["z"]!);
+        Assert.Equal(Rows(project), Rows(Show()));
+        Assert.Equal(Show().ToJsonString(), project.ToJsonString());
+    }
+
+    [Fact]
+    public void Try_shows_the_result_and_saves_nothing()
+    {
+        New();
+        var before = File.ReadAllBytes(FilePath);
+        var result = Ok(Bookcase, "apply", FilePath, "-", "--try");
+        Assert.False((bool)result["saved"]!);
+        Assert.Contains("Shelf 6x 471x280 cut 471x279", Rows(result["project"]!));
+        Assert.Equal(before, File.ReadAllBytes(FilePath));
+    }
+
+    [Fact]
+    public void Commands_can_be_read_from_a_file_and_from_an_object()
+    {
+        New();
+        var commands = Path.Combine(_folder, "c.json");
+        File.WriteAllText(commands, """{"commands": [{"do": "setWidth", "value": 900.5}]}""");
+        var result = Ok("", "apply", FilePath, commands);
+        Assert.Equal((1, true), ((int)result["commands"]!, (bool)result["saved"]!));
+        Assert.Equal(900.5m, (decimal)Show()["cabinet"]!["width"]!);
+    }
+
+    [Fact]
+    public void An_error_changes_nothing_and_names_the_command()
+    {
+        New();
+        var before = File.ReadAllBytes(FilePath);
+        var error = Fails("""[{"do": "setWidth", "value": 900}, {"do": "setHeight", "value": 5}]""", "apply", FilePath, "-");
+        Assert.Equal(("heightTooSmall", 2), ((string)error["code"]!, (int)error["command"]!));
+        Assert.Equal(before, File.ReadAllBytes(FilePath));
+    }
+
+    [Fact]
+    public void Commands_without_effect_are_not_saved()
+    {
+        New();
+        var before = File.ReadAllBytes(FilePath);
+        Assert.False((bool)Ok("[]", "apply", FilePath, "-")["saved"]!);
+        Assert.False((bool)Ok("""[{"do": "setWidth", "value": 800}]""", "apply", FilePath, "-")["saved"]!);
+        Assert.Equal(before, File.ReadAllBytes(FilePath));
+    }
+
+    [Theory]
+    [InlineData("""{"do": "setWidth", "value": 900}""", "badInput")]
+    [InlineData("""x""", "badInput")]
+    [InlineData("""[1]""", "badInput")]
+    [InlineData("""[{"do": "setWidth", "do": "setWidth", "value": 900}]""", "badInput")]
+    [InlineData("""[{}]""", "missingField")]
+    [InlineData("""[{"do": "paint"}]""", "unknownCommand")]
+    [InlineData("""[{"do": "setWidth"}]""", "missingField")]
+    [InlineData("""[{"do": "setWidth", "value": "900"}]""", "badValue")]
+    [InlineData("""[{"do": "setWidth", "value": 1e300}]""", "badValue")]
+    [InlineData("""[{"do": "setWidth", "value": null}]""", "badValue")]
+    [InlineData("""[{"do": "setWidth", "value": 900, "unit": "cm"}]""", "unknownField")]
+    [InlineData("""[{"do": "setWidth", "value": 900.55}]""", "tooPrecise")]
+    [InlineData("""[{"do": "setDoors", "value": 1.5}]""", "badValue")]
+    [InlineData("""[{"do": "setDoors", "value": -1}]""", "invalidCount")]
+    [InlineData("""[{"do": "setShelves", "value": 1}]""", "missingField")]
+    [InlineData("""[{"do": "setShelves", "section": "inside/3", "value": 1}]""", "sectionNotFound")]
+    [InlineData("""[{"do": "setShelves", "section": "outside", "value": 1}]""", "sectionNotFound")]
+    [InlineData("""[{"do": "setShelves", "section": "inside/0", "value": 1}]""", "sectionNotFound")]
+    [InlineData("""[{"do": "setShelves", "section": "inside", "value": 2147483647}]""", "tooManyShelves")]
+    [InlineData("""[{"do": "setDividers", "section": "inside", "value": 1}]""", "alreadyDivided")]
+    [InlineData("""[{"do": "setSectionSize", "section": "inside", "value": 100}]""", "sectionNotFound")]
+    [InlineData("""[{"do": "setShelfFixed", "part": "door:1", "value": true}]""", "badValue")]
+    [InlineData("""[{"do": "setShelfFixed", "part": "shelf:1", "value": 1}]""", "badValue")]
+    [InlineData("""[{"do": "removeBoard", "part": "leftSide"}]""", "badValue")]
+    [InlineData("""[{"do": "removeBoard", "part": "shelf:2"}]""", "partNotFound")]
+    [InlineData("""[{"do": "setPartMaterial", "part": "leftSide", "value": "Gold"}]""", "materialNotFound")]
+    [InlineData("""[{"do": "setPartMaterial", "part": "leftSide", "value": "White 3"}]""", "materialThickness")]
+    [InlineData("""[{"do": "setPartGrain", "part": "leftSide", "value": "up"}]""", "badValue")]
+    [InlineData("""[{"do": "setPartBand", "part": "leftSide", "side": "left", "value": "Band 2"}]""", "badValue")]
+    [InlineData("""[{"do": "setPartBand", "part": "leftSide", "side": "front", "value": "Gold"}]""", "bandNotFound")]
+    [InlineData("""[{"do": "setStandard", "name": "gap", "value": 1}]""", "badValue")]
+    [InlineData("""[{"do": "setStandard", "name": "doorGap", "value": -1}]""", "standardInvalid")]
+    public void Wrong_commands_are_explained_and_change_nothing(string commands, string code)
+    {
+        New();
+        var before = File.ReadAllBytes(FilePath);
+        var error = Fails(commands, "apply", FilePath, "-");
+        Assert.Equal(code, (string)error["code"]!);
+        Assert.NotEqual("", (string)error["message"]!);
+        Assert.Equal(before, File.ReadAllBytes(FilePath));
+    }
+
+    [Fact]
+    public void Every_command_works()
+    {
+        New();
+        var project = Apply("""
+            [
+              {"do": "setWidth", "value": 900}, {"do": "setHeight", "value": 800}, {"do": "setDepth", "value": 500},
+              {"do": "setDoors", "value": 3},
+              {"do": "setShelves", "section": "inside", "value": 2},
+              {"do": "setDividers", "section": "inside/3", "value": 1},
+              {"do": "setSectionSize", "section": "inside/1", "value": 200},
+              {"do": "setShelfFixed", "part": "shelf:1", "value": true},
+              {"do": "setPartName", "part": "leftSide", "value": "Window side"},
+              {"do": "setPartMaterial", "part": "leftSide", "value": "Oak 18"},
+              {"do": "setPartGrain", "part": "leftSide", "value": "alongWidth"},
+              {"do": "setPartBand", "part": "leftSide", "side": "back", "value": "Band 2"},
+              {"do": "setPartBand", "part": "leftSide", "side": "front", "value": "none"},
+              {"do": "setPartMaterial", "part": "door:2", "value": "White 18", "thickness": 18},
+              {"do": "setPartName", "part": "door:1", "value": "x"}, {"do": "resetPart", "part": "door:1"},
+              {"do": "setBand", "value": "Band 0.4"}, {"do": "setBackPanel", "value": "White 3"},
+              {"do": "setStandard", "name": "doorGap", "value": 4}, {"do": "setStandard", "name": "doorMargin", "value": 1},
+              {"do": "setStandard", "name": "shelfWidthClearance", "value": 3},
+              {"do": "setStandard", "name": "shelfDepthReduction", "value": 30},
+              {"do": "setStandard", "name": "backMargin", "value": 5}, {"do": "setStandard", "name": "preMilling", "value": 0.2}
+            ]
+            """);
+        var side = Part(project, "leftSide");
+        Assert.Equal(("Window side", "Oak 18", "alongWidth"),
+            ((string)side["name"]!, (string)side["material"]!["name"]!, (string)side["grain"]!));
+        Assert.Equal(("Band 2", null), ((string?)side["bands"]!["back"], (string?)side["bands"]!["front"]));
+        Assert.Equal((500m, 498.2m), ((decimal)side["finished"]!["width"]!, (decimal)side["cut"]!["width"]!)); // 500 - 2 + 0.2
+        Assert.Equal(864m, (decimal)Part(project, "shelf:1")["finished"]!["length"]!); // fixed: 900 - 36
+        Assert.Equal("White 18", (string)Part(project, "door:2")["material"]!["name"]!);
+        Assert.Null((string?)Part(project, "door:1")["name"]);
+        Assert.Equal(296.6m, (decimal)Part(project, "door:1")["finished"]!["width"]!); // (900 - 2 - 8) / 3 = 296.66
+        Assert.Equal((890m, 790m), ((decimal)Part(project, "back")["finished"]!["length"]!, (decimal)Part(project, "back")["finished"]!["width"]!));
+        Assert.Equal(200m, (decimal)project["inside"]!["children"]![0]!["height"]!);
+        Assert.True((bool)project["inside"]!["boards"]![1]!["fixedBecauseADividerTouchesIt"]!);
+        Assert.Equal(Show().ToJsonString(), project.ToJsonString());
+
+        Assert.DoesNotContain("shelf:2", Apply("""[{"do": "removeBoard", "part": "shelf:2"}]""")["parts"]!.AsArray()
+            .Select(p => (string)p!["ref"]!));
+        Assert.Contains("Top / bottom 2x 894x500", string.Join(";", Rows(Apply(
+            """[{"do": "setShelves", "section": "inside", "value": 0}, {"do": "setDividers", "section": "inside", "value": 0}, {"do": "resetPart", "part": "leftSide"}, {"do": "setPartMaterial", "part": "door:2", "value": null}, {"do": "setBoard", "value": "White 3"}]"""))));
+    }
+
+    [Fact]
+    public void Ids_work_like_refs_and_stay()
+    {
+        New();
+        var before = Show();
+        var (section, shelf) = ((string)before["inside"]!["children"]![1]!["id"]!, (string)Part(before, "shelf:1")["id"]!);
+        var after = Apply($$"""[{"do": "setDividers", "section": "{{section}}", "value": 1}, {"do": "setPartName", "part": "{{shelf}}", "value": "Middle"}]""");
+        Assert.Equal("columns", (string)after["inside"]!["children"]![1]!["kind"]!);
+        Assert.Equal((section, "Middle"), ((string)after["inside"]!["children"]![1]!["id"]!, (string)Part(after, "shelf:1")["name"]!));
+        Assert.Equal(shelf, (string)Part(Show(), "shelf:1")["id"]!);
+    }
+
+    [Fact]
+    public void A_null_value_returns_to_the_default()
+    {
+        New();
+        var before = Show().ToJsonString();
+        Apply("""[{"do": "setPartName", "part": "top", "value": "x"}, {"do": "setPartMaterial", "part": "top", "value": "Oak 18"}, {"do": "setPartGrain", "part": "top", "value": "any"}, {"do": "setPartBand", "part": "top", "side": "back", "value": "Band 2"}, {"do": "setSectionSize", "section": "inside/1", "value": 100}]""");
+        var after = Apply("""[{"do": "setPartName", "part": "top", "value": null}, {"do": "setPartMaterial", "part": "top", "value": null}, {"do": "setPartGrain", "part": "top", "value": null}, {"do": "setPartBand", "part": "top", "side": "back", "value": null}, {"do": "setSectionSize", "section": "inside/1", "value": null}]""");
+        Assert.Equal(before, after.ToJsonString());
+    }
+
+    [Fact]
+    public void Materials_of_the_library_can_be_used()
+    {
+        New();
+        _library.Save(WorkshopStandards.Default with { Materials = new([new Material("Egger", 18m, true), new Material("Egger", 25m, true)]) }, 0);
+        Assert.Contains(Show()["materials"]!.AsArray(), m => (string)m!["name"]! == "Egger");
+        Assert.Equal("badValue", (string)Fails("""[{"do": "setBoard", "value": "Egger"}]""", "apply", FilePath, "-")["code"]!);
+        Assert.Equal(25m, (decimal)Apply("""[{"do": "setBoard", "value": "Egger", "thickness": 25}]""")["standards"]!["board"]!["thickness"]!);
+    }
+
+    [Fact]
+    public void New_projects_use_the_library()
+    {
+        _library.Save(WorkshopStandards.Default with { DoorGap = 9m }, 0);
+        New();
+        Assert.Equal(9m, (decimal)Show()["standards"]!["doorGap"]!);
+    }
+
+    [Fact]
+    public void New_never_replaces_a_file()
+    {
+        File.WriteAllText(FilePath, "mine");
+        Assert.Equal("fileExists", (string)Fails("", "new", FilePath)["code"]!);
+        Assert.Equal("mine", File.ReadAllText(FilePath));
+        Assert.Equal("badName", (string)Fails("", "new", Path.Combine(_folder, "a.txt"))["code"]!);
+    }
+
+    [Fact]
+    public void A_project_that_is_open_elsewhere_is_not_changed_but_can_be_shown()
+    {
+        New();
+        var before = File.ReadAllBytes(FilePath);
+        using (_locks.TryLock(FilePath))
+        {
+            Assert.Equal("projectOpen", (string)Fails(Bookcase, "apply", FilePath, "-")["code"]!);
+            Assert.Equal("projectOpen", (string)Fails(Bookcase, "apply", FilePath, "-", "--try")["code"]!);
+            Assert.Equal("projectOpen", (string)Fails("", "new", FilePath)["code"]!);
+            Show();
+        }
+
+        Assert.Equal(before, File.ReadAllBytes(FilePath));
+        Apply(Bookcase);
+    }
+
+    [Fact]
+    public void A_board_can_be_named_by_its_section_in_the_list_that_creates_it()
+    {
+        New();
+        var project = Apply("""
+            [
+              {"do": "setShelves", "section": "inside", "value": 1},
+              {"do": "setDividers", "section": "inside/1", "value": 2},
+              {"do": "setShelves", "section": "inside/1/1", "value": 3},
+              {"do": "setShelves", "section": "inside/1/3", "value": 1},
+              {"do": "setShelfFixed", "part": "inside/1/3#1", "value": true},
+              {"do": "setPartName", "part": "inside/1#2", "value": "Right divider"}
+            ]
+            """);
+        var board = project["inside"]!["children"]![0]!["children"]![2]!["boards"]![0]!;
+        Assert.Equal(("inside/1/3#1", true), ((string)board["path"]!, (bool)board["fixed"]!));
+        Assert.Equal("Right divider", (string)Part(project, "divider:2")["name"]!);
+    }
+
+    [Theory]
+    [InlineData("inside#0")]
+    [InlineData("inside#2")]
+    [InlineData("inside#x")]
+    [InlineData("inside/1#1")]
+    [InlineData("inside/9#1")]
+    [InlineData("inside#1#1")]
+    public void A_board_that_does_not_exist_is_explained(string part)
+    {
+        New();
+        Assert.Equal("partNotFound", (string)Fails(
+            $$"""[{"do": "removeBoard", "part": "{{part}}"}]""", "apply", FilePath, "-")["code"]!);
+    }
+
+    [Fact]
+    public void The_brief_output_has_the_same_content_but_less_of_it()
+    {
+        New();
+        var (full, brief) = (Run("", "show", FilePath).Text, Run("", "show", FilePath, "--brief").Text);
+        Assert.True(brief.Length * 3 < full.Length, $"{brief.Length} {full.Length}");
+        var (a, b) = (Show(), JsonNode.Parse(brief)!["project"]!);
+        foreach (var name in new[] { "cabinet", "outsideWithDoorsAndBack", "inside", "partList" })
+            Assert.Equal(a[name]!.ToJsonString(), b[name]!.ToJsonString());
+        Assert.Equal(4, b.AsObject().Count);
+
+        var result = Ok(Bookcase, "apply", FilePath, "-", "--brief", "--try");
+        Assert.Equal((false, 4), ((bool)result["saved"]!, result["project"]!.AsObject().Count));
+        Assert.Equal(2, Run("[]", "apply", FilePath, "-", "--try", "--try").Code);
+    }
+
+    [Fact]
+    public void The_total_size_includes_doors_and_back()
+    {
+        New();
+        var outside = Show()["outsideWithDoorsAndBack"]!;
+        Assert.Equal((800m, 720m, 581m), ((decimal)outside["width"]!, (decimal)outside["height"]!, (decimal)outside["depth"]!));
+    }
+
+    [Fact]
+    public void A_field_of_an_earlier_command_is_unknown_in_the_next()
+    {
+        New();
+        Assert.Equal("unknownField", (string)Fails(
+            """[{"do": "setShelves", "section": "inside", "value": 2}, {"do": "setWidth", "section": "inside", "value": 900}]""",
+            "apply", FilePath, "-")["code"]!);
+    }
+
+    private sealed class Interfering(Action action) : ILibraryStore
+    {
+        public Library Load()
+        {
+            action();
+            return new(WorkshopStandards.Default, 0);
+        }
+
+        public Library Save(WorkshopStandards standards, long expectedVersion) => throw new InvalidOperationException();
+    }
+
+    [Fact]
+    public void A_file_that_changes_meanwhile_is_not_overwritten()
+    {
+        New();
+        var other = File.ReadAllBytes(FilePath);
+        Apply("""[{"do": "setWidth", "value": 900}]""");
+        var output = new StringWriter();
+        var tool = new FurnTool(output, new StringReader("""[{"do": "setHeight", "value": 900}]"""),
+            new Interfering(() => File.WriteAllBytes(FilePath, other)), _locks);
+        Assert.Equal(1, tool.Run(["apply", FilePath, "-"]));
+        Assert.Contains("fileChanged", output.ToString());
+        Assert.Equal(other, File.ReadAllBytes(FilePath));
+    }
+
+    [Fact]
+    public void Nothing_stays_locked()
+    {
+        New();
+        Fails("x", "apply", FilePath, "-");
+        Apply(Bookcase);
+        Assert.Empty(Directory.GetFiles(Path.Combine(_folder, "locks")));
+    }
+
+    [Theory]
+    [InlineData("show")]
+    [InlineData("export")]
+    [InlineData("apply")]
+    public void A_missing_or_damaged_project_is_explained(string verb)
+    {
+        string[] Args(string file) => verb switch
+        {
+            "show" => ["show", file], "export" => ["export", file, "--format", "csv"], _ => ["apply", file, "-"],
+        };
+        Assert.Equal("fileNotFound", (string)Fails("[]", Args(FilePath))["code"]!);
+        File.WriteAllText(FilePath, "x");
+        Assert.Equal("damaged", (string)Fails("[]", Args(FilePath))["code"]!);
+    }
+
+    [Fact]
+    public void A_missing_file_with_commands_is_explained()
+    {
+        New();
+        Assert.Equal("commandsNotFound", (string)Fails("", "apply", FilePath, Path.Combine(_folder, "no.json"))["code"]!);
+    }
+
+    [Theory]
+    [InlineData("paint")]
+    [InlineData("new")]
+    [InlineData("show a b")]
+    [InlineData("apply a.furn c.json --force")]
+    [InlineData("export a.furn --format pdf")]
+    public void Wrong_usage_is_reported(string args)
+    {
+        var (code, text) = Run("", args.Split(' '));
+        Assert.Equal((2, "usage"), (code, (string)JsonNode.Parse(text)!["error"]!["code"]!));
+    }
+
+    [Fact]
+    public void The_part_list_can_be_exported()
+    {
+        New();
+        Apply("""[{"do": "setPartName", "part": "leftSide", "value": "A, \"B\""}, {"do": "setPartName", "part": "back", "value": "=1+1"}]""");
+        var lines = Run("", "export", FilePath, "--format", "csv").Text.TrimEnd().Split(Environment.NewLine);
+        Assert.Equal(7, lines.Length);
+        Assert.StartsWith("1,\"A, \"\"B\"\"\",1,720,560,720,559,18,Board 18,alongLength,,,Band 1,", lines[1]);
+        Assert.Contains(lines, l => l.StartsWith("5,Door,2,716,396.5,714,394.5,18,"));
+        Assert.StartsWith("6,'=1+1,1,796,716", lines[6]);
+        Assert.Equal(6, Ok("", "export", FilePath, "--format", "json")["partList"]!.AsArray().Count);
+    }
+
+    [Fact]
+    public void Numbers_do_not_depend_on_the_language_of_windows()
+    {
+        var old = Thread.CurrentThread.CurrentCulture;
+        try
+        {
+            Thread.CurrentThread.CurrentCulture = new("bg-BG");
+            New();
+            Assert.Contains(",716,396.5,", Run("", "export", FilePath, "--format", "csv").Text);
+            Assert.Contains("\"width\": 396.5", Run("", "show", FilePath).Text);
+            Assert.Contains("(18 mm)", (string)Fails("""[{"do": "setBoard", "value": "x"}]""", "apply", FilePath, "-")["message"]!);
+        }
+        finally
+        {
+            Thread.CurrentThread.CurrentCulture = old;
+        }
+    }
+
+    [Fact]
+    public void Every_error_has_a_message()
+    {
+        foreach (var error in Enum.GetValues<CabinetError>())
+            Assert.NotEqual("", Messages.Of(error, WorkshopStandards.Default));
+    }
+
+    [Fact]
+    public void The_help_names_every_command_and_every_standard()
+    {
+        var help = Run("", "help").Text;
+        var message = (string)ApplyUnknown()["message"]!;
+        foreach (var name in message[(message.IndexOf(": ") + 2)..].TrimEnd('.').Split(", ")) Assert.Contains(name, help);
+        foreach (var name in Show()["standards"]!.AsObject().Select(s => s.Key).Where(k => k is not ("board" or "backPanel" or "band")))
+            Assert.Contains(name, help);
+
+        JsonNode ApplyUnknown()
+        {
+            New();
+            return Fails("""[{"do": "x"}]""", "apply", FilePath, "-");
+        }
+    }
+
+    [Fact]
+    public void The_example_in_the_help_works()
+    {
+        New();
+        var help = Messages.Help;
+        var start = help.IndexOf("    [\n", StringComparison.Ordinal) is var i && i >= 0 ? i : help.IndexOf("    [\r\n", StringComparison.Ordinal);
+        var end = help.IndexOf("    ]", start, StringComparison.Ordinal) + 5;
+        Assert.Contains("Divider 1x", string.Join(";", Rows(Apply(help[start..end]))));
+    }
+}

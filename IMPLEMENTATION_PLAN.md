@@ -2,7 +2,7 @@
 
 This file records the order of work and its progress. What to build, and why, is in the design document, `FurnitureProgram_Design.md`. Section numbers below refer to that document.
 
-**Current step: 1.9**
+**Current step: 1.9.** Implemented, waits for the user to try it.
 
 ## Approach
 
@@ -222,3 +222,6 @@ P2 and P3 features are planned after version 1.0, according to what the workshop
 | 2026-12-01 | Microsoft.Data.Sqlite 10.0.15 (MIT) |
 | 2026-12-01 | Step 1.7 accepted by the user |
 | 2026-12-01 | The command-line tool refuses to change a project that is open in the app. The app asks before it overwrites a file that was changed outside |
+| 2026-12-01 | Command-line tool `furn` (src/Furniture.Cli). It only executes commands of `Core`, all or none. Its help is the only documentation an AI gets, so every new command must be in it |
+| 2026-12-01 | A project file is locked while the app has it open or the tool changes it (%LocalAppData%/Furniture/Locks). Works between programs of one user on one PC |
+| 2026-12-01 | An independent AI built the bookcase of step 1.4 and a wardrobe from a prompt, with only the tool and its help. All sizes matched the hand calculation. Its criticism was used to improve the help (--brief, board paths such as inside/1#2, total size). Not done yet: numbers in error messages, keeping the other boards in place when one is removed |

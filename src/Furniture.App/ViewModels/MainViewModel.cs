@@ -34,10 +34,12 @@ public sealed partial class MainViewModel : ObservableObject
     private string _errorMessage = "";
 
     /// <param name="library">The library. By default, examples that are not kept.</param>
-    public MainViewModel(IDialogs dialogs, RecoveryStore recovery, ILibraryStore? library = null)
+    public MainViewModel(IDialogs dialogs, RecoveryStore recovery, ILibraryStore? library = null,
+        ProjectLocks? locks = null)
     {
         _dialogs = dialogs;
         _recovery = recovery;
+        _locks = locks;
         _libraryStore = library ?? new MemoryLibraryStore();
         LoadLibrary();
         _document = CreateDocument();

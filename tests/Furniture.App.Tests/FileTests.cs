@@ -37,6 +37,16 @@ public sealed class FakeDialogs : IDialogs
 
     public string? PickSave(string suggestedName) => Path;
 
+    public bool Overwrite { get; set; }
+
+    public int OverwriteQuestions { get; private set; }
+
+    public bool AskOverwrite(string projectName)
+    {
+        OverwriteQuestions++;
+        return Overwrite;
+    }
+
     public Func<WorkshopStandards, WorkshopStandards>? EditedLibrary { get; set; }
 
     public WorkshopStandards? EditLibrary(WorkshopStandards library) => EditedLibrary?.Invoke(library);

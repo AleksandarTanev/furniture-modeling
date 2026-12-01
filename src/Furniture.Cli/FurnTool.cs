@@ -1,0 +1,215 @@
+using System.Text;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Furniture.Core.Cabinets;
+using Furniture.Core.Editing;
+using Furniture.Storage;
+
+namespace Furniture.Cli;
+
+/// <summary>The command-line tool. Everything it changes goes through the commands of Core.</summary>
+public sealed class FurnTool(TextWriter output, TextReader input, ILibraryStore library, ProjectLocks locks)
+{
+    private static readonly JsonSerializerOptions Json = new()
+    {
+        WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    };
+
+    private static readonly JsonSerializerOptions CompactJson = new()
+    {
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    };
+
+    /// <summary>Returns the exit code: 0 done, 1 not possible, 2 wrong usage, 3 unexpected.</summary>
+    public int Run(string[] args)
+    {
+        try
+        {
+            switch (args)
+            {
+                case [] or ["help"] or ["--help"] or ["-h"]:
+                    output.WriteLine(Messages.Help);
+                    return 0;
+                case ["new", var file]:
+                    return New(file);
+                case ["show", var file]:
+                    return Write(Result(file, Load(file).ToDocument()));
+                case ["show", var file, "--brief"]:
+                    return Write(Result(file, Load(file).ToDocument(), brief: true), compact: true);
+                case ["apply", var file, var commands, .. var options]
+                    when options.Distinct().Count() == options.Length && options.All(o => o is "--try" or "--brief"):
+                    return Apply(file, commands, save: !options.Contains("--try"), options.Contains("--brief"));
+                case ["export", var file, "--format", "json"]:
+                    return ExportJson(file);
+                case ["export", var file, "--format", "csv"]:
+                    return ExportCsv(file);
+                default:
+                    return Fail(2, "usage", "Wrong usage. Run \"furn help\".", null);
+            }
+        }
+        catch (ToolException e)
+        {
+            return Fail(1, e.Code, e.Message, e.Command);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
+        {
+            return Fail(1, "fileAccess", e.Message, null);
+        }
+        catch (Exception e)
+        {
+            return Fail(3, "unexpected", e.ToString(), null);
+        }
+    }
+
+    private int New(string file)
+    {
+        CheckExtension(file);
+        using var reserved = Lock(file);
+        if (File.Exists(file)) throw new ToolException("fileExists", "This file already exists. Choose another name.");
+
+        var document = new CabinetDocument(new CabinetParameters(800m, 720m, 560m), LoadLibrary());
+        ProjectStore.Save(file, Project.From(document));
+        return Write(Result(file, document));
+    }
+
+    private int Apply(string file, string commands, bool save, bool brief)
+    {
+        // Read before the lock is taken, so that waiting for input does not block the program.
+        var json = commands == "-" ? input.ReadToEnd() : ReadCommands(commands);
+
+        using var reserved = Lock(file);
+        var before = FileStamp.Of(file);
+        var document = Load(file).ToDocument();
+        var start = document.CurrentState;
+        var count = new CommandReader(document, LoadLibrary()).Execute(json);
+        var changed = !ReferenceEquals(start, document.CurrentState);
+        if (save && changed)
+        {
+            if (FileStamp.Of(file) != before)
+                throw new ToolException("fileChanged", "Another program has just changed this file. Nothing was saved.");
+            ProjectStore.Save(file, Project.From(document));
+        }
+
+        var result = Result(file, document, brief);
+        result.Insert(1, "commands", count);
+        result.Insert(2, "saved", save && changed);
+        return Write(result, compact: brief);
+    }
+
+    private int ExportJson(string file)
+    {
+        var document = Load(file).ToDocument();
+        return Write(new JsonObject
+        {
+            ["ok"] = true,
+            ["partList"] = new JsonArray(
+                PartList.From(document.Parts, document.Standards).Select(r => (JsonNode?)ProjectView.Row(r)).ToArray()),
+        });
+    }
+
+    private int ExportCsv(string file)
+    {
+        var document = Load(file).ToDocument();
+        output.WriteLine("Number,Part,Quantity,Finished length,Finished width,Cut length,Cut width,Thickness,Material,Grain,"
+            + "Band length end 1,Band length end 2,Band long side 1,Band long side 2");
+        foreach (var r in PartList.From(document.Parts, document.Standards))
+        {
+            output.WriteLine(string.Join(",", new[]
+            {
+                r.Number.ToString(), r.Name ?? ProjectView.KindName(r.Kind), r.Quantity.ToString(),
+                Messages.Format(r.Finished.Length), Messages.Format(r.Finished.Width),
+                Messages.Format(r.Cut.Length), Messages.Format(r.Cut.Width),
+                Messages.Format(r.Material.Thickness), r.Material.Name, ProjectView.Grain(r.Grain),
+                r.Banding.Start?.Name ?? "", r.Banding.End?.Name ?? "", r.Banding.Front?.Name ?? "", r.Banding.Back?.Name ?? "",
+            }.Select(Quote)));
+        }
+
+        return 0;
+    }
+
+    /// <summary>A text that a spreadsheet would take for a formula gets a quote in front.</summary>
+    private static string Quote(string text)
+    {
+        if (text.Length > 0 && "=+-@\t\r".Contains(text[0])) text = "'" + text;
+        return text.IndexOfAny([',', '"', '\n', '\r']) < 0 ? text : "\"" + text.Replace("\"", "\"\"") + "\"";
+    }
+
+    private JsonObject Result(string file, CabinetDocument document, bool brief = false) => new()
+    {
+        ["ok"] = true,
+        ["file"] = Path.GetFullPath(file),
+        ["project"] = ProjectView.Describe(document, LoadLibrary(), brief),
+    };
+
+    private static string ReadCommands(string file) =>
+        File.Exists(file)
+            ? File.ReadAllText(file)
+            : throw new ToolException("commandsNotFound", $"The file with the commands does not exist: {file}");
+
+    private static Project Load(string file)
+    {
+        if (!File.Exists(file)) throw new ToolException("fileNotFound", $"The project does not exist: {file}");
+
+        try
+        {
+            return ProjectStore.Load(file);
+        }
+        catch (ProjectFileException e)
+        {
+            throw e.Error == ProjectFileError.NewerVersion
+                ? new ToolException("newerVersion", "This project was made with a newer version of the program.")
+                : new ToolException("damaged", "This file is damaged or is not a furniture project.");
+        }
+    }
+
+    private IDisposable Lock(string file) => locks.TryLock(file)
+        ?? throw new ToolException("projectOpen",
+            "This project is open in the furniture program or used by another tool. Ask the user to close it there first.");
+
+    /// <summary>If the library cannot be used, the examples are used, as in the program.</summary>
+    private WorkshopStandards LoadLibrary()
+    {
+        try
+        {
+            return library.Load().Standards;
+        }
+        catch (LibraryException)
+        {
+            return WorkshopStandards.Default;
+        }
+    }
+
+    private static void CheckExtension(string file)
+    {
+        if (!string.Equals(Path.GetExtension(file), ProjectStore.Extension, StringComparison.OrdinalIgnoreCase))
+            throw new ToolException("badName", $"The name of a project must end with {ProjectStore.Extension}.");
+    }
+
+    private int Write(JsonObject result, bool compact = false)
+    {
+        output.WriteLine(result.ToJsonString(compact ? CompactJson : Json));
+        return 0;
+    }
+
+    private int Fail(int exitCode, string code, string message, int? command)
+    {
+        var error = new JsonObject { ["code"] = code, ["message"] = message };
+        if (command is not null) error["command"] = command;
+        Write(new JsonObject { ["ok"] = false, ["error"] = error });
+        return exitCode;
+    }
+}
+
+internal static class Program
+{
+    private static int Main(string[] args)
+    {
+        // UTF-8 without a mark at the start, which would not be valid JSON.
+        var utf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+        using var output = new StreamWriter(Console.OpenStandardOutput(), utf8);
+        using var input = new StreamReader(Console.OpenStandardInput(), utf8);
+        return new FurnTool(
+            output, input, new SqliteLibraryStore(DataFolder.Library), new ProjectLocks(DataFolder.Locks)).Run(args);
+    }
+}

@@ -11,7 +11,14 @@ namespace Furniture.App.ViewModels;
 /// <summary>New, open, save, autosave and recovery.</summary>
 public sealed partial class MainViewModel
 {
+    private readonly ProjectLocks? _locks;
     private string? _path;
+
+    /// <summary>Keeps other programs from changing the open file.</summary>
+    private IDisposable? _lock;
+
+    /// <summary>The content of the file when it was last read or written.</summary>
+    private string? _stamp;
 
     /// <summary>The state that is in the file. Null if no file has it, as after recovery.</summary>
     private object? _savedState;
@@ -42,7 +49,7 @@ public sealed partial class MainViewModel
                 switch (_dialogs.AskRecover(NameOf(item.Info.OriginalPath), item.Info.SavedAt))
                 {
                     case RecoverChoice.Restore:
-                        Show(item.Project.ToDocument(), item.Info.OriginalPath, saved: false);
+                        Restore(item);
                         restored = true;
                         if (Autosave()) item.Delete();
                         break;
@@ -53,6 +60,18 @@ public sealed partial class MainViewModel
             }
         }
     }
+
+    private void Restore(AbandonedProject item)
+    {
+        var (path, reserved) = (item.Info.OriginalPath, (IDisposable?)null);
+
+        // If the file is in use, the work becomes a project without a file, so that nothing is overwritten.
+        if (path is not null && !TryReserve(path, out reserved)) path = null;
+        Show(item.Project.ToDocument(), path, saved: false, reserved);
+    }
+
+    /// <summary>Lets other programs change the file again. Called when the window closes.</summary>
+    public void ReleaseProject() => _lock?.Dispose();
 
     /// <summary>Keeps unsaved work in a recovery file. Returns false if that failed.</summary>
     public bool Autosave()
@@ -93,7 +112,7 @@ public sealed partial class MainViewModel
     private void New()
     {
         if (!ConfirmReplace() || (_isLibraryUsable && !ReloadLibrary())) return;
-        Show(CreateDocument(), null, saved: true);
+        Show(CreateDocument(), null, saved: true, null);
     }
 
     [RelayCommand]
@@ -101,9 +120,22 @@ public sealed partial class MainViewModel
     {
         if (!ConfirmReplace() || _dialogs.PickOpen() is not { } path) return;
 
+        IDisposable? reserved = null;
         try
         {
-            Show(ProjectStore.Load(path).ToDocument(), path, saved: true);
+            if (IsOpen(path))
+            {
+                Show(ProjectStore.Load(path).ToDocument(), path, saved: true, _lock);
+            }
+            else if (TryReserve(path, out reserved))
+            {
+                Show(ProjectStore.Load(path).ToDocument(), path, saved: true, reserved);
+                reserved = null;
+            }
+            else
+            {
+                _dialogs.ShowError(string.Format(Text.Get("FileInUse"), path));
+            }
         }
         catch (ProjectFileException e)
         {
@@ -112,6 +144,10 @@ public sealed partial class MainViewModel
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             _dialogs.ShowError(string.Format(Text.Get("FileCannotOpen"), path, e.Message));
+        }
+        finally
+        {
+            reserved?.Dispose();
         }
     }
 
@@ -135,17 +171,34 @@ public sealed partial class MainViewModel
 
     private bool WriteTo(string path)
     {
+        var isOpen = IsOpen(path);
+
+        // A file that was deleted or moved away is simply written again.
+        if (isOpen && _stamp is not null && FileStamp.Of(path) is { } now && now != _stamp
+            && !_dialogs.AskOverwrite(ProjectName))
+            return false;
+
+        IDisposable? reserved = null;
+        if (!isOpen && !TryReserve(path, out reserved))
+        {
+            _dialogs.ShowError(string.Format(Text.Get("FileInUse"), path));
+            return false;
+        }
+
         try
         {
             ProjectStore.Save(path, Project.From(_document));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ProjectFileException)
         {
+            reserved?.Dispose();
             _dialogs.ShowError(string.Format(Text.Get("FileCannotSave"), path, e.Message));
             return false;
         }
 
+        if (!isOpen) UseLock(reserved);
         _path = path;
+        _stamp = FileStamp.Of(path);
         _savedState = _document.CurrentState;
         ClearRecovery();
         UpdateTitle();
@@ -179,7 +232,33 @@ public sealed partial class MainViewModel
         RestoreFields();
     }
 
-    private void Show(CabinetDocument document, string? path, bool saved)
+    private bool IsOpen(string path) => _path is not null
+        && string.Equals(Path.GetFullPath(path), Path.GetFullPath(_path), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Returns false if another program uses the file. Works without a lock if locks are not possible.</summary>
+    private bool TryReserve(string path, out IDisposable? reserved)
+    {
+        reserved = null;
+        if (_locks is null) return true;
+
+        try
+        {
+            reserved = _locks.TryLock(path);
+            return reserved is not null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return true;
+        }
+    }
+
+    private void UseLock(IDisposable? reserved)
+    {
+        if (!ReferenceEquals(_lock, reserved)) _lock?.Dispose();
+        _lock = reserved;
+    }
+
+    private void Show(CabinetDocument document, string? path, bool saved, IDisposable? reserved)
     {
         var grouping = _document.IsGrouping;
         _document.Changed -= OnDocumentChanged;
@@ -190,7 +269,9 @@ public sealed partial class MainViewModel
         if (grouping) _document.BeginGroup();
 
         Notice = "";
+        UseLock(reserved);
         _path = path;
+        _stamp = saved && path is not null ? FileStamp.Of(path) : null;
         _savedState = saved ? document.CurrentState : null;
         ClearRecovery();
         ShowCabinet();

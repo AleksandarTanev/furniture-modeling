@@ -20,6 +20,7 @@ The design document is `FurnitureProgram_Design.md`, in the parent folder of thi
 - `Furniture.Core` never references UI or 3D code and has no packages.
 - The model is the source of truth; views, drawings and lists are generated from it.
 - Construction rules come from `WorkshopStandards`, never from values in code.
+- A new command of `Core` must also get into the tool: `CommandReader` and the help in `Messages`.
 - Library: `LibraryStore`. Project and library never change each other without a user action.
 - Project file format: `ProjectFormat`. When it changes, increase the version, keep reading old versions, and never edit the test files of older versions.
 - A part's modeled size is its finished size, including banding. Cut size is calculated.
