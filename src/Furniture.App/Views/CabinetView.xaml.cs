@@ -61,6 +61,7 @@ public partial class CabinetView : UserControl
     private readonly PhongMaterial _clearBoard = CreateMaterial(0.80f, 0.66f, 0.48f, 0.3f);
     private readonly PhongMaterial _clearDoor = CreateMaterial(0.88f, 0.86f, 0.82f, 0.25f);
     private readonly PhongMaterial _clearBack = CreateMaterial(0.62f, 0.55f, 0.46f, 0.3f);
+    private readonly PhongMaterial _hole = CreateMaterial(0.12f, 0.10f, 0.08f);
     private readonly PhongMaterial _selected = CreateMaterial(0.25f, 0.55f, 0.90f);
     private readonly Dictionary<MeshGeometryModel3D, Part> _models = [];
     private Point? _pressed;
@@ -337,6 +338,8 @@ public partial class CabinetView : UserControl
             };
             _models.Add(model, part);
             PartsGroup.Children.Add(model);
+            if (PartMeshFactory.CreateHoles(part) is { } holes)
+                PartsGroup.Children.Add(new MeshGeometryModel3D { Geometry = holes, Material = _hole, IsHitTestVisible = false });
             PartsGroup.Children.Add(new LineGeometryModel3D
             {
                 Geometry = PartMeshFactory.CreateOutline(part),

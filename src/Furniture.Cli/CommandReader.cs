@@ -23,7 +23,7 @@ public sealed class CommandReader(CabinetDocument document, WorkshopStandards li
     [
         "setWidth", "setHeight", "setDepth", "setDoors", "setShelves", "setDividers", "setSectionSize", "setShelfFixed",
         "removeBoard", "setPartName", "setPartMaterial", "setPartGrain", "setPartBand", "resetPart",
-        "setBoard", "setBackPanel", "setBand", "setStandard",
+        "addHole", "addGroove", "removeOperation", "setBoard", "setBackPanel", "setBand", "setStandard",
     ];
 
     private JsonElement _command;
@@ -105,6 +105,9 @@ public sealed class CommandReader(CabinetDocument document, WorkshopStandards li
             "setPartMaterial" => Do(new SetPartMaterial(Part().Id, IsNull("value") ? null : Material("value"))),
             "setPartGrain" => Do(new SetPartGrain(Part().Id, Grain())),
             "setPartBand" => SetPartBand(),
+            "addHole" => AddHole(),
+            "addGroove" => AddGroove(),
+            "removeOperation" => RemoveOperation(),
             "resetPart" => Do(new ResetPart(Part().Id)),
             "setBoard" => Do(s with { Board = Material("value") }),
             "setBackPanel" => Do(s with { BackPanel = Material("value") }),
@@ -141,6 +144,108 @@ public sealed class CommandReader(CabinetDocument document, WorkshopStandards li
             : Peek("value") is { ValueKind: JsonValueKind.String } v && v.GetString() == "none" ? new BandChoice(null)
             : new BandChoice(Band());
         return Do(new SetPartBand(part.Id, matches[0], choice));
+    }
+
+    private CabinetError? AddHole()
+    {
+        var part = Part();
+        var face = Face(part);
+        var (u, v) = ((Measure?)null, (Measure?)null);
+        foreach (var (side, distance) in Distances("at"))
+        {
+            var (isU, isHigh) = Direction(part, face, side);
+            if (isU ? u is not null : v is not null)
+                throw new ToolException("badValue", "\"at\" needs two sides that meet, such as front and bottom.");
+            if (isU) u = new Measure(distance, isHigh);
+            else v = new Measure(distance, isHigh);
+        }
+
+        if (u is null || v is null)
+            throw new ToolException("badValue", "\"at\" needs two distances, from two sides of the face that meet.");
+
+        decimal? depth = Get("depth") is { ValueKind: JsonValueKind.String } text && text.GetString() == "through"
+            ? null : Number("depth");
+        return Do(new SetOperation(part.Id, new Hole(OperationId.New(), face, u.Value, v.Value, Number("diameter"), depth)));
+    }
+
+    private CabinetError? AddGroove()
+    {
+        var part = Part();
+        var face = Face(part);
+        var (isU, isHigh) = Direction(part, face, Side("from", Text("from")));
+        var (low, high) = (0m, 0m);
+        if (Peek("stops") is not null)
+        {
+            foreach (var (side, distance) in Distances("stops"))
+            {
+                var (stopIsU, stopIsHigh) = Direction(part, face, side);
+                if (stopIsU == isU)
+                    throw new ToolException("badValue", "\"stops\" must name the sides that the groove runs to.");
+                if (stopIsHigh) high = distance;
+                else low = distance;
+            }
+        }
+
+        // A groove that is measured along the first direction runs along the second.
+        return Do(new SetOperation(part.Id, new Groove(OperationId.New(), face, !isU, new Measure(Number("distance"), isHigh),
+            Number("width"), Number("depth"), low, high)));
+    }
+
+    private CabinetError? RemoveOperation()
+    {
+        var part = Part();
+        var id = Text("operation");
+        var operation = part.Operations.FirstOrDefault(o => o.Id.Value.ToString() == id)
+            ?? throw new ToolException("operationNotFound", $"{ProjectView.RefOf(part)} has no hole or groove with this ID. "
+                + "\"show\" lists them.");
+        return Do(new RemoveOperation(part.Id, operation.Id));
+    }
+
+    private PartFace Face(Part part)
+    {
+        var side = Side("face", Text("face"));
+        return part.FaceAt(side);
+    }
+
+    private static CabinetSide Side(string field, string text) =>
+        Enum.GetValues<CabinetSide>().Cast<CabinetSide?>()
+            .FirstOrDefault(s => s!.Value.ToString().ToLowerInvariant() == text)
+        ?? throw new ToolException("badValue", $"The field \"{field}\" must be left, right, bottom, top, front or back.");
+
+    /// <summary>Whether a side limits the first direction of a face, and at which end.</summary>
+    private static (bool IsU, bool IsHigh) Direction(Part part, PartFace face, CabinetSide side)
+    {
+        var (uLow, uHigh, vLow, vHigh) = part.SidesAround(face);
+        return side == uLow ? (true, false) : side == uHigh ? (true, true)
+            : side == vLow ? (false, false) : side == vHigh ? (false, true)
+            : throw new ToolException("badValue", $"On this face, positions are measured from: "
+                + string.Join(", ", new[] { uLow, uHigh, vLow, vHigh }.Select(s => s.ToString().ToLowerInvariant())) + ".");
+    }
+
+    /// <summary>A list such as [{"from": "front", "distance": 37}].</summary>
+    private List<(CabinetSide Side, decimal Distance)> Distances(string field)
+    {
+        var list = Get(field);
+        var result = new List<(CabinetSide, decimal)>();
+        if (list.ValueKind == JsonValueKind.Array && list.GetArrayLength() <= 2)
+        {
+            foreach (var item in list.EnumerateArray())
+            {
+                if (item.ValueKind != JsonValueKind.Object || item.EnumerateObject().Count() != 2
+                    || !item.TryGetProperty("from", out var from) || from.ValueKind != JsonValueKind.String
+                    || !item.TryGetProperty("distance", out var d) || d.ValueKind != JsonValueKind.Number
+                    || !d.TryGetDecimal(out var distance) || Math.Abs(distance) > 1_000_000m)
+                    throw Wrong();
+                result.Add((Side("from", from.GetString()!), distance));
+            }
+
+            return result;
+        }
+
+        throw Wrong();
+
+        ToolException Wrong() => new("badValue",
+            $"The field \"{field}\" must be a list of up to two items such as {{\"from\": \"front\", \"distance\": 37}}.");
     }
 
     private CabinetError? SetStandard()

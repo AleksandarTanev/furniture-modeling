@@ -54,7 +54,7 @@ Any other AI that can run programs on your PC can be used in the same way. This 
 | Shelves | "5 evenly spaced shelves on the left", "this shelf must be fixed" |
 | Exact or approximate | "exactly 40 cm high" |
 | Materials and bands | "Both sides in White 18, 2 mm band on the back edge of the left side" |
-| What must not change | "Keep the other shelves where they are" |
+| What must not change | "Do not change the doors" |
 
 Materials and bands must exist in your library (in the program: **Library > Materials and bands**).
 
@@ -62,7 +62,9 @@ Materials and bands must exist in your library (in the program: **Library > Mate
 
 > Create `bookcase.furn`: an open bookcase without doors, 1 m wide, 2 m high, 30 cm deep. Divide it in the middle. 4 evenly spaced shelves on the left. 2 shelves on the right, and the space at the bottom right is exactly 40 cm high.
 
-> In `bookcase.furn`, make it 1.2 m wide and remove the second shelf from the bottom on the left. Keep the other shelves where they are.
+> In `bookcase.furn`, make it 1.2 m wide and remove the second shelf from the bottom on the left.
+
+> In `kitchen.furn`, mill a groove for the back into both sides, the top and the bottom: 4 mm wide, 8 mm deep, 10 mm from the back edge.
 
 > Show me the part list of `wardrobe.furn` and save it as a file for Excel.
 
@@ -170,12 +172,11 @@ The bookcase from the examples:
 
 ## 6. What it cannot do yet
 
-- Doors per section, unequal doors, drawers, hardware, drilling and joints (phase 2).
+- Doors per section, unequal doors, drawers, hardware and joints between panels (phase 2). Single holes, grooves and rebates are possible.
 - A cabinet without a back panel.
 - Free panels, and several pieces of furniture in one project.
 - Change the library. Use the program for that.
 - Change a project while it is open in the program (step 1.10).
-- Keep the other shelves in place automatically when one is removed. Without instructions, they are spaced evenly again. The AI can fix their sizes if you ask for it.
 
 ## 7. Problems
 
@@ -189,6 +190,7 @@ The bookcase from the examples:
 | `materialNotFound`, `bandNotFound` | Add it in **Library > Materials and bands**, or use one of the names in the message |
 | `materialThickness` | One part can only get a material of the same thickness. For the whole cabinet, ask for another board |
 | `fixedSizesTooLarge` | The exact sizes do not fit. Make the cabinet larger or a size smaller |
+| `operationDoesNotFit` | A hole or groove would be outside its part, also after a resize. Move or remove it first |
 | `noAutomaticSection` | One section in a group must stay automatic. Fix one size fewer |
 | `usage` | The call was wrong. See `furn help` |
 | Letters are garbled | See the PowerShell notes in section 4 |

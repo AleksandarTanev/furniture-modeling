@@ -164,10 +164,51 @@ public static class ProjectView
             ["material"] = Material(part.Material),
             ["grain"] = Grain(part.Grain),
             ["bands"] = bands,
+            ["operations"] = Array(part.Operations.Select(o => Operation(part, o))),
             ["from"] = new JsonObject { ["x"] = N(min.X), ["y"] = N(min.Y), ["z"] = N(min.Z) },
             ["to"] = new JsonObject { ["x"] = N(max.X), ["y"] = N(max.Y), ["z"] = N(max.Z) },
             ["changed"] = document.Parameters.Overrides[part.Id] != PartOverride.None,
         };
+    }
+
+    /// <summary>In the words of the commands that create it.</summary>
+    private static JsonObject Operation(Part part, Operation operation)
+    {
+        var (uLow, uHigh, vLow, vHigh) = part.SidesAround(operation.Face);
+        string Side(CabinetSide side) => side.ToString().ToLowerInvariant();
+        JsonObject At(Measure m, CabinetSide low, CabinetSide high) =>
+            new() { ["from"] = Side(m.FromEnd ? high : low), ["distance"] = N(m.Offset) };
+
+        var result = new JsonObject { ["id"] = operation.Id.Value.ToString() };
+        switch (operation)
+        {
+            case Hole h:
+                result["kind"] = "hole";
+                result["face"] = Side(part.SideOf(h.Face));
+                result["at"] = Array([At(h.U, uLow, uHigh), At(h.V, vLow, vHigh)]);
+                result["diameter"] = N(h.Diameter);
+                result["depth"] = h.Depth is { } d ? N(d) : "through";
+                var placed = OperationGeometry.Place(part, h);
+                result["center"] = new JsonObject
+                {
+                    ["x"] = N(placed.Start.X), ["y"] = N(placed.Start.Y), ["z"] = N(placed.Start.Z),
+                };
+                break;
+            case Groove g:
+                var (low, high) = g.AlongU ? (vLow, vHigh) : (uLow, uHigh);
+                var (endLow, endHigh) = g.AlongU ? (uLow, uHigh) : (vLow, vHigh);
+                result["kind"] = OperationGeometry.IsRebate(part, g) ? "rebate" : "groove";
+                result["face"] = Side(part.SideOf(g.Face));
+                result["from"] = Side(g.Distance.FromEnd ? high : low);
+                result["distance"] = N(g.Distance.Offset);
+                result["width"] = N(g.Width);
+                result["depth"] = N(g.Depth);
+                result["stops"] = Array(new[] { (endLow, g.StopLow), (endHigh, g.StopHigh) }.Where(x => x.Item2 > 0m)
+                    .Select(x => new JsonObject { ["from"] = Side(x.Item1), ["distance"] = N(x.Item2) }));
+                break;
+        }
+
+        return result;
     }
 
     public static JsonObject Row(PartListRow row) => new()

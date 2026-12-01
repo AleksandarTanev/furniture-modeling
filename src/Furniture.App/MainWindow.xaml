@@ -257,6 +257,86 @@
             </ScrollViewer>
         </DockPanel>
             </TabItem>
+            <TabItem Header="{r:Loc TabOperations}" AutomationProperties.AutomationId="TabOperations">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel Margin="8">
+                    <StackPanel.Resources>
+                        <BooleanToVisibilityConverter x:Key="Visible" />
+                    </StackPanel.Resources>
+                    <TextBlock AutomationProperties.AutomationId="OperationsTitle" Text="{Binding OperationsTitle}" FontWeight="SemiBold"
+                               TextWrapping="Wrap" Margin="0,0,0,8" />
+                    <UniformGrid Columns="4" Margin="0,0,0,8">
+                        <Button AutomationProperties.AutomationId="AddHole" Content="{r:Loc AddHole}" Command="{Binding AddHoleCommand}"
+                                Focusable="False" Padding="2,3" Margin="0,0,3,0" />
+                        <Button AutomationProperties.AutomationId="AddGroove" Content="{r:Loc AddGroove}" Command="{Binding AddGrooveCommand}"
+                                Focusable="False" Padding="2,3" Margin="0,0,3,0" />
+                        <Button AutomationProperties.AutomationId="AddRebate" Content="{r:Loc AddRebate}" Command="{Binding AddRebateCommand}"
+                                Focusable="False" Padding="2,3" Margin="0,0,3,0" />
+                        <Button AutomationProperties.AutomationId="RemoveOperation" Content="{r:Loc RemoveSeparator}"
+                                Command="{Binding RemoveOperationCommand}" Focusable="False" Padding="2,3" />
+                    </UniformGrid>
+                    <ListBox AutomationProperties.AutomationId="Operations" ItemsSource="{Binding Operations}" Height="150"
+                             SelectedItem="{Binding SelectedOperationItem, Mode=TwoWay}" Margin="0,0,0,10"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Name}" />
+                                    <TextBlock Text="{Binding Details}" Foreground="#666666" FontSize="11" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <ItemsControl ItemsSource="{Binding OperationChoices}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="0,0,0,8">
+                                    <TextBlock Text="{Binding Label}" />
+                                    <views:ChoiceBox AutomationProperties.AutomationId="{Binding Id}" ItemsSource="{Binding Options}"
+                                                     Choice="{Binding Selected}" DisplayMemberPath="Name" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <ItemsControl ItemsSource="{Binding HoleFields}" Focusable="False"
+                                  Visibility="{Binding IsHoleSelected, Converter={StaticResource Visible}}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Columns="2" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="0,0,6,0">
+                                    <TextBlock Text="{Binding Label}" TextWrapping="Wrap" />
+                                    <TextBox AutomationProperties.AutomationId="{Binding DataContext.Id, RelativeSource={RelativeSource AncestorType=StackPanel}}"
+                                             DataContext="{Binding Field}" Style="{StaticResource Field}"
+                                             Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <ItemsControl ItemsSource="{Binding GrooveFields}" Focusable="False"
+                                  Visibility="{Binding IsGrooveSelected, Converter={StaticResource Visible}}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Columns="2" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="0,0,6,0">
+                                    <TextBlock Text="{Binding Label}" TextWrapping="Wrap" />
+                                    <TextBox AutomationProperties.AutomationId="{Binding DataContext.Id, RelativeSource={RelativeSource AncestorType=StackPanel}}"
+                                             DataContext="{Binding Field}" Style="{StaticResource Field}"
+                                             Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+                </ScrollViewer>
+            </TabItem>
             <TabItem Header="{r:Loc TabStandards}" AutomationProperties.AutomationId="TabStandards">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel Margin="8">

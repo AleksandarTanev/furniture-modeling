@@ -33,6 +33,12 @@ public static class Messages
             "One part can only get a material of the same thickness. Use setBoard to change the thickness of the cabinet.",
         CabinetError.PartTooSmall => "A part becomes too small for its edge bands.",
         CabinetError.StandardInvalid => "Standards must be from 0 to 1000 mm, with at most two decimals.",
+        CabinetError.OperationInvalid =>
+            "A hole or groove has an impossible value. Sizes must be more than 0, distances 0 or more, with at most two decimals. Grooves are only possible in the large faces.",
+        CabinetError.OperationDoesNotFit =>
+            "A hole or groove does not fit into its part. Holes must be completely inside the face, and a groove must be less deep than the board.",
+        CabinetError.OperationNotFound => "There is no such hole or groove in this part.",
+        CabinetError.TooManyOperations => "A part can have at most 500 holes and grooves.",
         _ => throw new ArgumentOutOfRangeException(nameof(error)),
     };
 
@@ -113,15 +119,18 @@ public static class Messages
           removeBoard                     part: one shelf or divider. Joins the two sections next to it. If both are
                                           divided, the content of the lower or left one stays. If both had a fixed size,
                                           the joined one gets their sum and the board thickness; otherwise it becomes
-                                          automatic. All automatic sections of the group then share the space equally
-                                          again, so the other boards move. To keep them in place, fix the sizes of the
-                                          other sections of the group (as "show" prints them) in the same list.
+                                          automatic, and the other automatic sections of the group get their current
+                                          size as fixed size. So the other boards stay in place. To space the sections
+                                          evenly again, set their sizes to null.
           setPartName                     part, value: a name, or null for the default
           setPartMaterial                 part, value: name of a material of the same thickness, or null for the default
           setPartGrain                    part, value: alongLength, alongWidth, any, or null for the default
           setPartBand                     part, side: left, right, bottom, top, front or back (a part has four of them),
                                           value: name of a band, "none", or null for the default
-          resetPart                       part: removes every change of this part
+          resetPart                       part: removes every change of this part, holes and grooves included
+          addHole                         part, face, at, diameter, depth: a number, or "through"
+          addGroove                       part, face, from, distance, width, depth, and optionally stops
+          removeOperation                 part, operation: the ID of a hole or groove, as "show" lists it
           setBoard, setBackPanel          value: name of a material. Recalculates the whole cabinet.
           setBand                         value: name of the normal band
           setStandard                     name, value: doorGap, doorMargin (distance of the doors to the outside of the
@@ -129,7 +138,20 @@ public static class Messages
                                           narrower and shallower), backMargin (how much the back is smaller on every
                                           side), preMilling (what the banding machine removes from an edge)
 
+          HOLES AND GROOVES
+          Measured on the finished part. A face is named by where it is in the cabinet. The faces of a part are its two
+          large faces (sides and dividers: left, right; top, bottom and shelves: bottom, top; doors and back: front, back)
+          and its four edges. Holes can be in all six, grooves only in the large ones.
+          "at" is the center of a hole: two distances from two sides of the face that meet. "from" is the side of the face
+          that a groove is parallel to, and "distance" goes to its near edge; 0 makes a rebate. "stops" lets a groove end
+          before the sides of the face that it runs to. Positions stay correct when the part is resized.
+          A change that leaves a hole or groove outside its part is refused.
+
           More examples:
+            {"do": "addHole", "part": "leftSide", "face": "right", "diameter": 5, "depth": 12,
+             "at": [{"from": "front", "distance": 37}, {"from": "bottom", "distance": 100}]}
+            {"do": "addGroove", "part": "leftSide", "face": "right", "from": "back", "distance": 10, "width": 4, "depth": 8,
+             "stops": [{"from": "bottom", "distance": 20}]}
             {"do": "setPartMaterial", "part": "leftSide", "value": "White 18", "thickness": 18}
             {"do": "setPartBand", "part": "leftSide", "side": "back", "value": "Band 2"}
             {"do": "setShelfFixed", "part": "inside/2#1", "value": true}

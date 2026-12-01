@@ -164,6 +164,18 @@ public sealed class FurnToolTests : IDisposable
     [InlineData("""[{"do": "setPartGrain", "part": "leftSide", "value": "up"}]""", "badValue")]
     [InlineData("""[{"do": "setPartBand", "part": "leftSide", "side": "left", "value": "Band 2"}]""", "badValue")]
     [InlineData("""[{"do": "setPartBand", "part": "leftSide", "side": "front", "value": "Gold"}]""", "bandNotFound")]
+    [InlineData("""[{"do": "addHole", "part": "leftSide", "face": "inner", "at": [], "diameter": 5, "depth": 12}]""", "badValue")]
+    [InlineData("""[{"do": "addHole", "part": "leftSide", "face": "right", "at": [], "diameter": 5, "depth": 12}]""", "badValue")]
+    [InlineData("""[{"do": "addHole", "part": "leftSide", "face": "right", "at": [{"from": "front", "distance": 37}], "diameter": 5, "depth": 12}]""", "badValue")]
+    [InlineData("""[{"do": "addHole", "part": "leftSide", "face": "right", "at": [{"from": "front", "distance": 37}, {"from": "back", "distance": 1}], "diameter": 5, "depth": 12}]""", "badValue")]
+    [InlineData("""[{"do": "addHole", "part": "leftSide", "face": "right", "at": [{"from": "front", "distance": 37}, {"from": "left", "distance": 1}], "diameter": 5, "depth": 12}]""", "badValue")]
+    [InlineData("""[{"do": "addHole", "part": "leftSide", "face": "right", "at": [{"from": "front", "distance": 37, "x": 1}, {"from": "top", "distance": 9}], "diameter": 5, "depth": 12}]""", "badValue")]
+    [InlineData("""[{"do": "addHole", "part": "leftSide", "face": "right", "at": [{"from": "front", "distance": 37}, {"from": "top", "distance": 100}], "diameter": 5, "depth": "deep"}]""", "badValue")]
+    [InlineData("""[{"do": "addHole", "part": "leftSide", "face": "right", "at": [{"from": "front", "distance": 37}, {"from": "top", "distance": 100}], "diameter": 5, "depth": 19}]""", "operationDoesNotFit")]
+    [InlineData("""[{"do": "addHole", "part": "leftSide", "face": "right", "at": [{"from": "front", "distance": 37}, {"from": "top", "distance": 100}], "diameter": 0, "depth": 12}]""", "operationInvalid")]
+    [InlineData("""[{"do": "addGroove", "part": "leftSide", "face": "front", "from": "left", "distance": 1, "width": 4, "depth": 8}]""", "operationInvalid")]
+    [InlineData("""[{"do": "addGroove", "part": "leftSide", "face": "right", "from": "back", "distance": 10, "width": 4, "depth": 8, "stops": [{"from": "front", "distance": 5}]}]""", "badValue")]
+    [InlineData("""[{"do": "removeOperation", "part": "leftSide", "operation": "x"}]""", "operationNotFound")]
     [InlineData("""[{"do": "setStandard", "name": "gap", "value": 1}]""", "badValue")]
     [InlineData("""[{"do": "setStandard", "name": "doorGap", "value": -1}]""", "standardInvalid")]
     public void Wrong_commands_are_explained_and_change_nothing(string commands, string code)
@@ -319,6 +331,57 @@ public sealed class FurnToolTests : IDisposable
         New();
         Assert.Equal("partNotFound", (string)Fails(
             $$"""[{"do": "removeBoard", "part": "{{part}}"}]""", "apply", FilePath, "-")["code"]!);
+    }
+
+    [Fact]
+    public void Holes_and_grooves_can_be_added_shown_and_removed()
+    {
+        New();
+        var project = Apply("""
+            [
+              {"do": "addHole", "part": "leftSide", "face": "right", "diameter": 5, "depth": 12,
+               "at": [{"from": "front", "distance": 37}, {"from": "bottom", "distance": 100}]},
+              {"do": "addHole", "part": "leftSide", "face": "top", "diameter": 8, "depth": "through",
+               "at": [{"from": "right", "distance": 9}, {"from": "back", "distance": 50}]},
+              {"do": "addGroove", "part": "leftSide", "face": "right", "from": "back", "distance": 10, "width": 4, "depth": 8,
+               "stops": [{"from": "bottom", "distance": 20}]},
+              {"do": "addGroove", "part": "bottom", "face": "top", "from": "back", "distance": 0, "width": 10, "depth": 8}
+            ]
+            """);
+        var operations = Part(project, "leftSide")["operations"]!.AsArray();
+        Assert.Equal((18m, 37m, 100m), Center(operations[0]!));
+        Assert.Equal((9m, 510m, 720m), Center(operations[1]!));
+        Assert.Equal("through", (string)operations[1]!["depth"]!);
+        Assert.Equal(("groove", "back", 10m, "bottom", 20m), ((string)operations[2]!["kind"]!, (string)operations[2]!["from"]!,
+            (decimal)operations[2]!["distance"]!, (string)operations[2]!["stops"]![0]!["from"]!, (decimal)operations[2]!["stops"]![0]!["distance"]!));
+        Assert.Equal("rebate", (string)Part(project, "bottom")["operations"]![0]!["kind"]!);
+        Assert.Equal(Show().ToJsonString(), project.ToJsonString());
+
+        // What "show" prints can be used as a command again.
+        var copy = operations[0]!.DeepClone().AsObject();
+        foreach (var name in new[] { "id", "kind", "center" }) copy.Remove(name);
+        copy["do"] = "addHole";
+        copy["part"] = "divider:1";
+        project = Apply("""[{"do": "setShelves", "section": "inside", "value": 0}, {"do": "setDividers", "section": "inside", "value": 1}]""");
+        project = Apply(new JsonArray(copy).ToJsonString());
+        Assert.Equal((409m, 37m, 118m), Center(Part(project, "divider:1")["operations"]![0]!)); // x 391-409, from z 18
+
+        var id = (string)operations[2]!["id"]!;
+        project = Apply($$"""[{"do": "removeOperation", "part": "leftSide", "operation": "{{id}}"}]""");
+        Assert.Equal(2, Part(project, "leftSide")["operations"]!.AsArray().Count);
+
+        static (decimal, decimal, decimal) Center(JsonNode o) =>
+            ((decimal)o["center"]!["x"]!, (decimal)o["center"]!["y"]!, (decimal)o["center"]!["z"]!);
+    }
+
+    [Fact]
+    public void Removing_a_board_keeps_the_others_in_place()
+    {
+        New();
+        var before = Apply(Bookcase);
+        var after = Apply("""[{"do": "removeBoard", "part": "inside/1#2"}]""");
+        Assert.Equal((decimal)Part(before, "shelf:3")["from"]!["z"]!, (decimal)Part(after, "shelf:2")["from"]!["z"]!);
+        Assert.Equal((decimal)Part(before, "shelf:1")["from"]!["z"]!, (decimal)Part(after, "shelf:1")["from"]!["z"]!);
     }
 
     [Fact]

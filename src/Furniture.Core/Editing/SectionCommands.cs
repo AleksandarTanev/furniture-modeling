@@ -38,11 +38,11 @@ public sealed record SetShelfFixed(PartId Shelf, bool IsFixed) : ICabinetCommand
         current with { Interior = SectionTree.SetFixed(current.Interior, Shelf, IsFixed) };
 }
 
-/// <summary>Removes one shelf or divider and joins the spaces next to it.</summary>
+/// <summary>Removes one shelf or divider and joins the spaces next to it. The other boards stay in place.</summary>
 public sealed record RemoveSeparator(PartId Separator) : ICabinetCommand
 {
     public CabinetParameters Apply(CabinetParameters current, WorkshopStandards standards) => current with
     {
-        Interior = SectionTree.Remove(current.Interior, Separator, standards.Board.Thickness),
+        Interior = SectionTree.Remove(current, Separator, standards),
     };
 }

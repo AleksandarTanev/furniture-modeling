@@ -40,6 +40,25 @@ public sealed record SetPartBand(PartId Part, PartEdge Edge, BandChoice? Band) :
     protected override PartOverride Change(PartOverride current) => current.WithBand(Edge, Band);
 }
 
+/// <summary>Adds a hole or groove, or replaces the one with the same ID.</summary>
+public sealed record SetOperation(PartId Part, Operation Operation) : PartCommand(Part)
+{
+    protected override PartOverride Change(PartOverride current) => current with
+    {
+        Operations = current.Operations.Any(o => o.Id == Operation.Id)
+            ? new(current.Operations.Select(o => o.Id == Operation.Id ? Operation : o))
+            : new(current.Operations.Append(Operation)),
+    };
+}
+
+public sealed record RemoveOperation(PartId Part, OperationId Operation) : PartCommand(Part)
+{
+    protected override PartOverride Change(PartOverride current) =>
+        current.Operations.Any(o => o.Id == Operation)
+            ? current with { Operations = new(current.Operations.Where(o => o.Id != Operation)) }
+            : throw new CabinetCommandException(CabinetError.OperationNotFound);
+}
+
 /// <summary>Removes all changes of one part.</summary>
 public sealed record ResetPart(PartId Part) : PartCommand(Part)
 {

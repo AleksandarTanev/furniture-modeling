@@ -18,7 +18,7 @@ public static class PartList
 {
     public static IReadOnlyList<PartListRow> From(IEnumerable<Part> parts, WorkshopStandards standards) =>
         parts
-            .GroupBy(p => (p.Kind, p.Size, p.Material, p.Banding, p.Grain, p.Name))
+            .GroupBy(p => (p.Kind, p.Size, p.Material, p.Banding, p.Grain, p.Name, p.Operations))
             .Select((g, i) => new PartListRow(
                 i + 1,
                 g.Key.Kind,

@@ -142,6 +142,7 @@ public sealed partial class MainViewModel
                 Format(area.Width), Format(area.Height));
         ShowPart();
         ShowTree();
+        ShowOperations();
         ShowFront();
     }
 

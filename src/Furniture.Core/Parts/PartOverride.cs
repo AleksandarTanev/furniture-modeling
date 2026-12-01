@@ -1,4 +1,5 @@
 using System.Collections;
+using Furniture.Core.Sections;
 
 namespace Furniture.Core.Parts;
 
@@ -38,6 +39,9 @@ public sealed record PartOverride(
 
     public static PartOverride None { get; } = new();
 
+    /// <summary>What the user drilled or milled into the part.</summary>
+    public ValueList<Operation> Operations { get; init; } = ValueList<Operation>.Empty;
+
     public PartOverride WithBand(PartEdge edge, BandChoice? band) => edge switch
     {
         PartEdge.Start => this with { Start = band },
@@ -54,6 +58,7 @@ public sealed record PartOverride(
         return part with
         {
             Name = Name,
+            Operations = Operations,
             Material = material,
             Grain = material.HasGrain ? grain : GrainDirection.None,
             Banding = new EdgeBanding(

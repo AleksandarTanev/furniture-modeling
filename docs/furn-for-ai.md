@@ -37,7 +37,8 @@ In PowerShell, run `[Console]::OutputEncoding = [Text.Encoding]::UTF8` before yo
 - **Depth is that of the body.** Doors and back add to it. If the user means the total, `outsideWithDoorsAndBack` shows it. Change the depth until it is right.
 - **"4 shelves" makes 5 spaces,** and "2 dividers" make 3 columns.
 - **n exact sizes in one group:** at least one section must stay automatic. Fix n - 1, choose the cabinet size so that the last one comes out right, and check it in the output.
-- **Removing a shelf moves the other shelves of its group,** because automatic sections share the space again. If the user wants them to stay, read the heights from `show` first, and fix the sizes of the other sections in the same list. Say that they are now fixed.
+- **Removing a shelf keeps the others in place.** The other sections of its group get fixed sizes, and only the joined one is automatic. Tell the user. To space them evenly again, set their sizes to null.
+- **Holes and grooves are measured from a side you name.** "37 from the front" stays 37 from the front when the part is resized. Check `center` in `show`.
 - **Numbers in refs and paths shift** when parts are added or removed, also within one list. To remove several boards, use their IDs.
 - **`shelf:3` counts through the whole cabinet.** Use `inside/1#2` for the second board of a section. It also works for a board created earlier in the same list.
 - **A shelf that a divider touches is always fixed.** Other shelves are loose, unless `setShelfFixed` is used.

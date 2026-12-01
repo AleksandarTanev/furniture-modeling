@@ -49,16 +49,35 @@ public static class SectionTree
     }
 
     /// <summary>Joins the two spaces next to a separator. Keeps the divided one, or the first if both are divided.</summary>
-    public static Section Remove(Section root, PartId separator, decimal thickness)
+    /// <remarks>
+    /// The others stay in place: the joined space becomes automatic, and the other automatic spaces of the group get
+    /// their current size as fixed size. If both joined spaces are fixed, nothing else has to change.
+    /// </remarks>
+    public static Section Remove(CabinetParameters parameters, PartId separator, WorkshopStandards standards)
     {
+        var root = parameters.Interior;
         var owner = FindOwner(root, separator) ?? throw NotFound();
         var index = owner.Separators.ToList().FindIndex(s => s.Id == separator);
         var (first, second) = (owner.Children[index], owner.Children[index + 1]);
         var joined = new SplitChild(
             first.Section is Space && second.Section is Split ? second.Section : first.Section,
-            first.Size + second.Size + thickness);
+            first.Size + second.Size + standards.Board.Thickness);
 
         var children = owner.Children.ToList();
+        if (joined.Size is null)
+        {
+            var layout = SectionLayout.For(parameters, standards);
+            for (var i = 0; i < children.Count; i++)
+            {
+                if (children[i].Size is not null) continue;
+                var area = layout.Sections.First(s => s.Section.Id == children[i].Section.Id).Area;
+                var size = owner.Direction == SplitDirection.Columns ? area.Width : area.Height;
+
+                // A fixed size must be in whole steps. The joined space takes the rest.
+                children[i] = children[i] with { Size = Math.Floor(size / standards.SizeStep) * standards.SizeStep };
+            }
+        }
+
         children.RemoveAt(index + 1);
         children[index] = joined;
         var separators = owner.Separators.ToList();

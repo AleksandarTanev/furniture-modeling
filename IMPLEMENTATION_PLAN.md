@@ -2,7 +2,7 @@
 
 This file records the order of work and its progress. What to build, and why, is in the design document, `FurnitureProgram_Design.md`. Section numbers below refer to that document.
 
-**Current step: 2.1**
+**Current step: 2.1.** Implemented, waits for the user to try it.
 
 ## Approach
 
@@ -227,3 +227,8 @@ P2 and P3 features are planned after version 1.0, according to what the workshop
 | 2026-12-01 | An independent AI built the bookcase of step 1.4 and a wardrobe from a prompt, with only the tool and its help. All sizes matched the hand calculation. Its criticism was used to improve the help (--brief, board paths such as inside/1#2, total size). Not done yet: numbers in error messages, keeping the other boards in place when one is removed |
 | 2026-12-01 | Step 1.9 accepted by the user. Phase 2 comes before 1.10, which will support Claude Code first |
 | 2026-12-01 | Removing a shelf or divider keeps the others in place: the joined space becomes automatic, and the other spaces of the group keep their current sizes as fixed sizes |
+| 2026-12-01 | Holes and grooves are measured on the finished part, from a named edge, so they stay right when the part is resized. A rebate is a groove at distance 0 |
+| 2026-12-01 | A change that would leave a hole or groove outside its part is refused, rather than losing it silently |
+| 2026-12-01 | Holes and grooves belong to the part like its other changes: they have permanent IDs, and parts that are drilled differently get separate rows in the part list |
+| 2026-12-01 | Project file format 5 stores holes and grooves |
+| 2026-12-01 | The plan has the step "conflicting holes" in 2.6. Until then, holes may overlap |

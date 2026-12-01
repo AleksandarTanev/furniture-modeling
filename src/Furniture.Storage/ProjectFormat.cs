@@ -12,7 +12,7 @@ namespace Furniture.Storage;
 /// </summary>
 internal static class ProjectFormat
 {
-    public const int CurrentVersion = 4;
+    public const int CurrentVersion = 5;
 
     /// <summary>Upper limits that keep a damaged file from exhausting memory or time.</summary>
     private const decimal MaxSize = 100_000m;
@@ -38,7 +38,32 @@ internal static class ProjectFormat
     /// <summary>What the user changed about one part. Missing values mean the default.</summary>
     private sealed record OverrideDto(
         Guid Part, string? Name = null, MaterialDto? Material = null, GrainDto? Grain = null,
-        BandChoiceDto? Start = null, BandChoiceDto? End = null, BandChoiceDto? Front = null, BandChoiceDto? Back = null);
+        BandChoiceDto? Start = null, BandChoiceDto? End = null, BandChoiceDto? Front = null, BandChoiceDto? Back = null,
+        OperationDto[]? Operations = null);
+
+    /// <summary>A hole or a groove. Since version 5. Only the values of its kind are there.</summary>
+    private sealed record OperationDto(
+        Guid Id, OperationKindDto Kind, FaceDto Face, MeasureDto? U = null, MeasureDto? V = null, decimal? Diameter = null,
+        decimal? Depth = null, bool? Through = null, bool? AlongU = null, MeasureDto? Distance = null,
+        decimal? Width = null, decimal? StopLow = null, decimal? StopHigh = null);
+
+    private sealed record MeasureDto(decimal Offset, bool FromEnd);
+
+    private enum OperationKindDto
+    {
+        Hole,
+        Groove,
+    }
+
+    private enum FaceDto
+    {
+        Low,
+        High,
+        Start,
+        End,
+        Front,
+        Back,
+    }
 
     /// <summary>A missing band is a choice of no band.</summary>
     private sealed record BandChoiceDto(BandDto? Band = null);
@@ -234,10 +259,51 @@ internal static class ProjectFormat
                 GrainDirection.None => GrainDto.None,
                 GrainDirection.AlongLength => GrainDto.AlongLength,
                 _ => GrainDto.AlongWidth,
-            }, Choice(o.Start), Choice(o.End), Choice(o.Front), Choice(o.Back));
+            }, Choice(o.Start), Choice(o.End), Choice(o.Front), Choice(o.Back),
+            o.Operations.Count == 0 ? null : o.Operations.Select(ToDto).ToArray());
 
         BandChoiceDto? Choice(BandChoice? c) =>
             c is null ? null : new BandChoiceDto(c.Band is null ? null : ToDto(c.Band));
+    }
+
+    private static OperationDto ToDto(Operation operation) => operation switch
+    {
+        Hole h => new(h.Id.Value, OperationKindDto.Hole, ToDto(h.Face), ToDto(h.U), ToDto(h.V), h.Diameter, h.Depth,
+            h.Depth is null ? true : null),
+        Groove g => new(g.Id.Value, OperationKindDto.Groove, ToDto(g.Face), AlongU: g.AlongU, Distance: ToDto(g.Distance),
+            Width: g.Width, Depth: g.Depth, StopLow: g.StopLow, StopHigh: g.StopHigh),
+        _ => throw new ArgumentOutOfRangeException(nameof(operation)),
+    };
+
+    private static MeasureDto ToDto(Measure m) => new(m.Offset, m.FromEnd);
+
+    private static Measure FromDto(MeasureDto m) => new(m.Offset, m.FromEnd);
+
+    private static FaceDto ToDto(PartFace face) => Enum.Parse<FaceDto>(face.ToString());
+
+    private static ValueList<Operation> ReadOperations(OperationDto[] operations)
+    {
+        if (operations.Length > OperationGeometry.MaxPerPart || operations.Contains(null)) throw Invalid("operations");
+
+        var result = new ValueList<Operation>(operations.Select(FromDto));
+        return result.Select(o => o.Id).Distinct().Count() == result.Count && result.All(o => o.Id != default)
+            ? result : throw Invalid("operation ids");
+    }
+
+    /// <summary>Whether it fits into the part is checked when the cabinet is built.</summary>
+    private static Operation FromDto(OperationDto o)
+    {
+        var (id, face) = (new OperationId(o.Id), Enum.Parse<PartFace>(o.Face.ToString()));
+        return o switch
+        {
+            { Kind: OperationKindDto.Hole, U: { } u, V: { } v, Diameter: { } diameter, AlongU: null, Distance: null,
+                Width: null, StopLow: null, StopHigh: null } when (o.Depth is null) == (o.Through == true) =>
+                new Hole(id, face, FromDto(u), FromDto(v), diameter, o.Depth),
+            { Kind: OperationKindDto.Groove, U: null, V: null, Diameter: null, Through: null, AlongU: { } along,
+                Distance: { } distance, Width: { } width, Depth: { } depth, StopLow: { } low, StopHigh: { } high } =>
+                new Groove(id, face, along, FromDto(distance), width, depth, low, high),
+            _ => throw Invalid("operation"),
+        };
     }
 
     private static PartOverride FromDto(OverrideDto o)
@@ -251,7 +317,10 @@ internal static class ProjectFormat
                 GrainDto.None => GrainDirection.None,
                 GrainDto.AlongLength => GrainDirection.AlongLength,
                 _ => GrainDirection.AlongWidth,
-            }, Choice(o.Start), Choice(o.End), Choice(o.Front), Choice(o.Back));
+            }, Choice(o.Start), Choice(o.End), Choice(o.Front), Choice(o.Back))
+        {
+            Operations = ReadOperations(o.Operations ?? []),
+        };
 
         BandChoice? Choice(BandChoiceDto? c) =>
             c is null ? null : new BandChoice(c.Band is null ? null : FromDto(c.Band));

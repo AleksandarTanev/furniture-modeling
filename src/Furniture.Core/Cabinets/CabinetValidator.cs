@@ -25,6 +25,10 @@ public enum CabinetError
     MaterialThickness,
     PartTooSmall,
     StandardInvalid,
+    OperationInvalid,
+    OperationDoesNotFit,
+    OperationNotFound,
+    TooManyOperations,
 }
 
 public static class CabinetValidator

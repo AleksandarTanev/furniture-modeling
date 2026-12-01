@@ -48,6 +48,8 @@ public sealed class ValueList<T>(IEnumerable<T> items) : IReadOnlyList<T>, IEqua
 {
     private readonly T[] _items = items.ToArray();
 
+    public static ValueList<T> Empty { get; } = new([]);
+
     public int Count => _items.Length;
 
     public T this[int index] => _items[index];

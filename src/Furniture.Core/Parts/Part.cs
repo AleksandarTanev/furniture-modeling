@@ -1,3 +1,5 @@
+using Furniture.Core.Sections;
+
 namespace Furniture.Core.Parts;
 
 public enum PartKind
@@ -41,17 +43,34 @@ public sealed record Part(
     /// <summary>The name the user gave, or null.</summary>
     public string? Name { get; init; }
 
-    public CabinetSide SideOf(PartEdge edge)
+    /// <summary>Holes, grooves and rebates.</summary>
+    public ValueList<Operation> Operations { get; init; } = ValueList<Operation>.Empty;
+
+    public CabinetSide SideOf(PartEdge edge) => SideOf(
+        edge is PartEdge.Start or PartEdge.End ? Placement.LengthAxis : Placement.WidthAxis,
+        edge is PartEdge.End or PartEdge.Back);
+
+    public CabinetSide SideOf(PartFace face)
     {
-        var axis = edge is PartEdge.Start or PartEdge.End ? Placement.LengthAxis : Placement.WidthAxis;
-        var atMinimum = edge is PartEdge.Start or PartEdge.Front;
-        return axis switch
-        {
-            Axis.X => atMinimum ? CabinetSide.Left : CabinetSide.Right,
-            Axis.Y => atMinimum ? CabinetSide.Front : CabinetSide.Back,
-            _ => atMinimum ? CabinetSide.Bottom : CabinetSide.Top,
-        };
+        var frame = OperationGeometry.FrameOf(this, face);
+        return SideOf(frame.Normal, frame.IsHigh);
     }
+
+    public PartFace FaceAt(CabinetSide side) => Enum.GetValues<PartFace>().First(f => SideOf(f) == side);
+
+    /// <summary>The four sides around a face: at the low and high end of its first and second direction.</summary>
+    public (CabinetSide ULow, CabinetSide UHigh, CabinetSide VLow, CabinetSide VHigh) SidesAround(PartFace face)
+    {
+        var f = OperationGeometry.FrameOf(this, face);
+        return (SideOf(f.U, false), SideOf(f.U, true), SideOf(f.V, false), SideOf(f.V, true));
+    }
+
+    private static CabinetSide SideOf(Axis axis, bool high) => axis switch
+    {
+        Axis.X => high ? CabinetSide.Right : CabinetSide.Left,
+        Axis.Y => high ? CabinetSide.Back : CabinetSide.Front,
+        _ => high ? CabinetSide.Top : CabinetSide.Bottom,
+    };
 
     public Box Bounds
     {

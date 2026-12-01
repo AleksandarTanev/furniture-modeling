@@ -54,7 +54,8 @@ public sealed partial class MainViewModel : ObservableObject
         PartName = CreatePartNameField();
         Doors = CountField(p => p.DoorCount, v => new SetDoorCount(v));
         CreateStandardFields();
-        _fields = [Width, Height, Depth, Doors, Shelves, Dividers, SectionSize, PartName, .. StandardFields.Select(f => f.Field)];
+        CreateOperationFields();
+        _fields = [Width, Height, Depth, Doors, Shelves, Dividers, SectionSize, PartName, .. StandardFields.Concat(HoleFields).Concat(GrooveFields).Select(f => f.Field)];
 
         _document.Changed += OnDocumentChanged;
         ShowCabinet();

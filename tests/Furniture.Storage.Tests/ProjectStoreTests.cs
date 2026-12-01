@@ -96,6 +96,59 @@ public sealed class ProjectStoreTests : IDisposable
             Assert.Throws<ProjectFileException>(() => ProjectStore.Load(FilePath)).Error);
     }
 
+    /// <summary>A file of format version 5. It must stay readable forever; never edit it.</summary>
+    private static readonly string Version5 = Version4
+        .Replace("\"formatVersion\": 4", "\"formatVersion\": 5")
+        .Replace("\"name\": \"Window side\",", """
+            "name": "Window side",
+            "operations": [
+              { "id": "00000000-0000-0000-0000-0000000000b1", "kind": "hole", "face": "high",
+                "u": { "offset": 100, "fromEnd": false }, "v": { "offset": 37, "fromEnd": true }, "diameter": 5, "depth": 12 },
+              { "id": "00000000-0000-0000-0000-0000000000b2", "kind": "hole", "face": "low",
+                "u": { "offset": 50, "fromEnd": true }, "v": { "offset": 40, "fromEnd": false }, "diameter": 8, "through": true },
+              { "id": "00000000-0000-0000-0000-0000000000b3", "kind": "groove", "face": "high", "alongU": true,
+                "distance": { "offset": 10, "fromEnd": true }, "width": 4, "depth": 8, "stopLow": 5, "stopHigh": 6 }
+            ],
+            """);
+
+    [Fact]
+    public void Version_5_files_stay_readable()
+    {
+        WriteRaw(Version5);
+        static OperationId Id(string end) => new(new Guid("00000000-0000-0000-0000-0000000000" + end));
+        Assert.Equal(
+            [
+                new Hole(Id("b1"), PartFace.High, new(100m), new(37m, true), 5m, 12m),
+                new Hole(Id("b2"), PartFace.Low, new(50m, true), new(40m), 8m, null),
+                new Groove(Id("b3"), PartFace.High, true, new(10m, true), 4m, 8m, 5m, 6m),
+            ], ProjectStore.Load(FilePath).ToDocument().Parts[0].Operations);
+    }
+
+    [Theory]
+    [InlineData("0000000000b2", "0000000000b1")]
+    [InlineData("0000000000b2", "000000000000")]
+    [InlineData("\"kind\": \"groove\"", "\"kind\": \"hole\"")]
+    [InlineData("\"kind\": \"groove\"", "\"kind\": \"cut\"")]
+    [InlineData("\"face\": \"low\"", "\"face\": \"inside\"")]
+    [InlineData("\"diameter\": 5, ", "")]
+    [InlineData("\"diameter\": 5", "\"diameter\": 0")]
+    [InlineData("\"diameter\": 5", "\"diameter\": 5, \"width\": 3")]
+    [InlineData("\"depth\": 12", "\"depth\": 18.5")]
+    [InlineData("\"depth\": 12", "\"depth\": 12, \"through\": true")]
+    [InlineData(", \"through\": true", "")]
+    [InlineData("\"through\": true", "\"through\": false")]
+    [InlineData("\"offset\": 100", "\"offset\": 719")]
+    [InlineData("\"offset\": 100", "\"offset\": -1")]
+    [InlineData("\"stopLow\": 5", "\"stopLow\": 715")]
+    [InlineData("\"width\": 4", "\"width\": 551")]
+    public void Invalid_operations_are_rejected(string find, string replace)
+    {
+        Assert.Contains(find, Version5);
+        WriteRaw(Version5.Replace(find, replace));
+        Assert.Equal(ProjectFileError.Damaged,
+            Assert.Throws<ProjectFileException>(() => ProjectStore.Load(FilePath)).Error);
+    }
+
     [Fact]
     public void Sections_of_older_files_get_ids_that_stay()
     {
@@ -120,6 +173,14 @@ public sealed class ProjectStoreTests : IDisposable
             new SetPartBand(ids[3], PartEdge.End, new BandChoice(new EdgeBand("0.4 mm", 0.4m))),
             new SetPartBand(ids[3], PartEdge.Front, new BandChoice(null)),
             new SetPartBand(ids[4], PartEdge.Back, new BandChoice(new EdgeBand("3 mm", 3m))),
+            new SetOperation(ids[0], new Hole(OperationId.New(), PartFace.High, new(100.25m), new(37m, true), 5m, 12.5m)),
+            new SetOperation(ids[0], new Hole(OperationId.New(), PartFace.Low, new(50m, true), new(37m), 8m, null)),
+            new SetOperation(ids[0], new Hole(OperationId.New(), PartFace.Start, new(50m), new(9m), 8m, 30m)),
+            new SetOperation(ids[0], new Hole(OperationId.New(), PartFace.End, new(50m), new(9m), 8m, 30m)),
+            new SetOperation(ids[0], new Hole(OperationId.New(), PartFace.Front, new(50m), new(9m), 8m, 30m)),
+            new SetOperation(ids[0], new Hole(OperationId.New(), PartFace.Back, new(50m), new(9m), 8m, 30m)),
+            new SetOperation(ids[2], new Groove(OperationId.New(), PartFace.High, true, new(10m, true), 4m, 8m, 1m, 2m)),
+            new SetOperation(ids[2], new Groove(OperationId.New(), PartFace.Low, false, new(0m), 10m, 7.5m)),
         ];
         Assert.All(commands, c => Assert.Null(document.Execute(c)));
         SaveAndCheckIdentical(document);
@@ -485,7 +546,7 @@ public sealed class ProjectStoreTests : IDisposable
     }
 
     [Theory]
-    [InlineData("\"formatVersion\": 1", "\"formatVersion\": 5", ProjectFileError.NewerVersion)]
+    [InlineData("\"formatVersion\": 1", "\"formatVersion\": 6", ProjectFileError.NewerVersion)]
     [InlineData("\"formatVersion\": 1", "\"formatVersion\": 0", ProjectFileError.Damaged)]
     [InlineData("\"width\": 800", "\"width\": 10", ProjectFileError.Damaged)]
     [InlineData("\"width\": 800", "\"width\": 1e28", ProjectFileError.Damaged)]

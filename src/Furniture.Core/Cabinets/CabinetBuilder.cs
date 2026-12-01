@@ -74,6 +74,12 @@ public static class CabinetBuilder
             throw new CabinetCommandException(CabinetError.MaterialThickness);
 
         part = change.ApplyTo(part);
+        if (part.Operations.Count > OperationGeometry.MaxPerPart)
+            throw new CabinetCommandException(CabinetError.TooManyOperations);
+        foreach (var operation in part.Operations)
+            if (OperationGeometry.Check(part, operation) is { } error)
+                throw new CabinetCommandException(error);
+
         var cut = CutSizeCalculator.Calculate(part.Size, part.Banding, s.PreMilling);
         return cut is { Length: > 0, Width: > 0 } ? part : throw new CabinetCommandException(CabinetError.PartTooSmall);
     }
