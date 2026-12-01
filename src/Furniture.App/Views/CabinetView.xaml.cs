@@ -23,9 +23,10 @@ public partial class CabinetView : UserControl
         nameof(HiddenParts), typeof(IReadOnlySet<PartId>), typeof(CabinetView),
         new PropertyMetadata(null, (d, _) => ((CabinetView)d).Rebuild()));
 
-    /// <summary>The dimensions of the body are not around a single part, so they must not move it out of the middle.</summary>
+    /// <summary>Only one part is shown. The dimensions of the body are then neither drawn nor fitted.</summary>
     public static readonly DependencyProperty IsIsolatedProperty = DependencyProperty.Register(
-        nameof(IsIsolated), typeof(bool), typeof(CabinetView), new PropertyMetadata(false));
+        nameof(IsIsolated), typeof(bool), typeof(CabinetView),
+        new PropertyMetadata(false, (d, _) => ((CabinetView)d).DrawOverlay()));
 
     public static readonly DependencyProperty IsTransparentProperty = DependencyProperty.Register(
         nameof(IsTransparent), typeof(bool), typeof(CabinetView),
@@ -186,6 +187,11 @@ public partial class CabinetView : UserControl
             points, look, up, Kind != ViewKind.Perspective, new Size(Viewport.ActualWidth, Viewport.ActualHeight));
         if (Viewport.Camera is not HelixToolkit.Wpf.SharpDX.ProjectionCamera camera) return;
 
+        // A single part stays the point that the camera turns around, also after the view was moved. Inertia is off in
+        // this view: a coasting camera would continue around the point it turned around before, whatever is set here.
+        Viewport.FixedRotationPoint = fit.Position + fit.Look;
+        Viewport.FixedRotationPointEnabled = IsIsolated;
+
         // Between these lines the camera can look along its own up axis, which has no picture.
         _isMoving = true;
         camera.Position = fit.Position;
@@ -237,7 +243,7 @@ public partial class CabinetView : UserControl
         Overlay.Children.Clear();
         if (CreateProjection() is not { } projection) return;
 
-        foreach (var line in Dimensions ?? [])
+        foreach (var line in IsIsolated ? [] : Dimensions ?? [])
             DrawLine(projection, line.From, line.To, line.Text, Brushes.DimGray);
 
         var measured = MeasuredPoints ?? [];

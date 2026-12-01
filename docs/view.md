@@ -4,7 +4,7 @@ Nothing on this page changes the project, the part list or the undo history.
 
 ## Moving around
 
-- Drag with the right mouse button to rotate, and use the wheel to zoom.
+- Drag with the right mouse button to rotate, and use the wheel to zoom. The view stops when you release the mouse.
 - **Zoom to fit** shows everything that is visible.
 - **3D** shows the cabinet in perspective. **Front**, **Back**, **Left**, **Right** and **Top** show it flat, at the same scale everywhere, and cannot be rotated.
 
@@ -15,7 +15,7 @@ Nothing on this page changes the project, the part list or the undo history.
 | **Show doors** | Shows or hides all doors |
 | **Transparent** | Makes everything transparent except the selected part |
 | **Hide** | Hides the selected part |
-| **Isolate** | Hides everything except the selected part, and moves the camera to it. Rotating then turns around this part, and **Zoom to fit** and the flat views show only it |
+| **Isolate** | Hides everything except the selected part, and moves the camera to it. Rotating then turns around this part, also after you move the view, and **Zoom to fit** and the flat views show only it |
 | **Show all** | Shows everything again, doors included. After **Isolate**, the camera returns to the whole cabinet |
 
 Hidden parts are gray in the **Parts** list. They stay in the part list and are cut like the others.

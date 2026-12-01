@@ -82,6 +82,104 @@ public class CabinetViewTests
     });
 
     [Fact]
+    public void Isolating_right_after_a_rotation_centers_the_part() => Ui.Run(vm =>
+    {
+        var view = new CabinetView { Parts = vm.Parts };
+        InWindow(view, () =>
+        {
+            foreach (var part in vm.Parts)
+            {
+                view.Viewport.AddRotateForce(60, 5);
+                Wait(60);
+                view.HiddenParts = vm.Parts.Select(p => p.Id).Where(id => id != part.Id).ToHashSet();
+                view.IsIsolated = true;
+                view.ZoomToFit();
+                Wait(500);
+                var camera = (ProjectionCamera)view.Viewport.Camera!;
+                var (a, b) = (ViewProjection.ToPoint(part.Bounds.Min), ViewProjection.ToPoint(part.Bounds.Max));
+                var off = (camera.Position + camera.LookDirection - (a + (b - a) / 2)).Length;
+                Assert.True(off < 0.01, $"{part.Slot}: {off:F2} mm off");
+            }
+        });
+    });
+
+    [Fact]
+    public void Showing_all_right_after_a_rotation_centers_the_cabinet() => Ui.Run(vm =>
+    {
+        var view = new CabinetView { Parts = vm.Parts };
+        InWindow(view, () =>
+        {
+            view.HiddenParts = vm.Parts.Skip(1).Select(p => p.Id).ToHashSet();
+            view.IsIsolated = true;
+            view.ZoomToFit();
+            view.Viewport.AddRotateForce(60, 5);
+            Wait(60);
+            view.HiddenParts = null;
+            view.IsIsolated = false;
+            view.ZoomToFit();
+            Wait(500);
+            var camera = (ProjectionCamera)view.Viewport.Camera!;
+            var off = (camera.Position + camera.LookDirection - new System.Windows.Media.Media3D.Point3D(400, 272.5, 360)).Length;
+            Assert.True(off < 0.01, $"{off:F2} mm off");
+        });
+    });
+
+    [Theory]
+    [InlineData(ViewKind.Front)]
+    [InlineData(ViewKind.Top)]
+    public void A_flat_view_is_flat_right_after_a_rotation(ViewKind kind) => Ui.Run(vm =>
+    {
+        var view = new CabinetView { Parts = vm.Parts };
+        InWindow(view, () =>
+        {
+            view.Viewport.AddRotateForce(60, 5);
+            Wait(60);
+            view.Kind = kind;
+            Wait(500);
+            var look = ((ProjectionCamera)view.Viewport.Camera!).LookDirection;
+            look.Normalize();
+            Assert.True((look - ViewCamera.DirectionOf(kind).Look).Length < 0.0001, $"{look}");
+        });
+    });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void After_moving_the_view_an_isolated_part_is_still_the_pivot(bool isolated) => Ui.Run(vm =>
+    {
+        var view = new CabinetView { Parts = vm.Parts };
+        InWindow(view, () =>
+        {
+            var part = vm.Parts.First(p => p.Kind == PartKind.Shelf);
+            view.HiddenParts = vm.Parts.Select(p => p.Id).Where(id => id != part.Id).ToHashSet();
+            view.IsIsolated = isolated;
+            view.ZoomToFit();
+            var camera = (ProjectionCamera)view.Viewport.Camera!;
+            var center = camera.Position + camera.LookDirection;
+            camera.Position += new System.Windows.Media.Media3D.Vector3D(150, 0, 80); // what moving the view does
+            var distance = (camera.Position - center).Length;
+            view.Viewport.AddRotateForce(40, 10);
+            Wait(300);
+            Assert.Equal(isolated, Math.Abs((camera.Position - center).Length - distance) < 0.1);
+        });
+    });
+
+    [Fact]
+    public void The_dimensions_of_the_cabinet_are_not_drawn_around_a_single_part() => Ui.Run(vm =>
+    {
+        vm.ShowDimensions = true;
+        var view = new CabinetView { Parts = vm.Parts, Dimensions = vm.Dimensions };
+        InWindow(view, () =>
+        {
+            Assert.NotEmpty(view.Overlay.Children);
+            view.IsIsolated = true;
+            Assert.Empty(view.Overlay.Children);
+            view.IsIsolated = false;
+            Assert.NotEmpty(view.Overlay.Children);
+        });
+    });
+
+    [Fact]
     public void Every_point_is_where_the_3D_library_draws_it() => Ui.Run(vm =>
     {
         vm.ShowDimensions = true;

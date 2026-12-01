@@ -235,4 +235,4 @@ P2 and P3 features are planned after version 1.0, according to what the workshop
 | 2026-12-01 | Project file format 5 stores holes and grooves |
 | 2026-12-01 | The plan has the step "conflicting holes" in 2.6. Until then, holes may overlap |
 | 2026-12-01 | Every feature is documented in `docs` in the same step, for the people who use the program. The pages for all features up to 2.1 were written afterwards |
-| 2026-12-01 | Isolate moves the camera to the part, and rotating turns around it. Show all returns to the whole cabinet. Hide does not move the camera |
+| 2026-12-01 | Isolate moves the camera to the part, and rotating turns around it. Inertia of the camera is off, because a coasting camera would keep its old turning point. Show all returns to the whole cabinet. Hide does not move the camera |
