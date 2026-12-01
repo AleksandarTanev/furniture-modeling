@@ -1,3 +1,4 @@
+using Furniture.Core.Doors;
 using Furniture.Core.Fittings;
 using Furniture.Core.Joints;
 using Furniture.Core.Parts;
@@ -55,6 +56,9 @@ public sealed record WorkshopStandards
 
     /// <summary>Back panel, shelf pins and what is below the cabinet.</summary>
     public FittingStandards Fittings { get; init; } = new();
+
+    /// <summary>Inset doors and hinges. No hinges unless the workshop has chosen them.</summary>
+    public HingeStandards Hinges { get; init; } = new();
 
     /// <summary>The rules of section 5.3 of the design document.</summary>
     public static WorkshopStandards Default { get; } = new()

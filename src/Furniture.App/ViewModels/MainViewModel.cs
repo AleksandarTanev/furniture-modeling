@@ -52,11 +52,12 @@ public sealed partial class MainViewModel : ObservableObject
         Dividers = CountField(_ => CountOf(SplitDirection.Columns), v => new SetDividerCount(_selectedSection, v));
         SectionSize = CreateSectionSizeField();
         PartName = CreatePartNameField();
-        Doors = CountField(p => p.DoorCount, v => new SetDoorCount(v));
+        Doors = CountField(p => p.DoorCount, v => new SetDoorCount(v), () => SectionDoors!.Restore());
+        SectionDoors = CountField(p => SelectedDoors?.Count ?? 0, v => new SetDoorCount(v, _selectedSection), () => Doors.Restore());
         CreateStandardFields();
         CreateOperationFields();
         CreateMarks();
-        _fields = [Width, Height, Depth, Doors, Shelves, Dividers, SectionSize, PartName, .. StandardFields.Concat(JointFields).Concat(FittingFields).Concat(HoleFields).Concat(GrooveFields).Select(f => f.Field)];
+        _fields = [Width, Height, Depth, Doors, Shelves, Dividers, SectionSize, SectionDoors, PartName, .. StandardFields.Concat(JointFields).Concat(FittingFields).Concat(HingeFields).Concat(HoleFields).Concat(GrooveFields).Select(f => f.Field)];
 
         _document.Changed += OnDocumentChanged;
         ShowCabinet();
@@ -74,6 +75,9 @@ public sealed partial class MainViewModel : ObservableObject
     public FieldViewModel Doors { get; }
 
     public FieldViewModel Dividers { get; }
+
+    /// <summary>The number of doors of the selected section.</summary>
+    public FieldViewModel SectionDoors { get; }
 
     public FieldViewModel SectionSize { get; }
 
@@ -132,11 +136,17 @@ public sealed partial class MainViewModel : ObservableObject
             text => TryParse(text, out var value) ? Execute(command(value)) : Text.Get("ErrorNotANumber"),
             Refresh);
 
-    private FieldViewModel CountField(Func<CabinetParameters, int> read, Func<int, ICabinetCommand> command) =>
+    private FieldViewModel CountField(
+        Func<CabinetParameters, int> read, Func<int, ICabinetCommand> command, Action? changed = null) =>
         new(() => _document, () => read(_document.Parameters).ToString(CultureInfo.CurrentCulture),
             text => int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value)
                 ? Execute(command(value)) : Text.Get("ErrorInvalidCount"),
-            Refresh);
+            () =>
+            {
+                // Another field can show the same number.
+                changed?.Invoke();
+                Refresh();
+            });
 
     private string? Execute(ICabinetCommand command) =>
         _document.Execute(command) is { } error ? Describe(error) : null;

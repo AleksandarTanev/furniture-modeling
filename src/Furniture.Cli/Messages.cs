@@ -48,6 +48,12 @@ public static class Messages
         CabinetError.PinsDoNotFit =>
             "The shelf pins do not fit: a hole would be outside its board, or would meet another hole. Change their measurements, or the shelves.",
         CabinetError.PlinthDoesNotFit => "The plinth does not fit: its gap is too large, or it is set back too far.",
+        CabinetError.NoDoors => "This section has no doors of its own. Use setDoors first.",
+        CabinetError.DoorsOverlap => "Two sections that overlap both have doors.",
+        CabinetError.DoorsDoNotFit =>
+            "The doors do not fit: one is too small, or an inset door meets a fixed shelf or a divider behind it.",
+        CabinetError.HingesDoNotFit =>
+            "The hinges do not fit: a hole would be outside its part, or would meet another hole. Change their measurements, or the doors.",
         _ => throw new ArgumentOutOfRangeException(nameof(error)),
     };
 
@@ -62,9 +68,14 @@ public static class Messages
     public static string Of(FittingNotice notice)
     {
         var shelf = ProjectView.RefOf(notice.Part);
-        return notice.Kind == FittingNoticeKind.NoPinHole
-            ? $"{shelf} has no hole to rest on."
-            : $"{shelf} will sit {Format(Math.Abs(notice.Difference))} mm {(notice.Difference > 0 ? "higher" : "lower")} than drawn, at the nearest hole.";
+        return notice.Kind switch
+        {
+            FittingNoticeKind.NoPinHole => $"{shelf} has no hole to rest on.",
+            FittingNoticeKind.HingeWithoutBoard =>
+                $"{shelf} has no hinges, because there is no side or divider behind its edge.",
+            FittingNoticeKind.HingeMeetsShelf => $"{ProjectView.RefOf(notice.Other!)} may be in the way of a hinge of {shelf}.",
+            _ => $"{shelf} will sit {Format(Math.Abs(notice.Difference))} mm {(notice.Difference > 0 ? "higher" : "lower")} than drawn, at the nearest hole.",
+        };
     }
 
     public const string Help = """
@@ -91,8 +102,8 @@ public static class Messages
         THE CABINET
           Width, height and depth are those of the body: two sides (full height), and top and bottom between them.
           The doors are in front of the body and the back panel behind it, so they add to the depth.
-          "outsideWithDoorsAndBack" shows the total. The back panel cannot be removed. Doors share the whole front
-          equally; they do not follow the dividers. Say so if a door joint does not meet a divider.
+          "outsideWithDoorsAndBack" shows the total. The back panel cannot be removed. Doors share the
+          whole front equally, or belong to a section ("doors" of a section). Say so if a door joint does not meet a divider.
           x goes from left to right, y from the body front (0) to the back, z from the bottom up.
 
         SECTIONS
@@ -133,7 +144,14 @@ public static class Messages
             ]
 
           setWidth, setHeight, setDepth   value: size of the body
-          setDoors                        value: number of doors, 0 for none. They share the whole front equally.
+          setDoors                        value: number of doors, 0 for none. Without section, they share the whole front
+                                          equally. section (optional): only in front of this section. Its doors replace
+                                          those of the sections around it and inside it, so the 2 doors of a new project
+                                          disappear.
+          setDoorMount                    value: overlay (in front of the body) or inset (inside the opening, which
+                                          needs loose shelves behind it); section (optional) as in setDoors
+          setDoorHinges                   value: left or right, for a single door; section (optional)
+          setHinges                       value: none or cup. Drills doors and boards.
           setShelves                      section, value: number of shelves in this section. Keeps the content of the
                                           rows that remain, counted from the bottom.
           setDividers                     section, value: number of dividers. Keeps the content of the columns that
@@ -176,7 +194,11 @@ public static class Messages
                                           under standards.fittings: backDepth, backClearance, backGrooveDistance,
                                           backGrooveWidth, pinDiameter, pinDepth, pinFront, pinBack, pinSpacing, pinOffset,
                                           pinEndDistance, pinExtra, pinRowStart, baseHeight, plinthSetback, plinthGap,
-                                          legInset, legMaxSpacing
+                                          legInset, legMaxSpacing, legDiameter. Those of inset doors and hinges are under
+                                          standards.hinges: doorInsetGap, hingeCupDiameter, hingeCupDepth,
+                                          hingeCupDistance, hingeScrewDiameter, hingeScrewDepth, hingeScrewSpacing,
+                                          hingeScrewOffset, hingePlateDiameter, hingePlateDepth, hingePlateFront,
+                                          hingePlateSpacing, hingeEnd, hingeMaxSpacing, hingeClearance
 
           JOINTS
           Joints drill matching holes into both parts. They follow every change. Loose shelves, doors and the back have
@@ -189,6 +211,12 @@ public static class Messages
           body; a base is below it. A back in a rebate or groove makes shelves and dividers less deep. Full rows have a
           fixed grid, so "fittingNotices" says which shelves will sit higher or lower than drawn: pass it on. "hardware"
           counts what must be bought. "calculated" of a part lists its grooves and pin holes.
+
+          DOORS AND HINGES
+          The measurements of hinges are EXAMPLES, with the same rules as joints: never choose hinges unless the user asks.
+          An overlay door covers the outer boards up to doorMargin, and an inner board up to its middle, less half of the
+          doorGap. The kinds in "hardware": hingeFull covers a side, hingeHalf half of a divider, hingeInset is for inset
+          doors. "fittingNotices" names doors without a board to hang on, and shelves in the way of a hinge: pass it on.
 
           HOLES AND GROOVES
           Measured on the finished part. A face is named by where it is in the cabinet. The faces of a part are its two

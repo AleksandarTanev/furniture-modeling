@@ -12,6 +12,7 @@ For the people in the workshop who use the program. All sizes are in millimeters
 | [Back, shelf pins and base](back-pins-base.md) | Where the back is, holes for shelf pins, legs and plinth, hardware | 2.3 |
 | [Holes and fittings in 3D](marks.md) | Colors, shapes of fittings, edge bands, grain, finding a hole | 2.3a |
 | [View](view.md) | Views, dimensions, measuring, hiding, transparent display | 1.6c |
+| [Doors and hinges](doors.md) | Doors of the whole front or of one section, overlay and inset, hinges | 2.4 |
 | [Standards and library](standards-and-library.md) | Gaps, boards, materials, bands, your defaults | 1.7 |
 | [Files](files.md) | Saving, autosave, recovery, locks, versions | 1.3, 1.9 |
 | [Designing by prompt](furn-guide.md) | The `furn` tool | 1.9 |

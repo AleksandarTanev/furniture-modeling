@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Furniture.Core.Cabinets;
+using Furniture.Core.Doors;
 using Furniture.Core.Editing;
 using Furniture.Core.Fittings;
 using Furniture.Core.Joints;
@@ -23,9 +24,9 @@ public sealed class CommandReader(CabinetDocument document, WorkshopStandards li
 
     private static readonly string[] Names =
     [
-        "setWidth", "setHeight", "setDepth", "setDoors", "setShelves", "setDividers", "setSectionSize", "setShelfFixed",
+        "setWidth", "setHeight", "setDepth", "setDoors", "setDoorMount", "setDoorHinges", "setShelves", "setDividers", "setSectionSize", "setShelfFixed",
         "removeBoard", "setPartName", "setPartMaterial", "setPartGrain", "setPartBand", "resetPart",
-        "addHole", "addGroove", "removeOperation", "setJoint", "setBack", "setPins", "setBase", "setBoard", "setBackPanel", "setBand", "setStandard",
+        "addHole", "addGroove", "removeOperation", "setJoint", "setBack", "setPins", "setBase", "setHinges", "setBoard", "setBackPanel", "setBand", "setStandard",
     ];
 
     private JsonElement _command;
@@ -97,7 +98,10 @@ public sealed class CommandReader(CabinetDocument document, WorkshopStandards li
             "setWidth" => Do(new SetWidth(Number("value"))),
             "setHeight" => Do(new SetHeight(Number("value"))),
             "setDepth" => Do(new SetDepth(Number("value"))),
-            "setDoors" => Do(new SetDoorCount(Count("value"))),
+            "setDoors" => Do(new SetDoorCount(Count("value"), OptionalSection())),
+            "setDoorMount" => Do(new SetDoorMount(OptionalSection(), Choice<DoorMount>())),
+            "setDoorHinges" => Do(new SetDoorHinges(OptionalSection(), Choice<DoorSide>())),
+            "setHinges" => Do(s with { Hinges = s.Hinges with { Type = Choice<HingeType>() } }),
             "setShelves" => Do(new SetShelfCount(Count("value"), Section())),
             "setDividers" => Do(new SetDividerCount(Section(), Count("value"))),
             "setSectionSize" => Do(new SetSectionSize(Section(), IsNull("value") ? null : Number("value"))),
@@ -271,9 +275,12 @@ public sealed class CommandReader(CabinetDocument document, WorkshopStandards li
                 s with { Joints = field.Write(s.Joints, value) },
             _ when FittingStandards.Fields.FirstOrDefault(f => f.Name == name) is { } field =>
                 s with { Fittings = field.Write(s.Fittings, value) },
+            _ when HingeStandards.Fields.FirstOrDefault(f => f.Name == name) is { } field =>
+                s with { Hinges = field.Write(s.Hinges, value) },
             _ => throw new ToolException("badValue", $"There is no standard \"{name}\". The standards are: "
                 + "doorGap, doorMargin, shelfWidthClearance, shelfDepthReduction, backMargin, preMilling, "
-                + string.Join(", ", JointStandards.Fields.Select(f => f.Name).Concat(FittingStandards.Fields.Select(f => f.Name))) + "."),
+                + string.Join(", ", JointStandards.Fields.Select(f => f.Name).Concat(FittingStandards.Fields.Select(f => f.Name))
+                    .Concat(HingeStandards.Fields.Select(f => f.Name))) + "."),
         });
     }
 
@@ -304,6 +311,8 @@ public sealed class CommandReader(CabinetDocument document, WorkshopStandards li
             },
         });
     }
+
+    private Core.Sections.SectionId? OptionalSection() => Peek("section") is null ? null : Section();
 
     private Core.Sections.SectionId Section()
     {

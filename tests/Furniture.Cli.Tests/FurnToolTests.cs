@@ -584,7 +584,7 @@ public sealed class FurnToolTests : IDisposable
         var help = Run("", "help").Text;
         var message = (string)ApplyUnknown()["message"]!;
         foreach (var name in message[(message.IndexOf(": ") + 2)..].TrimEnd('.').Split(", ")) Assert.Contains(name, help);
-        foreach (var name in Show()["standards"]!.AsObject().Select(s => s.Key).Where(k => k is not ("board" or "backPanel" or "band" or "joints" or "fittings")).Concat(JointStandards.Fields.Select(f => f.Name)).Concat(FittingStandards.Fields.Select(f => f.Name)))
+        foreach (var name in Show()["standards"]!.AsObject().Select(s => s.Key).Where(k => k is not ("board" or "backPanel" or "band" or "joints" or "fittings" or "hinges")).Concat(Furniture.Core.Doors.HingeStandards.Fields.Select(f => f.Name)).Concat(JointStandards.Fields.Select(f => f.Name)).Concat(FittingStandards.Fields.Select(f => f.Name)))
             Assert.Contains(name, help);
 
         JsonNode ApplyUnknown()
@@ -592,6 +592,55 @@ public sealed class FurnToolTests : IDisposable
             New();
             return Fails("""[{"do": "x"}]""", "apply", FilePath, "-");
         }
+    }
+
+    [Fact]
+    public void Doors_per_section_and_hinges()
+    {
+        New();
+        var project = Apply("""
+            [
+              {"do": "setShelves", "section": "inside", "value": 0},
+              {"do": "setDividers", "section": "inside", "value": 1},
+              {"do": "setDoors", "section": "inside/1", "value": 1},
+              {"do": "setDoors", "section": "inside/2", "value": 1},
+              {"do": "setDoorMount", "section": "inside/1", "value": "inset"},
+              {"do": "setDoorHinges", "section": "inside/2", "value": "right"},
+              {"do": "setHinges", "value": "cup"},
+              {"do": "setStandard", "name": "hingeEnd", "value": 120}
+            ]
+            """);
+        project = Show();
+        Assert.Equal(0, (int)project["cabinet"]!["doors"]!);
+        Assert.Null(project["cabinet"]!["wholeFront"]);
+        var doors = project["inside"]!["children"]!.AsArray().Select(c => c!["doors"]!).ToList();
+        Assert.Equal([(1, "inset", "left"), (1, "overlay", "right")],
+            doors.Select(d => ((int)d["count"]!, (string)d["mount"]!, (string)d["hinges"]!)));
+        Assert.Contains("hingeInset", project["hardware"]!.ToJsonString());
+        Assert.Contains("hingeFull", project["hardware"]!.ToJsonString());
+        Assert.Equal(("cup", 120m), ((string)project["standards"]!["hinges"]!["type"]!, (decimal)project["standards"]!["hinges"]!["hingeEnd"]!));
+        Assert.Contains("\"door:2\"", project["parts"]!.ToJsonString());
+    }
+
+    [Theory]
+    [InlineData("""[{"do": "setDoorMount", "section": "inside/1", "value": "inset"}]""", "noDoors")]
+    [InlineData("""[{"do": "setDoorMount", "value": "outset"}]""", "badValue")]
+    [InlineData("""[{"do": "setDoors", "section": "inside/9", "value": 1}]""", "sectionNotFound")]
+    [InlineData("""[{"do": "setHinges", "value": "cup"}, {"do": "setStandard", "name": "hingeCupDepth", "value": 19}]""", "hingesDoNotFit")]
+    public void Wrong_doors_are_explained(string commands, string code)
+    {
+        New();
+        Assert.Equal(code, (string)Fails(commands, "apply", FilePath, "-")["code"]!);
+    }
+
+    [Fact]
+    public void Notices_about_hinges_are_passed_on()
+    {
+        New();
+        var project = Apply("""[{"do": "setDoors", "value": 3}, {"do": "setHinges", "value": "cup"}, {"do": "setSectionSize", "section": "inside/1", "value": 60}]""");
+        var notices = Show()["fittingNotices"]!.AsArray().Select(n => (string)n!).ToList();
+        Assert.Equal(["door:2 has no hinges, because there is no side or divider behind its edge.",
+            "shelf:1 may be in the way of a hinge of door:1.", "shelf:1 may be in the way of a hinge of door:3."], notices);
     }
 
     [Fact]

@@ -1,3 +1,5 @@
+using Furniture.Core.Sections;
+
 namespace Furniture.Core.Parts;
 
 /// <summary>
@@ -23,8 +25,8 @@ public enum PartRole
 }
 
 /// <summary>
-/// The place of a part in the cabinet. Doors are indexed from the left.
+/// The place of a part in the cabinet. Doors are indexed from the left, in the section they belong to.
 /// A part is the same part after a recalculation if its slot still exists. Shelves and dividers are
 /// different: their ID is stored in their section, and their index only tells them apart.
 /// </summary>
-public readonly record struct PartSlot(PartRole Role, int Index = 0);
+public readonly record struct PartSlot(PartRole Role, int Index = 0, SectionId? Section = null);

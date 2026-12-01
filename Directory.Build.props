@@ -4,4 +4,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
+  <!-- Editors build in the background. In the folder of the normal build, they deleted files that it needed. -->
+  <PropertyGroup Condition="'$(DesignTimeBuild)' == 'true'">
+    <IntermediateOutputPath>obj/designtime/</IntermediateOutputPath>
+  </PropertyGroup>
 </Project>

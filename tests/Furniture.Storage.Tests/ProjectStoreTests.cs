@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
 using Furniture.Core.Cabinets;
+using Furniture.Core.Doors;
 using Furniture.Core.Editing;
 using Furniture.Core.Fittings;
 using Furniture.Core.Joints;
@@ -53,7 +54,142 @@ public sealed class ProjectStoreTests : IDisposable
             Fittings = FittingStandards.Fields.Select((f, i) => (f, i)).Where(x => x.f.Name != "pinExtra").Aggregate(
                 new FittingStandards { Back = BackType.Groove, Pins = PinMode.Around, Base = BaseType.SidesToFloor, PinExtra = 3m },
                 (s, x) => x.f.Write(s, x.f.Read(s) + 0.01m * (x.i + 1))),
+            Hinges = HingeStandards.Fields.Select((f, i) => (f, i)).Aggregate(
+                new HingeStandards { Type = HingeType.Cup }, (s, x) => x.f.Write(s, x.f.Read(s) + 0.01m * (x.i + 1))),
         });
+
+    /// <summary>A file of format version 8. It must stay readable forever; never edit it.</summary>
+    private const string Version8 = """
+        {
+          "formatVersion": 8,
+          "cabinet": {
+            "width": 800, "height": 720, "depth": 560,
+            "interior": {
+              "direction": "columns",
+              "children": [{ "id": "00000000-0000-0000-0000-0000000000a1" }, { "id": "00000000-0000-0000-0000-0000000000a2" }],
+              "separators": [{ "id": "00000000-0000-0000-0000-0000000000b1", "fixed": false }],
+              "id": "00000000-0000-0000-0000-0000000000a0"
+            },
+            "doors": 0,
+            "changes": [],
+            "sectionDoors": [
+              { "section": "00000000-0000-0000-0000-0000000000a1", "count": 1, "mount": "inset", "hinges": "right" },
+              { "section": "00000000-0000-0000-0000-0000000000a2", "count": 2, "mount": "overlay", "hinges": "left" }
+            ]
+          },
+          "standards": {
+            "board": { "name": "B", "thickness": 18, "hasGrain": true },
+            "backPanel": { "name": "K", "thickness": 3, "hasGrain": false },
+            "band": { "name": "E", "thickness": 1 },
+            "backMargin": 2, "shelfWidthClearance": 2, "shelfDepthReduction": 20, "doorMargin": 2, "doorGap": 3,
+            "preMilling": 0, "sizeStep": 0.1, "maxDimension": 5000, "materials": [], "bands": [],
+            "joints": {
+              "topBottom": "none", "shelf": "none", "divider": "none",
+              "measurements": {
+                "jointFront": 40, "jointBack": 41, "jointMaxSpacing": 310, "jointOppositeShift": 17, "dowelDiameter": 8,
+                "dowelFaceDepth": 11, "dowelEdgeDepth": 21, "confirmatFaceDiameter": 7, "confirmatEdgeDiameter": 5,
+                "confirmatEdgeDepth": 41, "camDiameter": 15, "camDepth": 13.5, "camDistance": 34, "camEdgeDiameter": 8,
+                "camBoltDiameter": 5, "camBoltDepth": 12.5, "camDowelOffset": 33
+              }
+            },
+            "fittings": {
+              "back": "overlay", "pins": "none", "base": "none",
+              "measurements": {
+                "backDepth": 9, "backClearance": 1.5, "backGrooveDistance": 11, "backGrooveWidth": 4.5, "pinDiameter": 5,
+                "pinDepth": 11, "pinFront": 38, "pinBack": 39, "pinSpacing": 32, "pinOffset": 3, "pinEndDistance": 61,
+                "pinExtra": 3, "pinRowStart": 65, "baseHeight": 120, "plinthSetback": 51, "plinthGap": 4, "legInset": 52,
+                "legMaxSpacing": 810, "legDiameter": 40
+              }
+            },
+            "hinges": {
+              "type": "cup",
+              "measurements": {
+                "doorInsetGap": 2.5, "hingeCupDiameter": 34, "hingeCupDepth": 12, "hingeCupDistance": 4, "hingeScrewDiameter": 7,
+                "hingeScrewDepth": 10, "hingeScrewSpacing": 46, "hingeScrewOffset": 9, "hingePlateDiameter": 4,
+                "hingePlateDepth": 11, "hingePlateFront": 36, "hingePlateSpacing": 31, "hingeEnd": 90, "hingeMaxSpacing": 600,
+                "hingeClearance": 30
+              }
+            }
+          },
+          "parts": [
+            { "role": "leftSide", "index": 0, "id": "00000000-0000-0000-0000-000000000001" },
+            { "role": "rightSide", "index": 0, "id": "00000000-0000-0000-0000-000000000002" },
+            { "role": "bottom", "index": 0, "id": "00000000-0000-0000-0000-000000000003" },
+            { "role": "top", "index": 0, "id": "00000000-0000-0000-0000-000000000004" },
+            { "role": "door", "index": 0, "id": "00000000-0000-0000-0000-000000000005", "section": "00000000-0000-0000-0000-0000000000a1" },
+            { "role": "door", "index": 0, "id": "00000000-0000-0000-0000-000000000006", "section": "00000000-0000-0000-0000-0000000000a2" },
+            { "role": "door", "index": 1, "id": "00000000-0000-0000-0000-000000000007", "section": "00000000-0000-0000-0000-0000000000a2" },
+            { "role": "back", "index": 0, "id": "00000000-0000-0000-0000-000000000008" }
+          ]
+        }
+        """;
+
+    [Fact]
+    public void Version_8_files_stay_readable()
+    {
+        WriteRaw(Version8);
+        var project = ProjectStore.Load(FilePath);
+        var sections = ((Split)project.Cabinet.Interior).Children.Select(c => c.Section.Id).ToList();
+        Assert.Equal([new DoorSet(sections[0], 1, DoorMount.Inset, DoorSide.Right), new DoorSet(sections[1], 2)], project.Cabinet.Doors);
+        Assert.Equal(new HingeStandards
+        {
+            Type = HingeType.Cup, InsetGap = 2.5m, CupDiameter = 34m, CupDepth = 12m, CupDistance = 4m, ScrewDiameter = 7m,
+            ScrewDepth = 10m, ScrewSpacing = 46m, ScrewOffset = 9m, PlateDiameter = 4m, PlateDepth = 11m, PlateFront = 36m,
+            PlateSpacing = 31m, End = 90m, MaxSpacing = 600m, Clearance = 30m,
+        }, project.Standards.Hinges);
+        Assert.Equal(40m, project.Standards.Fittings.LegDiameter);
+        Assert.Equal(["05", "06", "07"], project.ToDocument().Parts.Where(p => p.Kind == PartKind.Door).Select(p => p.Id.Value.ToString()[^2..]));
+        SaveAndCheckIdentical(project.ToDocument());
+    }
+
+    [Theory]
+    [InlineData("\"mount\": \"inset\"", "\"mount\": \"outset\"")]
+    [InlineData("\"count\": 2", "\"count\": 0")]
+    [InlineData("\"count\": 2", "\"count\": -1")]
+    [InlineData("\"count\": 2", "\"count\": 3")]
+    [InlineData("\"count\": 2", "\"count\": 2147483647")]
+    [InlineData("\"doors\": 0", "\"doors\": 1")]
+    [InlineData("\"section\": \"00000000-0000-0000-0000-0000000000a2\", \"count\"", "\"section\": \"00000000-0000-0000-0000-0000000000a1\", \"count\"")]
+    [InlineData("\"section\": \"00000000-0000-0000-0000-0000000000a2\", \"count\"", "\"section\": \"00000000-0000-0000-0000-0000000000a0\", \"count\"")]
+    [InlineData("\"section\": \"00000000-0000-0000-0000-0000000000a2\", \"count\"", "\"section\": \"00000000-0000-0000-0000-0000000000a9\", \"count\"")]
+    [InlineData("000000000007\", \"section\": \"00000000-0000-0000-0000-0000000000a2\"", "000000000007\", \"section\": \"00000000-0000-0000-0000-0000000000a1\"")]
+    [InlineData(", \"legDiameter\": 40", "")]
+    [InlineData("\"hingeClearance\": 30", "\"hingeClearance2\": 30")]
+    [InlineData("\"hingeEnd\": 90, ", "")]
+    [InlineData("\"type\": \"cup\"", "\"type\": \"magnet\"")]
+    [InlineData("\"hinges\": {", "\"other\": {")]
+    [InlineData("\"sectionDoors\"", "\"other\"")]
+    [InlineData("\"hingeCupDepth\": 12", "\"hingeCupDepth\": 19")]
+    public void Invalid_doors_are_rejected(string find, string replace)
+    {
+        Assert.Contains(find, Version8);
+        WriteRaw(Version8.Replace(find, replace));
+        Assert.Equal(ProjectFileError.Damaged, Assert.Throws<ProjectFileException>(() => ProjectStore.Load(FilePath)).Error);
+    }
+
+    [Fact]
+    public void Older_files_have_no_hinges_and_their_doors_share_the_whole_front()
+    {
+        foreach (var file in new[] { Version1, Version2, Version3, Version4, Version5, Version6, Version7 })
+        {
+            WriteRaw(file);
+            var project = ProjectStore.Load(FilePath);
+            Assert.Equal(new HingeStandards(), project.Standards.Hinges);
+            Assert.Equal(30m, project.Standards.Fittings.LegDiameter);
+            Assert.All(project.Cabinet.Doors, d => Assert.Equal(new DoorSet(null, d.Count), d));
+        }
+    }
+
+    [Fact]
+    public void Doors_of_the_whole_front_keep_their_choices()
+    {
+        var document = Simple();
+        Assert.Null(document.Execute(new SetDoorCount(1)));
+        Assert.Null(document.Execute(new SetDoorMount(null, DoorMount.Inset)));
+        Assert.Null(document.Execute(new SetDoorHinges(null, DoorSide.Right)));
+        SaveAndCheckIdentical(document);
+        Assert.Equal(document.Parameters.Doors, ProjectStore.Load(FilePath).Cabinet.Doors);
+    }
 
     private static CabinetDocument Simple() => new(new(800m, 720m, 560m), WorkshopStandards.Default);
 
@@ -681,7 +817,7 @@ public sealed class ProjectStoreTests : IDisposable
     }
 
     [Theory]
-    [InlineData("\"formatVersion\": 1", "\"formatVersion\": 8", ProjectFileError.NewerVersion)]
+    [InlineData("\"formatVersion\": 1", "\"formatVersion\": 9", ProjectFileError.NewerVersion)]
     [InlineData("\"formatVersion\": 1", "\"formatVersion\": 0", ProjectFileError.Damaged)]
     [InlineData("\"width\": 800", "\"width\": 10", ProjectFileError.Damaged)]
     [InlineData("\"width\": 800", "\"width\": 1e28", ProjectFileError.Damaged)]

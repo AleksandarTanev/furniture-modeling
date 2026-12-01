@@ -36,9 +36,9 @@ public class MarkTests
     [Fact]
     public void The_legend_has_a_row_for_everything_with_a_color_of_its_own()
     {
-        Assert.Equal(["Own holes", "Dowels", "Screws", "Cams", "Shelf pins", "Fittings", "Edge bands", "Grain"],
+        Assert.Equal(["Own holes", "Dowels", "Screws", "Cams", "Shelf pins", "Hinges", "Fittings", "Edge bands", "Grain"],
             _vm.MarkItems.Select(m => m.Name));
-        Assert.Equal(8, _vm.MarkItems.Select(m => m.Color).Distinct().Count());
+        Assert.Equal(9, _vm.MarkItems.Select(m => m.Color).Distinct().Count());
         Assert.Equal(["Grain"], _vm.MarkItems.Where(m => !m.IsShown).Select(m => m.Name));
     }
 

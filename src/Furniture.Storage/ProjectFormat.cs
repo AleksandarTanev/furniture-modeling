@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Furniture.Core.Cabinets;
+using Furniture.Core.Doors;
 using Furniture.Core.Fittings;
 using Furniture.Core.Joints;
 using Furniture.Core.Parts;
@@ -14,7 +15,7 @@ namespace Furniture.Storage;
 /// </summary>
 internal static class ProjectFormat
 {
-    public const int CurrentVersion = 7;
+    public const int CurrentVersion = 8;
 
     /// <summary>Upper limits that keep a damaged file from exhausting memory or time.</summary>
     private const decimal MaxSize = 100_000m;
@@ -35,7 +36,23 @@ internal static class ProjectFormat
     private sealed record FileDto(int FormatVersion, CabinetDto Cabinet, StandardsDto Standards, PartDto[] Parts);
 
     private sealed record CabinetDto(
-        decimal Width, decimal Height, decimal Depth, SectionDto Interior, int Doors, OverrideDto[] Changes);
+        decimal Width, decimal Height, decimal Depth, SectionDto Interior, int Doors, OverrideDto[] Changes,
+        DoorMountDto? DoorMount = null, DoorSideDto? DoorHinges = null, DoorsDto[]? SectionDoors = null);
+
+    /// <summary>The doors of a section. Since version 8. Before, all doors shared the whole front.</summary>
+    private sealed record DoorsDto(Guid Section, int Count, DoorMountDto Mount, DoorSideDto Hinges);
+
+    private enum DoorMountDto
+    {
+        Overlay,
+        Inset,
+    }
+
+    private enum DoorSideDto
+    {
+        Left,
+        Right,
+    }
 
     /// <summary>What the user changed about one part. Missing values mean the default.</summary>
     private sealed record OverrideDto(
@@ -110,7 +127,16 @@ internal static class ProjectFormat
         MaterialDto Board, MaterialDto BackPanel, BandDto Band, decimal BackMargin, decimal ShelfWidthClearance,
         decimal ShelfDepthReduction, decimal DoorMargin, decimal DoorGap, decimal PreMilling, decimal SizeStep,
         decimal MaxDimension, MaterialDto[] Materials, BandDto[] Bands, JointsDto? Joints = null,
-        FittingsDto? Fittings = null);
+        FittingsDto? Fittings = null, HingesDto? Hinges = null);
+
+    /// <summary>Since version 8. The measurements by name; all of them must be there.</summary>
+    private sealed record HingesDto(HingeTypeDto Type, Dictionary<string, decimal> Measurements);
+
+    private enum HingeTypeDto
+    {
+        None,
+        Cup,
+    }
 
     /// <summary>Since version 7. The measurements by name; all of them must be there.</summary>
     private sealed record FittingsDto(
@@ -156,7 +182,8 @@ internal static class ProjectFormat
         decimal ShelfDepthReduction, decimal DoorMargin, decimal DoorGap, decimal PreMilling, decimal SizeStep,
         decimal MaxDimension);
 
-    private sealed record PartDto(RoleDto Role, int Index, Guid Id);
+    /// <summary>The section is that of a door, if it does not belong to the whole front.</summary>
+    private sealed record PartDto(RoleDto Role, int Index, Guid Id, Guid? Section = null);
 
     /// <summary>Shelf appears only in version 1. Later, shelves and dividers are in the interior.</summary>
     private enum RoleDto
@@ -180,11 +207,14 @@ internal static class ProjectFormat
         return JsonSerializer.SerializeToUtf8Bytes(new FileDto(
             CurrentVersion,
             new CabinetDto(c.Width, c.Height, c.Depth, ToDto(c.Interior, null), c.DoorCount,
-                c.Overrides.OrderBy(o => o.Key.Value).Select(o => ToDto(o.Key, o.Value)).ToArray()),
+                c.Overrides.OrderBy(o => o.Key.Value).Select(o => ToDto(o.Key, o.Value)).ToArray(),
+                DoorSet.Find(c.Doors, null) is { } w ? ToDto(w.Mount) : null, DoorSet.Find(c.Doors, null) is { } x ? ToDto(x.Hinges) : null,
+                c.Doors.Where(d => d.Section is not null)
+                    .Select(d => new DoorsDto(d.Section!.Value.Value, d.Count, ToDto(d.Mount), ToDto(d.Hinges))).ToArray()),
             ToDto(s),
             project.PartIds
-                .OrderBy(p => p.Key.Role).ThenBy(p => p.Key.Index)
-                .Select(p => new PartDto(ToDto(p.Key.Role), p.Key.Index, p.Value.Value))
+                .OrderBy(p => p.Key.Role).ThenBy(p => p.Key.Section?.Value).ThenBy(p => p.Key.Index)
+                .Select(p => new PartDto(ToDto(p.Key.Role), p.Key.Index, p.Value.Value, p.Key.Section?.Value))
                 .ToArray()), Options);
     }
 
@@ -205,8 +235,9 @@ internal static class ProjectFormat
         };
         var sectionIds = ReadVersion(json) < 4 ? null : new HashSet<Guid>();
         var cabinet = new CabinetParameters(
-            file.Cabinet.Width, file.Cabinet.Height, file.Cabinet.Depth, file.Cabinet.Doors)
+            file.Cabinet.Width, file.Cabinet.Height, file.Cabinet.Depth)
         {
+            Doors = ReadDoors(file.Cabinet),
             Interior = FromDto(file.Cabinet.Interior, sectionIds),
             Overrides = ReadChanges(file.Cabinet.Changes),
         };
@@ -214,15 +245,18 @@ internal static class ProjectFormat
         var standards = FromDto(file.Standards);
         if (ReadVersion(json) >= 6 && file.Standards.Joints is null) throw Invalid("joints");
         if (ReadVersion(json) >= 7 && file.Standards.Fittings is null) throw Invalid("fittings");
+        if (ReadVersion(json) >= 8 && (file.Standards.Hinges is null || file.Cabinet.SectionDoors is null
+            || file.Standards.Fittings!.Measurements.Count != FittingStandards.Fields.Count))
+            throw Invalid("doors");
 
         // Checked before the cabinet is built, so that a wrong count cannot create millions of parts.
-        if (file.Parts.Length > MaxParts || file.Parts.Length != 5L + cabinet.DoorCount + (standards.Fittings.HasPlinth ? 1 : 0))
+        if (file.Parts.Length > MaxParts || file.Parts.Length != 5L + cabinet.Doors.Sum(d => (long)d.Count) + (standards.Fittings.HasPlinth ? 1 : 0))
             throw Invalid("part count");
         if (CabinetValidator.Validate(cabinet, standards) is not null) throw Invalid("cabinet");
 
-        var ids = file.Parts.ToDictionary(p => new PartSlot(FromDto(p.Role), p.Index), p => new PartId(p.Id));
+        var ids = file.Parts.ToDictionary(p => new PartSlot(FromDto(p.Role), p.Index, p.Section is { } id ? new SectionId(id) : null), p => new PartId(p.Id));
         var parts = CabinetBuilder.Build(
-            cabinet, standards, slot => ids.TryGetValue(slot, out var id) ? id : throw Invalid("part slots"));
+            cabinet, standards, slot => ids.TryGetValue(slot, out var part) ? part : throw Invalid("part slots"));
         if (parts.Any(p => p.Id == default) || parts.Select(p => p.Id).Distinct().Count() != parts.Count)
             throw Invalid("part ids");
 
@@ -230,6 +264,25 @@ internal static class ProjectFormat
 
         return new Project(cabinet, standards, ids);
     }
+
+    private static ValueList<DoorSet> ReadDoors(CabinetDto c)
+    {
+        var sets = new List<DoorSet>();
+        if (c.Doors != 0) sets.Add(new DoorSet(null, c.Doors, FromDto(c.DoorMount ?? DoorMountDto.Overlay), FromDto(c.DoorHinges ?? DoorSideDto.Left)));
+        sets.AddRange(Limited(c.SectionDoors ?? []).Select(d =>
+            new DoorSet(new SectionId(d.Section), d.Count, FromDto(d.Mount), FromDto(d.Hinges))));
+
+        // The whole inside is the whole front, and no doors are not stored.
+        return sets.All(d => d.Count != 0 && (d.Section is null || d.Section.Value.Value != c.Interior.Id)) ? new(sets) : throw Invalid("doors");
+    }
+
+    private static DoorMountDto ToDto(DoorMount mount) => Enum.Parse<DoorMountDto>(mount.ToString());
+
+    private static DoorMount FromDto(DoorMountDto mount) => Enum.Parse<DoorMount>(mount.ToString());
+
+    private static DoorSideDto ToDto(DoorSide side) => Enum.Parse<DoorSideDto>(side.ToString());
+
+    private static DoorSide FromDto(DoorSideDto side) => Enum.Parse<DoorSide>(side.ToString());
 
     private static T Read<T>(byte[] json) => JsonSerializer.Deserialize<T>(json, Options) ?? throw Invalid("empty");
 
@@ -254,12 +307,27 @@ internal static class ProjectFormat
             new FittingsDto(
                 Enum.Parse<BackTypeDto>(s.Fittings.Back.ToString()), Enum.Parse<PinModeDto>(s.Fittings.Pins.ToString()),
                 Enum.Parse<BaseTypeDto>(s.Fittings.Base.ToString()),
-                FittingStandards.Fields.ToDictionary(f => f.Name, f => f.Read(s.Fittings))));
+                FittingStandards.Fields.ToDictionary(f => f.Name, f => f.Read(s.Fittings))),
+            new HingesDto(Enum.Parse<HingeTypeDto>(s.Hinges.Type.ToString()),
+                HingeStandards.Fields.ToDictionary(f => f.Name, f => f.Read(s.Hinges))));
+
+    private static HingeStandards FromDto(HingesDto? dto)
+    {
+        if (dto is null) return new HingeStandards();
+        if (dto.Measurements.Count != HingeStandards.Fields.Count) throw Invalid("hinges");
+
+        return HingeStandards.Fields.Aggregate(new HingeStandards { Type = Enum.Parse<HingeType>(dto.Type.ToString()) },
+            (current, field) => dto.Measurements.TryGetValue(field.Name, out var value)
+                ? field.Write(current, value) : throw Invalid("hinges"));
+    }
 
     private static FittingStandards FromDto(FittingsDto? dto)
     {
         if (dto is null) return new FittingStandards();
-        if (dto.Measurements.Count != FittingStandards.Fields.Count) throw Invalid("fittings");
+
+        // Version 7 had no diameter of the legs.
+        var fields = FittingStandards.Fields.Where(f => f.Name != "legDiameter" || dto.Measurements.ContainsKey(f.Name)).ToList();
+        if (dto.Measurements.Count != fields.Count) throw Invalid("fittings");
 
         var fittings = new FittingStandards
         {
@@ -267,7 +335,7 @@ internal static class ProjectFormat
             Pins = Enum.Parse<PinMode>(dto.Pins.ToString()),
             Base = Enum.Parse<BaseType>(dto.Base.ToString()),
         };
-        return FittingStandards.Fields.Aggregate(fittings, (current, field) =>
+        return fields.Aggregate(fittings, (current, field) =>
             dto.Measurements.TryGetValue(field.Name, out var value) ? field.Write(current, value) : throw Invalid("fittings"));
     }
 
@@ -308,6 +376,7 @@ internal static class ProjectFormat
             MaxDimension = s.MaxDimension,
             Joints = FromDto(s.Joints),
             Fittings = FromDto(s.Fittings),
+            Hinges = FromDto(s.Hinges),
         };
         return StandardsValidator.IsValid(standards) ? standards : throw Invalid("standards");
     }

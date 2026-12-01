@@ -74,6 +74,7 @@ The height of the cabinet is that of the **body**. A base is below it and adds t
 | **Plinth: gap to the floor** | 0 |
 | **Legs: distance from the edges** | 50 |
 | **Legs: largest distance between them** | 800. More legs are added evenly |
+| **Legs: diameter** | 30. With a plinth, the front legs are behind it: at least its set back + its thickness + half of this from the front |
 
 The plinth is a part like the others: you can select it, name it and change its material and bands.
 
@@ -89,7 +90,6 @@ Select a part and open the **Drilling** tab: **Joints, back and shelf pins (calc
 
 - All cabinets of a project have the same choice. There are no different pins for single shelves.
 - Legs are drawn as [simple shapes](marks.md). Their holes are not drilled.
-- **Legs can stick through the plinth.** With the example measurements they do: set **Legs: distance from the edges** to at least the set back of the plinth + its thickness + half of your leg.
 - A cabinet cannot be without a back panel.
 - A plinth has no edge bands and no joints unless you add them.
 - Holes that you drilled yourself are not compared with these. This comes with step 2.6.

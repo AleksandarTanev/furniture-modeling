@@ -1,3 +1,4 @@
+using Furniture.Core.Doors;
 using Furniture.Core.Parts;
 using Furniture.Core.Sections;
 
@@ -10,6 +11,17 @@ public sealed record CabinetParameters(
     decimal Depth,
     int DoorCount = 2)
 {
+    /// <summary>All doors. The doors of one section never overlap those of another.</summary>
+    public ValueList<DoorSet> Doors { get; init; } =
+        DoorCount == 0 ? ValueList<DoorSet>.Empty : new([new DoorSet(null, DoorCount)]);
+
+    /// <summary>Number of doors that share the whole front.</summary>
+    public int DoorCount
+    {
+        get => DoorSet.Find(Doors, null)?.Count ?? 0;
+        init => Doors = DoorSet.With(Doors, null, value);
+    }
+
     /// <summary>The inside of the body. By default, one shelf as in section 5.3 of the design document.</summary>
     public Section Interior { get; init; } = SectionTree.WithShelves(1);
 

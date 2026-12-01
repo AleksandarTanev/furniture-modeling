@@ -386,7 +386,7 @@ public sealed class StandardsEditingTests : IDisposable
         _vm.BaseChoice = _vm.BaseOptions.Single(o => o.Value.Equals(BaseType.LegsAndPlinth));
         Visit(_vm.FittingFields.Single(f => f.Id == "baseHeight").Field, "1", "15", "150");
         Assert.Contains(_vm.Rows, r => (r.Name, r.Finished) == ("Plinth", "800 × 150"));
-        Assert.Equal("4 × shelf pin, 4 × leg (legs: 50 / 750 from the left, 50 / 510 from the front)", _vm.Hardware);
+        Assert.Equal("4 × shelf pin, 4 × leg (legs: 50 / 750 from the left, 83 / 510 from the front)", _vm.Hardware);
         for (var i = 0; i < 4; i++) _vm.UndoCommand.Execute(null);
         Assert.False(_vm.IsModified);
         Assert.Equal(("", ""), (_vm.Hardware, _vm.FittingNotices));

@@ -1,3 +1,4 @@
+using Furniture.Core.Doors;
 using Furniture.Core.Sections;
 
 namespace Furniture.Core.Parts;
@@ -41,6 +42,9 @@ public sealed record Part(
     GrainDirection Grain,
     Placement Placement)
 {
+    /// <summary>Only doors have it.</summary>
+    public DoorInfo? Door { get; init; }
+
     /// <summary>The name the user gave, or null.</summary>
     public string? Name { get; init; }
 
@@ -50,7 +54,7 @@ public sealed record Part(
     /// <summary>The holes of joints with other parts. Calculated, so they cannot be changed.</summary>
     public ValueList<Hole> JointHoles { get; init; } = ValueList<Hole>.Empty;
 
-    /// <summary>Grooves for the back and holes for shelf pins. Calculated, so they cannot be changed.</summary>
+    /// <summary>Grooves for the back, and holes for shelf pins and hinges. Calculated, so they cannot be changed.</summary>
     public ValueList<Operation> Calculated { get; init; } = ValueList<Operation>.Empty;
 
     /// <summary>Everything that is drilled or milled into the part.</summary>

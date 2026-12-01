@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using Furniture.App.Resources;
 using Furniture.Core.Cabinets;
 using Furniture.Core.Editing;
+using Furniture.Core.Doors;
 using Furniture.Core.Fittings;
 using Furniture.Core.Joints;
 using Furniture.Core.Parts;
@@ -220,8 +221,14 @@ public sealed partial class MainViewModel
     {
         var (p, s) = (_document.Parameters, _document.Standards);
         FittingNotices = string.Join(Environment.NewLine, FittingBuilder.FindNotices(Parts, p, s).Select(n => string.Format(
-            Text.Get(n.Kind == FittingNoticeKind.NoPinHole ? "NoticeNoPinHole" : n.Difference > 0 ? "NoticeHigher" : "NoticeLower"),
-            NameOf(n.Part), Format(Math.Abs(n.Difference)))));
+            Text.Get(n.Kind switch
+            {
+                FittingNoticeKind.NoPinHole => "NoticeNoPinHole",
+                FittingNoticeKind.HingeWithoutBoard => "NoticeHingeWithoutBoard",
+                FittingNoticeKind.HingeMeetsShelf => "NoticeHingeMeetsShelf",
+                _ => n.Difference > 0 ? "NoticeHigher" : "NoticeLower",
+            }),
+            NameOf(n.Part), n.Other is { } other ? NameOf(other) : Format(Math.Abs(n.Difference)))));
         var legs = FittingBuilder.Legs(p, s);
         Hardware = string.Join(", ", FittingBuilder.Hardware(Parts, p, s)
             .Select(h => $"{h.Quantity} × {Text.Get("Hardware" + h.Kind)}"))
@@ -230,6 +237,7 @@ public sealed partial class MainViewModel
         OnPropertyChanged(nameof(BackChoice));
         OnPropertyChanged(nameof(PinChoice));
         OnPropertyChanged(nameof(BaseChoice));
+        OnPropertyChanged(nameof(HingeChoice));
     }
 
     /// <summary>The measurements of joints.</summary>
@@ -286,6 +294,9 @@ public sealed partial class MainViewModel
     {
         FittingFields = FittingStandards.Fields
             .Select(f => Create(f.Name, s => f.Read(s.Fittings), (s, v) => s with { Fittings = f.Write(s.Fittings, v) }))
+            .ToList();
+        HingeFields = HingeStandards.Fields
+            .Select(f => Create(f.Name, s => f.Read(s.Hinges), (s, v) => s with { Hinges = f.Write(s.Hinges, v) }))
             .ToList();
         JointFields = JointStandards.Fields
             .Select(f => Create(f.Name, s => f.Read(s.Joints), (s, v) => s with { Joints = f.Write(s.Joints, v) }))

@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using Furniture.Core.Cabinets;
+using Furniture.Core.Doors;
 using Furniture.Core.Joints;
 using Furniture.Core.Parts;
 using Furniture.Core.Sections;
@@ -14,12 +15,22 @@ public enum FittingNoticeKind
 
     /// <summary>There is no hole that the shelf could rest on.</summary>
     NoPinHole,
+
+    /// <summary>There is no side or divider behind the edge of the door where its hinges should be.</summary>
+    HingeWithoutBoard,
+
+    /// <summary>A shelf is so close to a hinge of the door that it may be in the way.</summary>
+    HingeMeetsShelf,
 }
 
 /// <param name="Kind">What to tell the user.</param>
 /// <param name="Part">The shelf.</param>
 /// <param name="Difference">How much higher it sits than it is drawn. Negative: lower.</param>
-public sealed record FittingNotice(FittingNoticeKind Kind, Part Part, decimal Difference = 0m);
+public sealed record FittingNotice(FittingNoticeKind Kind, Part Part, decimal Difference = 0m)
+{
+    /// <summary>The shelf that is in the way.</summary>
+    public Part? Other { get; init; }
+}
 
 /// <summary>Something to buy. Not a part that is cut.</summary>
 public sealed record HardwareItem(HardwareKind Kind, int Quantity);
@@ -31,6 +42,15 @@ public enum HardwareKind
     Cam,
     ShelfPin,
     Leg,
+
+    /// <summary>For a door that covers a side.</summary>
+    HingeFull,
+
+    /// <summary>For a door that covers half of a divider.</summary>
+    HingeHalf,
+
+    /// <summary>For an inset door.</summary>
+    HingeInset,
 }
 
 /// <summary>Grooves for the back and holes for shelf pins, and the list of hardware.</summary>
@@ -48,14 +68,14 @@ public static partial class FittingBuilder
         var added = parts.ToDictionary(x => x.Id, _ => new List<Operation>());
         if (f.Back != BackType.Overlay) AddGrooves(parts, s, added);
         if (f.Pins != PinMode.None) AddPins(parts, p, s, added);
-        return parts.Select(x => added[x.Id].Count == 0 ? x : x with { Calculated = new(added[x.Id]) }).ToList();
+        return parts.Select(x => added[x.Id].Count == 0 ? x : x with { Calculated = new(x.Calculated.Concat(added[x.Id])) }).ToList();
     }
 
     public static IReadOnlyList<FittingNotice> FindNotices(IReadOnlyList<Part> parts, CabinetParameters p, WorkshopStandards s)
     {
-        if (s.Fittings.Pins != PinMode.Row) return [];
+        var notices = HingeBuilder.FindNotices(parts, s).ToList();
+        if (s.Fittings.Pins != PinMode.Row) return notices;
 
-        var notices = new List<FittingNotice>();
         foreach (var place in LooseShelves(parts, p, s))
         {
             if (RestHeight(place, s) is not { } rests)
@@ -89,6 +109,7 @@ public static partial class FittingBuilder
         }
 
         if (s.Fittings.Pins != PinMode.None) count[HardwareKind.ShelfPin] = 4 * loose.Count;
+        foreach (var hinge in HingeBuilder.Find(parts, s).Where(h => h.Board is not null)) count[hinge.Kind]++;
         count[HardwareKind.Leg] = Legs(p, s).Count;
         return count.Where(c => c.Value > 0).Select(c => new HardwareItem(c.Key, c.Value)).ToList();
     }
@@ -99,15 +120,19 @@ public static partial class FittingBuilder
         var f = s.Fittings;
         if (f.Base is not (BaseType.Legs or BaseType.LegsAndPlinth)) return [];
 
-        return Line(p.Width, f).SelectMany(x => Line(p.Depth, f).Select(y => (x, y))).ToList();
+        // The plinth is in front of the legs.
+        var front = f.Base == BaseType.LegsAndPlinth
+            ? Math.Max(f.LegInset, f.PlinthSetback + s.Board.Thickness + f.LegDiameter / 2) : f.LegInset;
+        var depths = Line(p.Depth, front, f).ToList();
+        return Line(p.Width, f.LegInset, f).SelectMany(x => depths.Select(y => (x, y))).ToList();
 
-        static IEnumerable<decimal> Line(decimal size, FittingStandards f)
+        static IEnumerable<decimal> Line(decimal size, decimal start, FittingStandards f)
         {
-            var span = size - 2 * f.LegInset;
-            if (span <= 0m) return [Math.Round(size / 2, 1)];
+            var span = size - start - f.LegInset;
+            if (span <= 0m) return [start > f.LegInset ? Math.Max(Math.Round(size / 2, 1), start) : Math.Round(size / 2, 1)];
 
             var spaces = (int)Math.Ceiling(span / f.LegMaxSpacing);
-            return Enumerable.Range(0, spaces + 1).Select(i => Math.Round(f.LegInset + i * span / spaces, 1));
+            return Enumerable.Range(0, spaces + 1).Select(i => Math.Round(start + i * span / spaces, 1));
         }
     }
 
@@ -123,7 +148,7 @@ public static partial class FittingBuilder
             if (OperationGeometry.Check(part, groove) is not null) throw new CabinetCommandException(CabinetError.BackDoesNotFit);
 
             var box = OperationGeometry.Place(part, groove);
-            if (part.JointHoles.Any(h => OperationGeometry.BoundsOf(OperationGeometry.Place(part, h)).Overlaps(box)))
+            if (part.JointHoles.Concat(part.Calculated.OfType<Hole>()).Any(h => OperationGeometry.BoundsOf(OperationGeometry.Place(part, h)).Overlaps(box)))
                 throw new CabinetCommandException(CabinetError.BackDoesNotFit);
             added[part.Id].Add(groove);
         }
@@ -203,7 +228,7 @@ public static partial class FittingBuilder
         var taken = parts.ToDictionary(x => x.Id, x =>
         {
             var index = new BoxIndex();
-            foreach (var operation in x.JointHoles.Cast<Operation>().Concat(added[x.Id])) index.Add(BoundsOf(x, operation), 0);
+            foreach (var operation in x.JointHoles.Cast<Operation>().Concat(x.Calculated).Concat(added[x.Id])) index.Add(BoundsOf(x, operation), 0);
             return index;
         });
         var number = 0;
@@ -256,6 +281,6 @@ public static partial class FittingBuilder
         _ => throw new ArgumentOutOfRangeException(nameof(operation)),
     };
 
-    private static OperationId IdOf(Part part, string what) => new(new Guid(
+    internal static OperationId IdOf(Part part, string what) => new(new Guid(
         SHA256.HashData(Encoding.UTF8.GetBytes($"{part.Id.Value}|{what}")).AsSpan(0, 16)));
 }

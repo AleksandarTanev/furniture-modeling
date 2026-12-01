@@ -9,7 +9,8 @@ The row above the 3D view is both the legend and the switches. Nothing here chan
 | **Screws** | Red | Holes for confirmat screws, and the screws |
 | **Cams** | Purple | Holes for cams and bolts, and the fittings |
 | **Shelf pins** | Teal | Pin holes and pins |
-| **Fittings** | Gray (legs) | Dowels, screws, cams, pins and legs. They have a lighter shade of the color of their holes |
+| **Hinges** | Olive | Holes for cups and plates, and what is in them |
+| **Fittings** | Gray (legs) | Dowels, screws, cams, pins, hinges and legs. They have a lighter shade of the color of their holes |
 | **Edge bands** | Orange | The banded edges |
 | **Grain** | Brown | An arrow with two heads on both large faces, along the grain. Off at the start |
 
@@ -39,7 +40,8 @@ Calculated holes (joints, pins, grooves of the back) can be selected and read, b
 
 - A dowel is drawn as long as both its holes together. A real dowel is a little shorter.
 - The head of a screw, and the part of a cam outside its hole, are not drawn.
-- Pins stick out of the board as far as they are in it. Legs are drawn 30 thick. The standards have no measurements for these.
+- Pins stick out of the board as far as they are in it. The standards have no measurement for this.
+- A hinge is drawn as its cup and what is in its holes. Arm and plate are not drawn.
 - A shelf without a hole it could rest on has no pins, although they are counted. A message says so.
 - Fittings cannot be clicked, measured or moved.
 - The switches are not saved. The program starts with all of them on, except **Grain**.

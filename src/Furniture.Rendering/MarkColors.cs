@@ -19,6 +19,7 @@ public static class MarkColors
         HolePurpose.Screw => Color.FromRgb(190, 50, 40),
         HolePurpose.Cam => Color.FromRgb(120, 60, 160),
         HolePurpose.ShelfPin => Color.FromRgb(0, 130, 150),
+        HolePurpose.Hinge => Color.FromRgb(140, 140, 0),
         _ => Color.FromRgb(31, 26, 20),
     };
 
@@ -39,6 +40,7 @@ public static class MarkColors
         HardwareKind.Confirmat => HolePurpose.Screw,
         HardwareKind.Cam => HolePurpose.Cam,
         HardwareKind.ShelfPin => HolePurpose.ShelfPin,
+        HardwareKind.HingeFull or HardwareKind.HingeHalf or HardwareKind.HingeInset => HolePurpose.Hinge,
         _ => null,
     };
 }

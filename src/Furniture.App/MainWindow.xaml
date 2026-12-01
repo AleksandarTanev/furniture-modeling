@@ -228,6 +228,19 @@
                         <TextBox AutomationProperties.AutomationId="SectionSize" DataContext="{Binding SectionSize}"
                                  Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
                     </StackPanel>
+                    <TextBlock Text="{r:Loc SectionDoorsLabel}" />
+                    <TextBox AutomationProperties.AutomationId="SectionDoors" DataContext="{Binding SectionDoors}"
+                             Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
+                    <StackPanel Visibility="{Binding HasSectionDoors, Converter={StaticResource Visible}}">
+                        <TextBlock Text="{r:Loc SectionMountLabel}" Margin="0,0,0,2" />
+                        <views:ChoiceBox AutomationProperties.AutomationId="SectionMount" ItemsSource="{Binding MountOptions}"
+                                         Choice="{Binding SectionMount}" Target="{Binding DoorTarget}" DisplayMemberPath="Name" Margin="0,0,0,8" />
+                        <StackPanel IsEnabled="{Binding CanSetHingeSide}">
+                            <TextBlock Text="{r:Loc SectionHingesLabel}" Margin="0,0,0,2" />
+                            <views:ChoiceBox AutomationProperties.AutomationId="SectionHinges" ItemsSource="{Binding HingeSideOptions}"
+                                             Choice="{Binding SectionHinges}" Target="{Binding DoorTarget}" DisplayMemberPath="Name" Margin="0,0,0,8" />
+                        </StackPanel>
+                    </StackPanel>
                 </StackPanel>
                 <StackPanel Visibility="{Binding IsPartSelected, Converter={StaticResource Visible}}">
                     <TextBlock Text="{r:Loc PartNameLabel}" />
@@ -470,6 +483,22 @@
                     <TextBlock AutomationProperties.AutomationId="FittingNotices" Text="{Binding FittingNotices}" TextWrapping="Wrap"
                                Foreground="#1F5FA8" Margin="0,0,0,8" />
                     <ItemsControl ItemsSource="{Binding FittingFields}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Label}" TextWrapping="Wrap" />
+                                    <TextBox AutomationProperties.AutomationId="{Binding DataContext.Id, RelativeSource={RelativeSource AncestorType=StackPanel}}" DataContext="{Binding Field}" Style="{StaticResource Field}"
+                                             Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="{r:Loc HingesHeading}" FontWeight="SemiBold" Margin="0,10,0,4" />
+                    <TextBlock Text="{r:Loc JointsHint}" TextWrapping="Wrap" Foreground="#B00020" Margin="0,0,0,8" />
+                    <TextBlock Text="{r:Loc HingeChoiceLabel}" Margin="0,0,0,2" />
+                    <views:ChoiceBox AutomationProperties.AutomationId="HingeChoice" ItemsSource="{Binding HingeOptions}" Choice="{Binding HingeChoice}"
+                                     DisplayMemberPath="Name" Margin="0,0,0,8" />
+                    <ItemsControl ItemsSource="{Binding HingeFields}" Focusable="False">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <StackPanel>

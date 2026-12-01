@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Furniture.Core.Cabinets;
+using Furniture.Core.Doors;
 using Furniture.Core.Editing;
 using Furniture.Core.Fittings;
 using Furniture.Core.Joints;
@@ -20,7 +21,7 @@ public static class ProjectView
         {
             ["cabinet"] = new JsonObject
             {
-                ["width"] = N(p.Width), ["height"] = N(p.Height), ["depth"] = N(p.Depth), ["doors"] = p.DoorCount,
+                ["width"] = N(p.Width), ["height"] = N(p.Height), ["depth"] = N(p.Depth), ["doors"] = p.DoorCount, ["wholeFront"] = Doors(p, null),
             },
             ["outsideWithDoorsAndBack"] = Outside(document.Parts),
             ["inside"] = Section(p.Interior, "inside", null, layout, document),
@@ -48,6 +49,7 @@ public static class ProjectView
                 ["backMargin"] = N(s.BackMargin), ["preMilling"] = N(s.PreMilling),
                 ["joints"] = Joints(s.Joints),
                 ["fittings"] = Fittings(s.Fittings),
+                ["hinges"] = Hinges(s.Hinges),
             },
             ["materials"] = Array(Materials(s, library).Select(Material)),
             ["bands"] = Array(Bands(s, library).Select(Band)),
@@ -85,6 +87,20 @@ public static class ProjectView
         return result;
     }
 
+    private static JsonObject Hinges(HingeStandards hinges)
+    {
+        var result = new JsonObject { ["type"] = CommandReader.Camel(hinges.Type.ToString()) };
+        foreach (var field in HingeStandards.Fields) result[field.Name] = N(field.Read(hinges));
+        return result;
+    }
+
+    private static JsonObject? Doors(CabinetParameters p, SectionId? section) =>
+        DoorSet.Find(p.Doors, section) is { } doors ? new JsonObject
+        {
+            ["count"] = doors.Count, ["mount"] = CommandReader.Camel(doors.Mount.ToString()),
+            ["hinges"] = CommandReader.Camel(doors.Hinges.ToString()),
+        } : null;
+
     private static JsonObject Outside(IReadOnlyList<Part> parts)
     {
         var bounds = parts.Select(x => x.Bounds).ToList();
@@ -107,7 +123,7 @@ public static class ProjectView
     {
         var role = char.ToLowerInvariant(part.Slot.Role.ToString()[0]) + part.Slot.Role.ToString()[1..];
         return part.Slot.Role is PartRole.Shelf or PartRole.Divider or PartRole.Door
-            ? $"{role}:{part.Slot.Index + 1}" : role;
+            ? $"{role}:{part.Door?.Number ?? part.Slot.Index + 1}" : role;
     }
 
     /// <summary>A part by its ID, its ref, or a shelf or divider by its section and number: inside/1#2.</summary>
@@ -163,6 +179,7 @@ public static class ProjectView
             ["width"] = N(area.Width), ["height"] = N(area.Height), ["x"] = N(area.X), ["z"] = N(area.Z),
             ["fixedSize"] = fixedSize is { } size ? N(size) : null,
         };
+        if (section.Id != document.Parameters.Interior.Id) result["doors"] = Doors(document.Parameters, section.Id);
         if (section is not Split split) return result;
 
         result["children"] = Array(split.Children.Select((c, i) =>

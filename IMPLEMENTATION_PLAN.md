@@ -2,7 +2,7 @@
 
 This file records the order of work and its progress. What to build, and why, is in the design document, `FurnitureProgram_Design.md`. Section numbers below refer to that document.
 
-**Current step: 2.4**
+**Current step: 2.5**
 
 ## Approach
 
@@ -103,7 +103,7 @@ A command that is added in a later step (drilling, joints, doors, drawers, room)
   Done when overlay, rebate and groove backs give correct sizes, and shelf pin rows follow the 32 mm system.
 - [x] **2.3a Visual representation:** colors of holes by purpose, simple shapes of fittings, edge bands, grain, selecting a hole in the list or in 3D.
   Done when every joint, pin and leg can be seen and found in 3D.
-- [ ] **2.4 Doors and hinges:** overlay and inset.
+- [x] **2.4 Doors and hinges:** overlay and inset.
   Done when the drilling matches the hinge datasheet.
 - [ ] **2.5 Drawers and slides.**
   Done when sizes and drilling match the slide datasheet.
@@ -261,5 +261,13 @@ P2 and P3 features are planned after version 1.0, according to what the workshop
 | 2026-12-02 | Shapes of fittings are calculated from the standards and not stored, so the project file does not change |
 | 2026-12-02 | Doors are set per section (2.4): recommendation accepted |
 | 2026-12-02 | Fault of 2.3 corrected: with full rows, the hole a shelf rests on could be left out. The change is now refused |
-| 2026-12-02 | Open fault of 2.3: with the example measurements, the front legs stick through the plinth. The user decides |
 | 2026-12-02 | Step 2.3a accepted by the user. Recommendation accepted: front legs are placed behind the plinth, with a leg diameter in the standards. Built together with 2.4 |
+| 2026-12-02 | Doors belong to the whole front or to a section. Doors of a section replace those around it and inside it |
+| 2026-12-02 | A door of a section is the same part as long as its section and its place in it exist |
+| 2026-12-02 | Hinges: cup in the door, plate with two holes one above the other, off until chosen. The measurements are examples |
+| 2026-12-02 | Plates on both sides of a divider are moved apart with the same shift as joints |
+| 2026-12-02 | Shelves near a hinge are reported, not moved. A door without a board to hang on is reported and not drilled |
+| 2026-12-02 | Front legs are behind the plinth. Legs of older projects with a plinth move |
+| 2026-12-02 | Project file format 8, library schema 4 |
+| 2026-12-02 | Background builds of an editor have their own folder (Directory.Build.props). They could break a normal build at the same time |
+| 2026-12-02 | Step 2.4 accepted by the user, before its last checks were finished. The hinge measurements are not compared with a datasheet yet. It must be done before stop point C |

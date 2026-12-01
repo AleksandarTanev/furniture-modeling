@@ -90,6 +90,8 @@ public sealed record FittingStandards
 
     public decimal LegMaxSpacing { get; init; } = 800m;
 
+    public decimal LegDiameter { get; init; } = 30m;
+
     public bool HasPlinth => Base is BaseType.LegsAndPlinth or BaseType.SidesToFloor;
 
     /// <summary>Every measurement by name, for the editor, the project file and the command-line tool.</summary>
@@ -113,6 +115,7 @@ public sealed record FittingStandards
         new("plinthGap", false, s => s.PlinthGap, (s, v) => s with { PlinthGap = v }),
         new("legInset", false, s => s.LegInset, (s, v) => s with { LegInset = v }),
         new("legMaxSpacing", true, s => s.LegMaxSpacing, (s, v) => s with { LegMaxSpacing = v }),
+        new("legDiameter", true, s => s.LegDiameter, (s, v) => s with { LegDiameter = v }),
     ];
 
     public bool IsValid => Fields.All(f => f.Read(this) is var v

@@ -1,3 +1,4 @@
+using Furniture.Core.Doors;
 using Furniture.Core.Fittings;
 using Furniture.Core.Joints;
 using Furniture.Core.Parts;
@@ -26,9 +27,9 @@ public static class CabinetBuilder
             AddPart(idFor(slot), slot, kind, size, material, banding, placement);
 
         void AddPart(PartId id, PartSlot slot, PartKind kind, PanelSize size, Material material, EdgeBanding banding,
-            Placement placement) =>
+            Placement placement, DoorInfo? door = null) =>
             parts.Add(Finish(new Part(id, slot, parts.Count + 1, kind, size, material, banding,
-                material.HasGrain ? GrainDirection.AlongLength : GrainDirection.None, placement), p, s));
+                material.HasGrain ? GrainDirection.AlongLength : GrainDirection.None, placement) { Door = door }, p, s));
 
         foreach (var (role, x) in new[] { (PartRole.LeftSide, 0m), (PartRole.RightSide, p.Width - t) })
             Add(new(role), PartKind.Side, layout.Side, s.Board, front,
@@ -57,12 +58,9 @@ public static class CabinetBuilder
             }
         }
 
-        for (var i = 0; i < p.DoorCount; i++)
-        {
-            var x = s.DoorMargin + i * (layout.Door.Width + s.DoorGap);
-            Add(new(PartRole.Door, i), PartKind.Door, layout.Door, s.Board, EdgeBanding.All(s.Band),
-                new(new(x, -t, s.DoorMargin), Axis.Z, Axis.X));
-        }
+        foreach (var door in DoorLayout.For(p, s))
+            AddPart(idFor(door.Slot), door.Slot, PartKind.Door, door.Size, s.Board, EdgeBanding.All(s.Band),
+                new(door.Origin, Axis.Z, Axis.X), new DoorInfo(door.Number, door.Set.Mount, DoorLayout.HingesOf(door)));
 
         Add(new(PartRole.Back), PartKind.Back, layout.Back, s.BackPanel, EdgeBanding.None,
             new(layout.BackOrigin, Axis.X, Axis.Z));
@@ -76,7 +74,13 @@ public static class CabinetBuilder
                 new(new(x, f.PlinthSetback, f.PlinthGap - f.BaseHeight), Axis.X, Axis.Z));
         }
 
-        return FittingBuilder.Attach(JointBuilder.Attach(parts, LooseShelves(p, s), s.Joints), p, s);
+        // An inset door needs the room in front of shelves and dividers.
+        foreach (var door in parts.Where(x => x.Door?.Mount == DoorMount.Inset))
+            if (parts.Any(x => x.Id != door.Id && x.Bounds.Overlaps(door.Bounds)))
+                throw new CabinetCommandException(CabinetError.DoorsDoNotFit);
+
+        var joined = JointBuilder.Attach(parts, LooseShelves(p, s), s.Joints);
+        return FittingBuilder.Attach(HingeBuilder.Attach(joined, s), p, s);
     }
 
     public static IReadOnlySet<PartId> LooseShelves(CabinetParameters p, WorkshopStandards s) =>

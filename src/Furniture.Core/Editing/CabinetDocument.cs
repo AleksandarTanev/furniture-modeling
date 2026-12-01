@@ -100,6 +100,10 @@ public sealed class CabinetDocument
         try
         {
             (next, standards) = change();
+
+            // Doors disappear together with their section.
+            if (next.Doors.Any(d => d.Section is { } id && SectionTree.Find(next.Interior, id) is null))
+                next = next with { Doors = new(next.Doors.Where(d => d.Section is not { } id || SectionTree.Find(next.Interior, id) is not null)) };
             if (CabinetValidator.Validate(next, standards) is { } error) return error;
 
             if (_groupStart is null) ResetKnownIds();

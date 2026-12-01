@@ -1,4 +1,5 @@
 using Furniture.Core.Cabinets;
+using Furniture.Core.Doors;
 using Furniture.Core.Joints;
 using Furniture.Core.Parts;
 using Furniture.Core.Sections;
@@ -20,9 +21,6 @@ public sealed record FittingShape(HardwareKind Kind, ValueList<PartId> Parts, Va
 
 public static partial class FittingBuilder
 {
-    /// <summary>The standards do not have the diameter of a leg, so this is only for display.</summary>
-    private const decimal ShownLegDiameter = 30m;
-
     /// <summary>Where the fittings are. Their sizes are those of their holes.</summary>
     public static IReadOnlyList<FittingShape> Shapes(IReadOnlyList<Part> parts, CabinetParameters p, WorkshopStandards s)
     {
@@ -31,11 +29,23 @@ public static partial class FittingBuilder
             AddJoints(shapes, c, s.Joints);
         if (s.Fittings.Pins != PinMode.None) AddPinShapes(shapes, parts, p, s);
 
+        // A hinge is shown by what is in its holes.
+        foreach (var hinge in HingeBuilder.Find(parts, s).Where(h => h.Board is not null))
+            shapes.Add(new(hinge.Kind, new([hinge.Door.Id, hinge.Board!.Id]),
+                new(HingeBuilder.HolesOf(hinge, s.Hinges).Select(x => Filling(x.Part, x.Hole)))));
+
         var bottom = parts.First(x => x.Slot.Role == PartRole.Bottom);
         foreach (var (x, y) in Legs(p, s))
             shapes.Add(new(HardwareKind.Leg, new([bottom.Id]),
-                new([new Cylinder(new(x, y, -s.Fittings.BaseHeight), Axis.Z, s.Fittings.BaseHeight, ShownLegDiameter)])));
+                new([new Cylinder(new(x, y, -s.Fittings.BaseHeight), Axis.Z, s.Fittings.BaseHeight, s.Fittings.LegDiameter)])));
         return shapes;
+    }
+
+    private static Cylinder Filling(Part part, Hole hole)
+    {
+        var placed = OperationGeometry.Place(part, hole);
+        var low = OperationGeometry.At(placed.Start, placed.Axis) - (placed.IsPositive ? 0m : placed.Depth);
+        return new Cylinder(OperationGeometry.With(placed.Start, placed.Axis, low), placed.Axis, placed.Depth, placed.Diameter);
     }
 
     private static void AddJoints(List<FittingShape> shapes, Connection c, JointStandards s)

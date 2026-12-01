@@ -10,6 +10,7 @@ In the **Inside** tab, click a space or a part in the front view.
 | Divide a space into columns | Type the number of **Dividers** |
 | Give a row or column an exact size | Select it and type its height or width. Empty means automatic |
 | Select a space that is already divided | Click a part of it, then **Select around** |
+| Give a space its own doors | Select it and type **Doors of this section**. See [Doors](doors.md) |
 | Make a shelf fixed | Click the shelf and tick **Fixed shelf** |
 | Remove one shelf or divider | Click it, then **Remove** |
 
@@ -40,5 +41,4 @@ More shelves are added at the top, and more dividers at the right. Fewer are rem
 ## Limits
 
 - At most 500 shelves and dividers in a cabinet.
-- Doors do not follow the divisions yet.
 - The program does not judge whether a long shelf will bend.

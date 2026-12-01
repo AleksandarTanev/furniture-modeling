@@ -140,6 +140,7 @@ public sealed partial class MainViewModel
             : string.Format(
                 Text.Get(section.Id == Interior.Id ? "SelectedInside" : "SelectedSection"),
                 Format(area.Width), Format(area.Height));
+        ShowDoorChoices();
         ShowPart();
         ShowTree();
         ShowOperations();

@@ -397,7 +397,7 @@ public class FittingTests
     [Fact]
     public void Every_field_reads_and_writes_its_own_measurement()
     {
-        Assert.Equal(18, FittingStandards.Fields.Select(f => f.Name).Distinct().Count());
+        Assert.Equal(19, FittingStandards.Fields.Select(f => f.Name).Distinct().Count());
         foreach (var field in FittingStandards.Fields)
         {
             var changed = field.Write(new FittingStandards(), 7.25m);

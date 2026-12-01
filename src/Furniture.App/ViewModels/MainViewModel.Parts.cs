@@ -261,6 +261,6 @@ public sealed partial class MainViewModel
 
     /// <summary>The name the user gave, or the role with a number where there can be several.</summary>
     private static string NameOf(Part part) => part.Name ?? (part.Kind is PartKind.Shelf or PartKind.Divider or PartKind.Door
-        ? $"{Text.Get("Role" + part.Slot.Role)} {part.Slot.Index + 1}"
+        ? $"{Text.Get("Role" + part.Slot.Role)} {part.Door?.Number ?? part.Slot.Index + 1}"
         : Text.Get("Role" + part.Slot.Role));
 }

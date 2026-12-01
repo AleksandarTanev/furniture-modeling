@@ -42,7 +42,7 @@ Example with the example standards (18 mm board, 1 mm band), 800 × 720 × 560:
 ## Rules and limits
 
 - Sizes are in steps of 0.1 mm and at most 5000 mm.
-- Doors share the front equally. What does not divide evenly is rounded down, and the rest stays at the right margin.
+- Doors share the front equally. A space can also have [its own doors](doors.md). What does not divide evenly is rounded down, and the rest stays at the right margin.
 - A comma is always a decimal separator: `1,000` means 1 mm.
 - Parts that differ in size, material, bands, grain, name or drilling get separate rows in the part list. The list does not show the drilling itself.
-- Doors cannot follow the divisions inside yet, and a cabinet cannot be without a back panel.
+- A cabinet cannot be without a back panel.
