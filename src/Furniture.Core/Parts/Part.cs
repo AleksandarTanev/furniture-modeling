@@ -46,6 +46,9 @@ public sealed record Part(
     /// <summary>Holes, grooves and rebates.</summary>
     public ValueList<Operation> Operations { get; init; } = ValueList<Operation>.Empty;
 
+    /// <summary>The holes of joints with other parts. Calculated, so they cannot be changed.</summary>
+    public ValueList<Hole> JointHoles { get; init; } = ValueList<Hole>.Empty;
+
     public CabinetSide SideOf(PartEdge edge) => SideOf(
         edge is PartEdge.Start or PartEdge.End ? Placement.LengthAxis : Placement.WidthAxis,
         edge is PartEdge.End or PartEdge.Back);

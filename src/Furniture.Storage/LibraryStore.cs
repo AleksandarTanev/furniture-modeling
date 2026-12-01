@@ -53,7 +53,11 @@ public sealed class MemoryLibraryStore : ILibraryStore
 /// <summary>The library in a SQLite file. Created with examples the first time.</summary>
 public sealed class SqliteLibraryStore(string path) : ILibraryStore
 {
-    private const int SchemaVersion = 1;
+    /// <summary>
+    /// 2: the standards contain joints. The tables are the same, but an older program would lose the joints when it
+    /// saves, so it must refuse the library.
+    /// </summary>
+    private const int SchemaVersion = 2;
 
     public Library Load() => Run(connection => Read(connection, null));
 
@@ -106,8 +110,9 @@ public sealed class SqliteLibraryStore(string path) : ILibraryStore
                 CREATE TABLE settings (name TEXT PRIMARY KEY, value TEXT NOT NULL);
                 """);
             Write(connection, transaction, WorkshopStandards.Default, 1);
-            Execute(connection, transaction, $"PRAGMA user_version = {SchemaVersion}");
         }
+
+        if (version < SchemaVersion) Execute(connection, transaction, $"PRAGMA user_version = {SchemaVersion}");
 
         transaction.Commit();
     }

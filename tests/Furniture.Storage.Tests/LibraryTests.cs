@@ -1,4 +1,5 @@
 using Furniture.Core.Cabinets;
+using Furniture.Core.Joints;
 using Furniture.Core.Parts;
 using Furniture.Storage;
 using Microsoft.Data.Sqlite;
@@ -25,6 +26,7 @@ public sealed class LibraryTests : IDisposable
         PreMilling = 0.3m, SizeStep = 0.05m, MaxDimension = 4000m,
         Materials = new([new Material("M; DROP TABLE materials", 18m, true), new Material("N", 0.1m, false)]),
         Bands = new([new EdgeBand("B", 0.7m)]),
+        Joints = new() { TopBottom = JointType.Cam, Shelf = JointType.Dowel, Front = 40.5m, CamDepth = 14m },
     };
 
     [Fact]
@@ -127,7 +129,7 @@ public sealed class LibraryTests : IDisposable
     }
 
     [Theory]
-    [InlineData("PRAGMA user_version = 2", LibraryError.NewerVersion)]
+    [InlineData("PRAGMA user_version = 3", LibraryError.NewerVersion)]
     [InlineData("UPDATE materials SET thickness = '-1'", LibraryError.Unavailable)]
     [InlineData("UPDATE materials SET thickness = 'abc'", LibraryError.Unavailable)]
     [InlineData("UPDATE materials SET name = ''", LibraryError.Unavailable)]
@@ -160,6 +162,16 @@ public sealed class LibraryTests : IDisposable
         Assert.Equal([new Material("Oak", 18.5m, true)], library.Standards.Materials);
         Assert.Equal([new EdgeBand("Thin", 0.4m)], library.Standards.Bands);
         Assert.Equal("B", library.Standards.Board.Name);
+        Assert.Equal(new JointStandards(), library.Standards.Joints);
+        Open().Save(library.Standards with { Joints = new() { TopBottom = JointType.Cam } }, 7);
+        Assert.Equal(JointType.Cam, Open().Load().Standards.Joints.TopBottom);
+
+        // A program from before joints would lose them when it saves, so it must not be able to open the library.
+        using var connection = new SqliteConnection($"Data Source={FilePath};Pooling=False");
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "PRAGMA user_version";
+        Assert.Equal(2L, command.ExecuteScalar());
     }
 
     [Fact]
@@ -174,7 +186,7 @@ public sealed class LibraryTests : IDisposable
     [Theory]
     [InlineData("", ProjectFileError.Damaged)]
     [InlineData("{}", ProjectFileError.Damaged)]
-    [InlineData("""{"furnitureLibrary": 2}""", ProjectFileError.NewerVersion)]
+    [InlineData("""{"furnitureLibrary": 3}""", ProjectFileError.NewerVersion)]
     [InlineData("""{"furnitureLibrary": 1, "standards": {}}""", ProjectFileError.Damaged)]
     public void An_unusable_import_is_reported(string text, ProjectFileError expected)
     {

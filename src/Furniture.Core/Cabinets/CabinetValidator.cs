@@ -29,6 +29,7 @@ public enum CabinetError
     OperationDoesNotFit,
     OperationNotFound,
     TooManyOperations,
+    JointDoesNotFit,
 }
 
 public static class CabinetValidator

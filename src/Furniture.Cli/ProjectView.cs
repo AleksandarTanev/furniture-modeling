@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Furniture.Core.Cabinets;
 using Furniture.Core.Editing;
+using Furniture.Core.Joints;
 using Furniture.Core.Parts;
 using Furniture.Core.Sections;
 
@@ -23,6 +24,8 @@ public static class ProjectView
             ["outsideWithDoorsAndBack"] = Outside(document.Parts),
             ["inside"] = Section(p.Interior, "inside", null, layout, document),
             ["partList"] = Array(PartList.From(document.Parts, s).Select(Row)),
+            ["jointWarnings"] = Array(JointBuilder.FindWarnings(document.Parts, CabinetBuilder.LooseShelves(p, s), s.Joints)
+                .Select(w => JsonValue.Create(Messages.Of(w)))),
         };
         if (brief) return result;
 
@@ -35,6 +38,7 @@ public static class ProjectView
                 ["doorGap"] = N(s.DoorGap), ["doorMargin"] = N(s.DoorMargin),
                 ["shelfWidthClearance"] = N(s.ShelfWidthClearance), ["shelfDepthReduction"] = N(s.ShelfDepthReduction),
                 ["backMargin"] = N(s.BackMargin), ["preMilling"] = N(s.PreMilling),
+                ["joints"] = Joints(s.Joints),
             },
             ["materials"] = Array(Materials(s, library).Select(Material)),
             ["bands"] = Array(Bands(s, library).Select(Band)),
@@ -45,6 +49,18 @@ public static class ProjectView
             result[name] = value;
         }
 
+        return result;
+    }
+
+    private static JsonObject Joints(JointStandards joints)
+    {
+        var result = new JsonObject
+        {
+            ["topBottom"] = CommandReader.Camel(joints.TopBottom.ToString()),
+            ["shelf"] = CommandReader.Camel(joints.Shelf.ToString()),
+            ["divider"] = CommandReader.Camel(joints.Divider.ToString()),
+        };
+        foreach (var field in JointStandards.Fields) result[field.Name] = N(field.Read(joints));
         return result;
     }
 
@@ -165,6 +181,13 @@ public static class ProjectView
             ["grain"] = Grain(part.Grain),
             ["bands"] = bands,
             ["operations"] = Array(part.Operations.Select(o => Operation(part, o))),
+            ["jointHoles"] = Array(part.JointHoles.Select(h =>
+            {
+                var hole = Operation(part, h);
+                hole.Remove("id");
+                hole.Remove("kind");
+                return hole;
+            })),
             ["from"] = new JsonObject { ["x"] = N(min.X), ["y"] = N(min.Y), ["z"] = N(min.Z) },
             ["to"] = new JsonObject { ["x"] = N(max.X), ["y"] = N(max.Y), ["z"] = N(max.Z) },
             ["changed"] = document.Parameters.Overrides[part.Id] != PartOverride.None,

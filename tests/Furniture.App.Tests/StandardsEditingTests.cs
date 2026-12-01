@@ -6,6 +6,7 @@ using System.Windows.Media;
 using Furniture.App.ViewModels;
 using Furniture.App.Views;
 using Furniture.Core.Cabinets;
+using Furniture.Core.Joints;
 using Furniture.Core.Parts;
 using Furniture.Storage;
 using Xunit;
@@ -265,6 +266,111 @@ public sealed class StandardsEditingTests : IDisposable
         _vm.OpenCommand.Execute(null);
         Assert.Equal(Board16, _vm.Board);
         Assert.Equal(vm.Parts, _vm.Parts);
+    }
+
+    // --- Joints
+
+    private FieldViewModel JointField(string id) => _vm.JointFields.Single(f => f.Id == id).Field;
+
+    private JointOption Option(JointType type) => _vm.JointOptions.Single(o => o.Type == type);
+
+    [Fact]
+    public void There_are_no_joints_until_they_are_chosen()
+    {
+        Assert.Equal((JointType.None, JointType.None, JointType.None),
+            (_vm.TopBottomJoint!.Type, _vm.ShelfJoint!.Type, _vm.DividerJoint!.Type));
+        Assert.All(_vm.Parts, p => Assert.Empty(p.JointHoles));
+    }
+
+    [Fact]
+    public void Joints_can_be_chosen_measured_and_undone()
+    {
+        _vm.TopBottomJoint = Option(JointType.Dowel);
+        Assert.Equal(6, Of(PartRole.LeftSide).JointHoles.Count);
+        Visit(JointField("jointFront"), "5", "50");
+        Assert.Equal(50m, Of(PartRole.LeftSide).JointHoles[0].V.Offset);
+        _vm.UndoCommand.Execute(null);
+        Assert.Equal("37", JointField("jointFront").Text);
+        _vm.UndoCommand.Execute(null);
+        Assert.Equal(JointType.None, _vm.TopBottomJoint!.Type);
+        Assert.False(_vm.IsModified);
+    }
+
+    [Fact]
+    public void Each_choice_changes_only_its_own_joint()
+    {
+        _vm.ShelfJoint = Option(JointType.Cam);
+        Assert.Equal((JointType.None, JointType.Cam, JointType.None),
+            (_vm.TopBottomJoint!.Type, _vm.ShelfJoint!.Type, _vm.DividerJoint!.Type));
+        _vm.DividerJoint = Option(JointType.Confirmat);
+        Assert.Equal((JointType.None, JointType.Cam, JointType.Confirmat),
+            (_vm.TopBottomJoint!.Type, _vm.ShelfJoint!.Type, _vm.DividerJoint!.Type));
+        _vm.ShelfJoint = null; // a list that is being updated
+        Assert.Equal(JointType.Cam, _vm.ShelfJoint!.Type);
+    }
+
+    [Fact]
+    public void The_holes_of_a_part_are_listed()
+    {
+        _vm.TopBottomJoint = Option(JointType.Dowel);
+        _vm.SelectPart(Of(PartRole.LeftSide).Id);
+        Assert.Equal(6, _vm.JointHoles.Count);
+        Assert.Equal(("Hole Ø8, depth 12", "right face: 9 from bottom, 37 from front"), (_vm.JointHoles[0].Name, _vm.JointHoles[0].Details));
+        Assert.Empty(_vm.Operations);
+        _vm.SelectPart(Of(PartRole.Back).Id);
+        Assert.Empty(_vm.JointHoles);
+    }
+
+    [Fact]
+    public void A_joint_that_does_not_fit_is_explained_and_not_chosen()
+    {
+        _vm.TopBottomJoint = Option(JointType.Dowel);
+        JointField("dowelFaceDepth").BeginEdit();
+        JointField("dowelFaceDepth").Text = "19";
+        Assert.StartsWith("The joints do not fit", _vm.ErrorMessage);
+        JointField("dowelFaceDepth").EndEdit();
+        Assert.Equal("12", JointField("dowelFaceDepth").Text);
+    }
+
+    [Fact]
+    public void Warnings_name_the_parts()
+    {
+        Visit(_vm.Shelves, "0");
+        Visit(_vm.Dividers, "1");
+        foreach (var space in new[] { "Space 1", "Space 3" })
+        {
+            _vm.FrontItems.Single(i => i.Name == space).Select.Execute(null);
+            Visit(_vm.Shelves, "1");
+        }
+
+        foreach (var shelf in _vm.Parts.Where(p => p.Kind == PartKind.Shelf).ToList())
+        {
+            _vm.SelectPart(shelf.Id);
+            _vm.IsShelfFixed = true;
+        }
+
+        Assert.Equal("", _vm.JointWarnings);
+        _vm.ShelfJoint = Option(JointType.Confirmat);
+        Assert.Contains("Shelf 1 is joined to Divider 1 with dowels instead of screws", _vm.JointWarnings);
+        Assert.Contains("The screws of Shelf 2 in Divider 1 must be driven in", _vm.JointWarnings);
+        _vm.ShelfJoint = Option(JointType.Dowel);
+        Assert.Equal("", _vm.JointWarnings);
+    }
+
+    [Fact]
+    public void Joints_become_part_of_the_defaults()
+    {
+        _vm.TopBottomJoint = Option(JointType.Cam);
+        _vm.SaveAsDefaultCommand.Execute(null);
+        Assert.Equal(JointType.Cam, Start().TopBottomJoint!.Type);
+    }
+
+    [Fact]
+    public void Joint_holes_are_drawn()
+    {
+        Assert.Null(Furniture.Rendering.PartMeshFactory.CreateHoles(Of(PartRole.LeftSide)));
+        _vm.TopBottomJoint = Option(JointType.Dowel);
+        Assert.NotNull(Furniture.Rendering.PartMeshFactory.CreateHoles(Of(PartRole.LeftSide)));
     }
 
     // --- The editor of the library

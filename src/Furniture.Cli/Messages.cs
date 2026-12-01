@@ -1,5 +1,6 @@
 using System.Globalization;
 using Furniture.Core.Cabinets;
+using Furniture.Core.Joints;
 
 namespace Furniture.Cli;
 
@@ -39,8 +40,18 @@ public static class Messages
             "A hole or groove does not fit into its part. Holes must be completely inside the face, and a groove must be less deep than the board.",
         CabinetError.OperationNotFound => "There is no such hole or groove in this part.",
         CabinetError.TooManyOperations => "A part can have at most 500 holes and grooves.",
+        CabinetError.JointDoesNotFit =>
+            "The joints do not fit: a hole would be outside its part, or the holes of two joints would meet. Change the joint type, its measurements or the sizes.",
         _ => throw new ArgumentOutOfRangeException(nameof(error)),
     };
+
+    public static string Of(JointWarning warning)
+    {
+        var (panel, board) = (ProjectView.RefOf(warning.Connection.Panel), ProjectView.RefOf(warning.Connection.Board));
+        return warning.Kind == JointWarningKind.DowelsInsteadOfScrews
+            ? $"{panel} is joined to {board} with dowels instead of screws, because a panel is on the other side."
+            : $"The screws of {panel} in {board} must be driven in before the panel on the other side is put on.";
+    }
 
     public const string Help = """
         furn - designs cabinets. All sizes are in mm. Sizes of parts are always calculated; never calculate them yourself.
@@ -131,12 +142,25 @@ public static class Messages
           addHole                         part, face, at, diameter, depth: a number, or "through"
           addGroove                       part, face, from, distance, width, depth, and optionally stops
           removeOperation                 part, operation: the ID of a hole or groove, as "show" lists it
+          setJoint                        for: topBottom (to the sides), shelf (fixed shelves) or divider (to top, bottom
+                                          and shelves), value: none, dowel, confirmat, cam or camAndDowel
           setBoard, setBackPanel          value: name of a material. Recalculates the whole cabinet.
           setBand                         value: name of the normal band
           setStandard                     name, value: doorGap, doorMargin (distance of the doors to the outside of the
                                           body), shelfWidthClearance and shelfDepthReduction (how much a loose shelf is
                                           narrower and shallower), backMargin (how much the back is smaller on every
-                                          side), preMilling (what the banding machine removes from an edge)
+                                          side), preMilling (what the banding machine removes from an edge), and the
+                                          measurements of joints, which "show" lists under standards.joints: jointFront,
+                                          jointBack, jointMaxSpacing, jointOppositeShift, dowelDiameter, dowelFaceDepth,
+                                          dowelEdgeDepth, confirmatFaceDiameter, confirmatEdgeDiameter,
+                                          confirmatEdgeDepth, camDiameter, camDepth, camDistance, camEdgeDiameter,
+                                          camBoltDiameter, camBoltDepth, camDowelOffset
+
+          JOINTS
+          Joints drill matching holes into both parts. They follow every change. Loose shelves, doors and the back have
+          none. The measurements of a new workshop are only EXAMPLES. Never choose or change joints unless the user asks
+          for it, and remind the user to check the measurements against the fittings before drilling.
+          "jointHoles" of a part lists them; they cannot be changed one by one. "jointWarnings" must be passed on.
 
           HOLES AND GROOVES
           Measured on the finished part. A face is named by where it is in the cabinet. The faces of a part are its two

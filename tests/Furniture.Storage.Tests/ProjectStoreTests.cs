@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Furniture.Core.Cabinets;
 using Furniture.Core.Editing;
+using Furniture.Core.Joints;
 using Furniture.Core.Parts;
 using Furniture.Core.Sections;
 using Furniture.Storage;
@@ -45,6 +46,9 @@ public sealed class ProjectStoreTests : IDisposable
             MaxDimension = 4000m,
             Materials = new([new Material("M", 18.5m, HasGrain: true)]),
             Bands = new([new EdgeBand("B", 0.7m)]),
+            Joints = JointStandards.Fields.Select((f, i) => (f, i)).Aggregate(
+                new JointStandards { TopBottom = JointType.Cam, Shelf = JointType.Dowel, Divider = JointType.Confirmat },
+                (s, x) => x.f.Write(s, x.f.Read(s) + 0.01m * (x.i + 1))),
         });
 
     private static CabinetDocument Simple() => new(new(800m, 720m, 560m), WorkshopStandards.Default);
@@ -147,6 +151,63 @@ public sealed class ProjectStoreTests : IDisposable
         WriteRaw(Version5.Replace(find, replace));
         Assert.Equal(ProjectFileError.Damaged,
             Assert.Throws<ProjectFileException>(() => ProjectStore.Load(FilePath)).Error);
+    }
+
+    /// <summary>A file of format version 6. It must stay readable forever; never edit it.</summary>
+    private static readonly string Version6 = Version5
+        .Replace("\"formatVersion\": 5", "\"formatVersion\": 6")
+        .Replace("\"maxDimension\": 5000,", """
+            "maxDimension": 5000,
+            "joints": {
+              "topBottom": "camAndDowel", "shelf": "dowel", "divider": "confirmat",
+              "measurements": {
+                "jointFront": 40, "jointBack": 41, "jointMaxSpacing": 310, "jointOppositeShift": 17, "dowelDiameter": 8,
+                "dowelFaceDepth": 11, "dowelEdgeDepth": 21, "confirmatFaceDiameter": 7, "confirmatEdgeDiameter": 5,
+                "confirmatEdgeDepth": 41, "camDiameter": 15, "camDepth": 13.5, "camDistance": 34, "camEdgeDiameter": 8,
+                "camBoltDiameter": 5, "camBoltDepth": 12.5, "camDowelOffset": 33
+              }
+            },
+            """);
+
+    [Fact]
+    public void Version_6_files_stay_readable()
+    {
+        WriteRaw(Version6);
+        var project = ProjectStore.Load(FilePath);
+        Assert.Equal(new JointStandards
+        {
+            TopBottom = JointType.CamAndDowel, Shelf = JointType.Dowel, Divider = JointType.Confirmat, Front = 40m, Back = 41m,
+            MaxSpacing = 310m, OppositeShift = 17m, DowelDiameter = 8m, DowelFaceDepth = 11m, DowelEdgeDepth = 21m,
+            ConfirmatFaceDiameter = 7m, ConfirmatEdgeDiameter = 5m, ConfirmatEdgeDepth = 41m, CamDiameter = 15m, CamDepth = 13.5m,
+            CamDistance = 34m, CamEdgeDiameter = 8m, CamBoltDiameter = 5m, CamBoltDepth = 12.5m, CamDowelOffset = 33m,
+        }, project.Standards.Joints);
+        Assert.NotEmpty(project.ToDocument().Parts[0].JointHoles);
+    }
+
+    [Theory]
+    [InlineData("\"camDowelOffset\": 33", "\"camDowelOffset\": -1")]
+    [InlineData("\"camDowelOffset\": 33", "\"camDowel\": 33")]
+    [InlineData(", \"camDowelOffset\": 33", "")]
+    [InlineData("\"camDowelOffset\": 33", "\"camDowelOffset\": 33, \"x\": 1")]
+    [InlineData("\"shelf\": \"dowel\"", "\"shelf\": \"glue\"")]
+    [InlineData("\"camDepth\": 13.5", "\"camDepth\": 18.5")]
+    [InlineData("\"joints\"", "\"other\"")]
+    public void Invalid_joints_are_rejected(string find, string replace)
+    {
+        Assert.Contains(find, Version6);
+        WriteRaw(Version6.Replace(find, replace));
+        Assert.Equal(ProjectFileError.Damaged,
+            Assert.Throws<ProjectFileException>(() => ProjectStore.Load(FilePath)).Error);
+    }
+
+    [Fact]
+    public void Older_files_have_no_joints()
+    {
+        foreach (var file in new[] { Version1, Version2, Version3, Version4, Version5 })
+        {
+            WriteRaw(file);
+            Assert.All(ProjectStore.Load(FilePath).ToDocument().Parts, p => Assert.Empty(p.JointHoles));
+        }
     }
 
     [Fact]
@@ -546,7 +607,7 @@ public sealed class ProjectStoreTests : IDisposable
     }
 
     [Theory]
-    [InlineData("\"formatVersion\": 1", "\"formatVersion\": 6", ProjectFileError.NewerVersion)]
+    [InlineData("\"formatVersion\": 1", "\"formatVersion\": 7", ProjectFileError.NewerVersion)]
     [InlineData("\"formatVersion\": 1", "\"formatVersion\": 0", ProjectFileError.Damaged)]
     [InlineData("\"width\": 800", "\"width\": 10", ProjectFileError.Damaged)]
     [InlineData("\"width\": 800", "\"width\": 1e28", ProjectFileError.Damaged)]

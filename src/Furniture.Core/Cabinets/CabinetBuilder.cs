@@ -1,3 +1,4 @@
+using Furniture.Core.Joints;
 using Furniture.Core.Parts;
 using Furniture.Core.Sections;
 
@@ -64,8 +65,12 @@ public static class CabinetBuilder
         Add(new(PartRole.Back), PartKind.Back, layout.Back, s.BackPanel, EdgeBanding.None,
             new(new(s.BackMargin, p.Depth, s.BackMargin), Axis.X, Axis.Z));
 
-        return parts;
+        return JointBuilder.Attach(parts, LooseShelves(p, s), s.Joints);
     }
+
+    public static IReadOnlySet<PartId> LooseShelves(CabinetParameters p, WorkshopStandards s) =>
+        SectionLayout.For(p, s).Separators
+            .Where(x => x.Direction == SplitDirection.Rows && !x.IsFixed).Select(x => x.Separator.Id).ToHashSet();
 
     private static Part Finish(Part part, CabinetParameters p, WorkshopStandards s)
     {

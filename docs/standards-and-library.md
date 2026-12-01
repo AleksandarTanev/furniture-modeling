@@ -23,6 +23,8 @@ In the **Standards** tab. Every change recalculates the whole cabinet and can be
 
 Values are from 0 to 1000, with up to two decimals. A value that the cabinet cannot be built with is refused.
 
+Joints are explained on [their own page](joints.md).
+
 ## Library
 
 **Library > Materials and bands**: add, change or remove items, then **Save**. Names must be different. Thickness is more than 0 and at most 100 mm, with up to two decimals.
@@ -48,6 +50,7 @@ A project that already uses a material keeps the old one. To use the changed one
 
 ## Limits
 
+- After a program with joints (step 2.2) has opened the library, older programs refuse it, because they would lose the joints.
 - The first start has **example** materials and gaps. Replace them with your own.
 - Any material can be chosen as the board, even a 3 mm one, without a warning.
-- Standards for joints, saw kerf and sheet sizes come with steps 2.2 and 4.1.
+- Standards for saw kerf and sheet sizes come with step 4.1.

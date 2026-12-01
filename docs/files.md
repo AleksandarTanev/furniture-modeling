@@ -40,6 +40,7 @@ Files of every older version open, and are stored in the newest format when you 
 | 3 | 1.5 | Changes of single parts |
 | 4 | 1.7 | Permanent section IDs |
 | 5 | 2.1 | Holes and grooves |
+| 6 | 2.2 | Joints |
 
 ## Where things are
 

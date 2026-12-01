@@ -158,7 +158,22 @@ public static class OperationGeometry
 
     public static decimal At(Point3 p, Axis axis) => axis switch { Axis.X => p.X, Axis.Y => p.Y, _ => p.Z };
 
-    private static Point3 With(Point3 p, Axis axis, decimal value) => axis switch
+    /// <summary>The smallest box around a hole.</summary>
+    public static Box BoundsOf(PlacedHole hole)
+    {
+        var r = hole.Diameter / 2;
+        var end = At(hole.Start, hole.Axis) + (hole.IsPositive ? hole.Depth : -hole.Depth);
+        var other = With(hole.Start, hole.Axis, end);
+        Point3 Corner(int sign, Func<decimal, decimal, decimal> pick)
+        {
+            decimal On(Axis axis) => pick(At(hole.Start, axis), At(other, axis)) + (axis == hole.Axis ? 0m : sign * r);
+            return new Point3(On(Axis.X), On(Axis.Y), On(Axis.Z));
+        }
+
+        return new Box(Corner(-1, Math.Min), Corner(1, Math.Max));
+    }
+
+    public static Point3 With(Point3 p, Axis axis, decimal value) => axis switch
     {
         Axis.X => p with { X = value },
         Axis.Y => p with { Y = value },

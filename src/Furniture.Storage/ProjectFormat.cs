@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Furniture.Core.Cabinets;
+using Furniture.Core.Joints;
 using Furniture.Core.Parts;
 using Furniture.Core.Sections;
 
@@ -12,7 +13,7 @@ namespace Furniture.Storage;
 /// </summary>
 internal static class ProjectFormat
 {
-    public const int CurrentVersion = 5;
+    public const int CurrentVersion = 6;
 
     /// <summary>Upper limits that keep a damaged file from exhausting memory or time.</summary>
     private const decimal MaxSize = 100_000m;
@@ -107,7 +108,20 @@ internal static class ProjectFormat
     private sealed record StandardsDto(
         MaterialDto Board, MaterialDto BackPanel, BandDto Band, decimal BackMargin, decimal ShelfWidthClearance,
         decimal ShelfDepthReduction, decimal DoorMargin, decimal DoorGap, decimal PreMilling, decimal SizeStep,
-        decimal MaxDimension, MaterialDto[] Materials, BandDto[] Bands);
+        decimal MaxDimension, MaterialDto[] Materials, BandDto[] Bands, JointsDto? Joints = null);
+
+    /// <summary>Since version 6. The measurements by name; all of them must be there.</summary>
+    private sealed record JointsDto(
+        JointTypeDto TopBottom, JointTypeDto Shelf, JointTypeDto Divider, Dictionary<string, decimal> Measurements);
+
+    private enum JointTypeDto
+    {
+        None,
+        Dowel,
+        Confirmat,
+        Cam,
+        CamAndDowel,
+    }
 
     private sealed record StandardsDto2(
         MaterialDto Board, MaterialDto BackPanel, BandDto Band, decimal BackMargin, decimal ShelfWidthClearance,
@@ -169,6 +183,7 @@ internal static class ProjectFormat
         };
         if (file.Cabinet.Interior.Size is not null) throw Invalid("interior size");
         var standards = FromDto(file.Standards);
+        if (ReadVersion(json) >= 6 && file.Standards.Joints is null) throw Invalid("joints");
 
         // Checked before the cabinet is built, so that a wrong count cannot create millions of parts.
         if (file.Parts.Length > MaxParts || file.Parts.Length != 5L + cabinet.DoorCount)
@@ -203,7 +218,27 @@ internal static class ProjectFormat
             ToDto(s.Board), ToDto(s.BackPanel), ToDto(s.Band),
             s.BackMargin, s.ShelfWidthClearance, s.ShelfDepthReduction, s.DoorMargin, s.DoorGap,
             s.PreMilling, s.SizeStep, s.MaxDimension,
-            s.Materials.Select(ToDto).ToArray(), s.Bands.Select(ToDto).ToArray());
+            s.Materials.Select(ToDto).ToArray(), s.Bands.Select(ToDto).ToArray(),
+            new JointsDto(ToDto(s.Joints.TopBottom), ToDto(s.Joints.Shelf), ToDto(s.Joints.Divider),
+                JointStandards.Fields.ToDictionary(f => f.Name, f => f.Read(s.Joints))));
+
+    private static JointTypeDto ToDto(JointType type) => Enum.Parse<JointTypeDto>(type.ToString());
+
+    private static JointType FromDto(JointTypeDto type) => Enum.Parse<JointType>(type.ToString());
+
+    /// <summary>Files of older versions have no joints, so their cabinets do not change.</summary>
+    private static JointStandards FromDto(JointsDto? dto)
+    {
+        if (dto is null) return new JointStandards();
+        if (dto.Measurements.Count != JointStandards.Fields.Count) throw Invalid("joints");
+
+        var joints = new JointStandards
+        {
+            TopBottom = FromDto(dto.TopBottom), Shelf = FromDto(dto.Shelf), Divider = FromDto(dto.Divider),
+        };
+        return JointStandards.Fields.Aggregate(joints, (current, field) =>
+            dto.Measurements.TryGetValue(field.Name, out var value) ? field.Write(current, value) : throw Invalid("joints"));
+    }
 
     private static WorkshopStandards FromDto(StandardsDto s)
     {
@@ -222,6 +257,7 @@ internal static class ProjectFormat
             PreMilling = s.PreMilling,
             SizeStep = s.SizeStep,
             MaxDimension = s.MaxDimension,
+            Joints = FromDto(s.Joints),
         };
         return StandardsValidator.IsValid(standards) ? standards : throw Invalid("standards");
     }

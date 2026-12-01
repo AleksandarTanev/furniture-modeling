@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Furniture.Core.Cabinets;
 using Furniture.Core.Editing;
+using Furniture.Core.Joints;
 using Furniture.Core.Parts;
 
 namespace Furniture.Cli;
@@ -23,7 +24,7 @@ public sealed class CommandReader(CabinetDocument document, WorkshopStandards li
     [
         "setWidth", "setHeight", "setDepth", "setDoors", "setShelves", "setDividers", "setSectionSize", "setShelfFixed",
         "removeBoard", "setPartName", "setPartMaterial", "setPartGrain", "setPartBand", "resetPart",
-        "addHole", "addGroove", "removeOperation", "setBoard", "setBackPanel", "setBand", "setStandard",
+        "addHole", "addGroove", "removeOperation", "setJoint", "setBoard", "setBackPanel", "setBand", "setStandard",
     ];
 
     private JsonElement _command;
@@ -113,6 +114,7 @@ public sealed class CommandReader(CabinetDocument document, WorkshopStandards li
             "setBackPanel" => Do(s with { BackPanel = Material("value") }),
             "setBand" => Do(s with { Band = Band() }),
             "setStandard" => SetStandard(),
+            "setJoint" => SetJoint(),
             _ => throw new ToolException("unknownCommand",
                 $"There is no command \"{name}\". The commands are: {string.Join(", ", Names)}."),
         };
@@ -261,8 +263,30 @@ public sealed class CommandReader(CabinetDocument document, WorkshopStandards li
             "shelfDepthReduction" => s with { ShelfDepthReduction = value },
             "backMargin" => s with { BackMargin = value },
             "preMilling" => s with { PreMilling = value },
+            _ when JointStandards.Fields.FirstOrDefault(f => f.Name == name) is { } field =>
+                s with { Joints = field.Write(s.Joints, value) },
             _ => throw new ToolException("badValue", $"There is no standard \"{name}\". The standards are: "
-                + "doorGap, doorMargin, shelfWidthClearance, shelfDepthReduction, backMargin, preMilling."),
+                + "doorGap, doorMargin, shelfWidthClearance, shelfDepthReduction, backMargin, preMilling, "
+                + string.Join(", ", JointStandards.Fields.Select(f => f.Name)) + "."),
+        });
+    }
+
+    private CabinetError? SetJoint()
+    {
+        var s = document.Standards;
+        var where = Text("for");
+        var text = Text("value");
+        var type = Enum.GetValues<JointType>().Cast<JointType?>().FirstOrDefault(t => Camel(t!.Value.ToString()) == text)
+            ?? throw new ToolException("badValue", "The joint must be none, dowel, confirmat, cam or camAndDowel.");
+        return Do(s with
+        {
+            Joints = where switch
+            {
+                "topBottom" => s.Joints with { TopBottom = type },
+                "shelf" => s.Joints with { Shelf = type },
+                "divider" => s.Joints with { Divider = type },
+                _ => throw new ToolException("badValue", "The field \"for\" must be topBottom, shelf or divider."),
+            },
         });
     }
 

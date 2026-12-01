@@ -35,7 +35,7 @@ public static class PartMeshFactory
     /// <summary>The holes as cylinders, or null if there are none.</summary>
     public static MeshGeometry3D? CreateHoles(Part part)
     {
-        var holes = part.Operations.OfType<Hole>().Select(h => OperationGeometry.Place(part, h)).ToList();
+        var holes = part.Operations.OfType<Hole>().Concat(part.JointHoles).Select(h => OperationGeometry.Place(part, h)).ToList();
         if (holes.Count == 0) return null;
 
         var builder = new MeshBuilder();

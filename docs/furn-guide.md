@@ -66,6 +66,8 @@ Materials and bands must exist in your library (in the program: **Library > Mate
 
 > In `kitchen.furn`, mill a groove for the back into both sides, the top and the bottom: 4 mm wide, 8 mm deep, 10 mm from the back edge.
 
+> In `kitchen.furn`, join the top and bottom to the sides with dowels. List the holes of the left side.
+
 > Show me the part list of `wardrobe.furn` and save it as a file for Excel.
 
 > Try what happens if `wardrobe.furn` gets 4 doors. Do not save it, only tell me the sizes.
@@ -172,7 +174,7 @@ The bookcase from the examples:
 
 ## 6. What it cannot do yet
 
-- Doors per section, unequal doors, drawers, hardware and joints between panels (phase 2). Single holes, grooves and rebates are possible.
+- Doors per section, unequal doors, drawers and hardware (later in phase 2).
 - A cabinet without a back panel.
 - Free panels, and several pieces of furniture in one project.
 - Change the library. Use the program for that.
@@ -190,6 +192,7 @@ The bookcase from the examples:
 | `materialNotFound`, `bandNotFound` | Add it in **Library > Materials and bands**, or use one of the names in the message |
 | `materialThickness` | One part can only get a material of the same thickness. For the whole cabinet, ask for another board |
 | `fixedSizesTooLarge` | The exact sizes do not fit. Make the cabinet larger or a size smaller |
+| `jointDoesNotFit` | The joints are not possible with these sizes or measurements. See [Joints](joints.md) |
 | `operationDoesNotFit` | A hole or groove would be outside its part, also after a resize. Move or remove it first |
 | `noAutomaticSection` | One section in a group must stay automatic. Fix one size fewer |
 | `usage` | The call was wrong. See `furn help` |

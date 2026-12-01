@@ -2,7 +2,7 @@
 
 This file records the order of work and its progress. What to build, and why, is in the design document, `FurnitureProgram_Design.md`. Section numbers below refer to that document.
 
-**Current step: 2.2**
+**Current step: 2.2, stop point B.** Implemented with example measurements. Waits for the user to try it and to drill a sample joint.
 
 ## Approach
 
@@ -237,3 +237,10 @@ P2 and P3 features are planned after version 1.0, according to what the workshop
 | 2026-12-01 | Every feature is documented in `docs` in the same step, for the people who use the program. The pages for all features up to 2.1 were written afterwards |
 | 2026-12-01 | Isolate moves the camera to the part, and rotating turns around it. Inertia of the camera is off, because a coasting camera would keep its old turning point. Show all returns to the whole cabinet. Hide does not move the camera |
 | 2026-12-01 | Step 2.1 accepted by the user. 2.2 starts with example measurements, because the workshop's own are not known yet |
+| 2026-12-01 | Joints are calculated from the standards and never stored one by one. Both holes of a joint are calculated from one point, so they always line up |
+| 2026-12-01 | Joints are off until a type is chosen, because the measurements are examples. Older projects have none |
+| 2026-12-01 | Panels on both sides of a board: the joints of one are moved, so that the holes do not meet. Of two opposite screwed panels, one gets dowels |
+| 2026-12-01 | Assumptions, not confirmed: cams are below the bottom and shelves, above the top, right of dividers. Positions count from the body front, and are the same for every panel |
+| 2026-12-01 | A joint that does not fit refuses the change, instead of being left out silently |
+| 2026-12-01 | Joints do not split rows of the part list, because mirrored sides are cut equally. Drawings (3.2) must show both |
+| 2026-12-01 | Project file format 6 stores joints. Library schema 2 makes older programs refuse the library, because they would lose the joints |

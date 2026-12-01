@@ -1,3 +1,4 @@
+using Furniture.Core.Joints;
 using Furniture.Core.Parts;
 using Furniture.Core.Sections;
 
@@ -47,6 +48,9 @@ public sealed record WorkshopStandards
     /// <summary>Bands to choose from for single edges. Examples until the libraries of step 1.7.</summary>
     public ValueList<EdgeBand> Bands { get; init; } = new(
         [new EdgeBand("Band 1", 1m), new EdgeBand("Band 0.4", 0.4m), new EdgeBand("Band 2", 2m)]);
+
+    /// <summary>How panels are joined. No joints unless the workshop has chosen them.</summary>
+    public JointStandards Joints { get; init; } = new();
 
     /// <summary>The rules of section 5.3 of the design document.</summary>
     public static WorkshopStandards Default { get; } = new()

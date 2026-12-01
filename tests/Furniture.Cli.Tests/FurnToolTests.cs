@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Furniture.Core.Cabinets;
+using Furniture.Core.Joints;
 using Furniture.Core.Parts;
 using Furniture.Storage;
 using Xunit;
@@ -176,6 +177,10 @@ public sealed class FurnToolTests : IDisposable
     [InlineData("""[{"do": "addGroove", "part": "leftSide", "face": "front", "from": "left", "distance": 1, "width": 4, "depth": 8}]""", "operationInvalid")]
     [InlineData("""[{"do": "addGroove", "part": "leftSide", "face": "right", "from": "back", "distance": 10, "width": 4, "depth": 8, "stops": [{"from": "front", "distance": 5}]}]""", "badValue")]
     [InlineData("""[{"do": "removeOperation", "part": "leftSide", "operation": "x"}]""", "operationNotFound")]
+    [InlineData("""[{"do": "setJoint", "for": "door", "value": "dowel"}]""", "badValue")]
+    [InlineData("""[{"do": "setJoint", "for": "shelf", "value": "glue"}]""", "badValue")]
+    [InlineData("""[{"do": "setJoint", "for": "topBottom", "value": "dowel"}, {"do": "setStandard", "name": "dowelFaceDepth", "value": 18.5}]""", "jointDoesNotFit")]
+    [InlineData("""[{"do": "setStandard", "name": "camDepth", "value": 0}]""", "standardInvalid")]
     [InlineData("""[{"do": "setStandard", "name": "gap", "value": 1}]""", "badValue")]
     [InlineData("""[{"do": "setStandard", "name": "doorGap", "value": -1}]""", "standardInvalid")]
     public void Wrong_commands_are_explained_and_change_nothing(string commands, string code)
@@ -375,6 +380,28 @@ public sealed class FurnToolTests : IDisposable
     }
 
     [Fact]
+    public void Joints_can_be_chosen_and_shown()
+    {
+        New();
+        Assert.Empty(Part(Show(), "leftSide")["jointHoles"]!.AsArray());
+        var project = Apply("""
+            [
+              {"do": "setJoint", "for": "topBottom", "value": "dowel"}, {"do": "setStandard", "name": "jointFront", "value": 50},
+              {"do": "setShelves", "section": "inside", "value": 0}, {"do": "setDividers", "section": "inside", "value": 1},
+              {"do": "setShelves", "section": "inside/1", "value": 1}, {"do": "setShelves", "section": "inside/2", "value": 1},
+              {"do": "setShelfFixed", "part": "inside/1#1", "value": true}, {"do": "setShelfFixed", "part": "inside/2#1", "value": true},
+              {"do": "setJoint", "for": "shelf", "value": "confirmat"}
+            ]
+            """);
+        var hole = Part(project, "leftSide")["jointHoles"]!.AsArray()[0]!;
+        Assert.Equal((18m, 50m, 9m, 8m), ((decimal)hole["center"]!["x"]!, (decimal)hole["center"]!["y"]!,
+            (decimal)hole["center"]!["z"]!, (decimal)hole["diameter"]!));
+        Assert.Equal("confirmat", (string)project["standards"]!["joints"]!["shelf"]!);
+        Assert.Equal(2, project["jointWarnings"]!.AsArray().Count);
+        Assert.Contains(project["jointWarnings"]!.AsArray(), w => ((string)w!).Contains("dowels instead of screws"));
+    }
+
+    [Fact]
     public void Removing_a_board_keeps_the_others_in_place()
     {
         New();
@@ -393,10 +420,10 @@ public sealed class FurnToolTests : IDisposable
         var (a, b) = (Show(), JsonNode.Parse(brief)!["project"]!);
         foreach (var name in new[] { "cabinet", "outsideWithDoorsAndBack", "inside", "partList" })
             Assert.Equal(a[name]!.ToJsonString(), b[name]!.ToJsonString());
-        Assert.Equal(4, b.AsObject().Count);
+        Assert.Equal(5, b.AsObject().Count);
 
         var result = Ok(Bookcase, "apply", FilePath, "-", "--brief", "--try");
-        Assert.Equal((false, 4), ((bool)result["saved"]!, result["project"]!.AsObject().Count));
+        Assert.Equal((false, 5), ((bool)result["saved"]!, result["project"]!.AsObject().Count));
         Assert.Equal(2, Run("[]", "apply", FilePath, "-", "--try", "--try").Code);
     }
 
@@ -529,7 +556,7 @@ public sealed class FurnToolTests : IDisposable
         var help = Run("", "help").Text;
         var message = (string)ApplyUnknown()["message"]!;
         foreach (var name in message[(message.IndexOf(": ") + 2)..].TrimEnd('.').Split(", ")) Assert.Contains(name, help);
-        foreach (var name in Show()["standards"]!.AsObject().Select(s => s.Key).Where(k => k is not ("board" or "backPanel" or "band")))
+        foreach (var name in Show()["standards"]!.AsObject().Select(s => s.Key).Where(k => k is not ("board" or "backPanel" or "band" or "joints")).Concat(JointStandards.Fields.Select(f => f.Name)))
             Assert.Contains(name, help);
 
         JsonNode ApplyUnknown()

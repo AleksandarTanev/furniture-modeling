@@ -334,6 +334,17 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
+                    <TextBlock Text="{r:Loc JointHolesHeading}" FontWeight="SemiBold" Margin="0,10,0,4" />
+                    <ItemsControl AutomationProperties.AutomationId="JointHoles" ItemsSource="{Binding JointHoles}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="0,0,0,4">
+                                    <TextBlock Text="{Binding Name}" />
+                                    <TextBlock Text="{Binding Details}" Foreground="#666666" FontSize="11" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                 </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -375,6 +386,30 @@
                         </views:ChoiceBox.ItemTemplate>
                     </views:ChoiceBox>
                     <ItemsControl ItemsSource="{Binding StandardFields}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Label}" TextWrapping="Wrap" />
+                                    <TextBox AutomationProperties.AutomationId="{Binding DataContext.Id, RelativeSource={RelativeSource AncestorType=StackPanel}}" DataContext="{Binding Field}" Style="{StaticResource Field}"
+                                             Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="{r:Loc JointsHeading}" FontWeight="SemiBold" Margin="0,6,0,4" />
+                    <TextBlock Text="{r:Loc JointsHint}" TextWrapping="Wrap" Foreground="#B00020" Margin="0,0,0,8" />
+                    <TextBlock Text="{r:Loc JointsTopBottom}" Margin="0,0,0,2" />
+                    <views:ChoiceBox AutomationProperties.AutomationId="TopBottomJoint" ItemsSource="{Binding JointOptions}" Choice="{Binding TopBottomJoint}"
+                                     DisplayMemberPath="Name" Margin="0,0,0,8" />
+                    <TextBlock Text="{r:Loc JointsShelf}" Margin="0,0,0,2" />
+                    <views:ChoiceBox AutomationProperties.AutomationId="ShelfJoint" ItemsSource="{Binding JointOptions}" Choice="{Binding ShelfJoint}"
+                                     DisplayMemberPath="Name" Margin="0,0,0,8" />
+                    <TextBlock Text="{r:Loc JointsDivider}" Margin="0,0,0,2" />
+                    <views:ChoiceBox AutomationProperties.AutomationId="DividerJoint" ItemsSource="{Binding JointOptions}" Choice="{Binding DividerJoint}"
+                                     DisplayMemberPath="Name" Margin="0,0,0,8" />
+                    <TextBlock AutomationProperties.AutomationId="JointWarnings" Text="{Binding JointWarnings}" TextWrapping="Wrap"
+                               Foreground="#1F5FA8" Margin="0,0,0,8" />
+                    <ItemsControl ItemsSource="{Binding JointFields}" Focusable="False">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <StackPanel>

@@ -3,10 +3,13 @@ using CommunityToolkit.Mvvm.Input;
 using Furniture.App.Resources;
 using Furniture.Core.Cabinets;
 using Furniture.Core.Editing;
+using Furniture.Core.Joints;
 using Furniture.Core.Parts;
 using Furniture.Storage;
 
 namespace Furniture.App.ViewModels;
+
+public sealed record JointOption(string Name, JointType Type);
 
 /// <summary>A numeric rule of the standards.</summary>
 public sealed record StandardField(string Id, string Label, FieldViewModel Field);
@@ -166,8 +169,61 @@ public sealed partial class MainViewModel
         return null;
     }
 
+    /// <summary>The measurements of joints.</summary>
+    public IReadOnlyList<StandardField> JointFields { get; private set; } = [];
+
+    public IReadOnlyList<JointOption> JointOptions { get; } =
+        Enum.GetValues<JointType>().Select(t => new JointOption(Text.Get("Joint" + t), t)).ToList();
+
+    [ObservableProperty]
+    private string _jointWarnings = "";
+
+    public JointOption? TopBottomJoint
+    {
+        get => OptionOf(Joints.TopBottom);
+        set => SetJoint(value, Joints.TopBottom, t => Joints with { TopBottom = t });
+    }
+
+    public JointOption? ShelfJoint
+    {
+        get => OptionOf(Joints.Shelf);
+        set => SetJoint(value, Joints.Shelf, t => Joints with { Shelf = t });
+    }
+
+    public JointOption? DividerJoint
+    {
+        get => OptionOf(Joints.Divider);
+        set => SetJoint(value, Joints.Divider, t => Joints with { Divider = t });
+    }
+
+    private JointStandards Joints => _document.Standards.Joints;
+
+    private JointOption OptionOf(JointType type) => JointOptions.First(o => o.Type == type);
+
+    private void SetJoint(JointOption? option, JointType current, Func<JointType, JointStandards> change)
+    {
+        if (option is not null && option.Type != current)
+            SetStandards(_document.Standards with { Joints = change(option.Type) });
+    }
+
+    private void ShowJoints()
+    {
+        var warnings = JointBuilder.FindWarnings(
+            Parts, CabinetBuilder.LooseShelves(_document.Parameters, _document.Standards), Joints);
+        JointWarnings = string.Join(Environment.NewLine, warnings.Select(w => string.Format(
+            Text.Get("Warning" + w.Kind), NameOf(Part(w.Connection.Panel)), NameOf(Part(w.Connection.Board)))));
+        OnPropertyChanged(nameof(TopBottomJoint));
+        OnPropertyChanged(nameof(ShelfJoint));
+        OnPropertyChanged(nameof(DividerJoint));
+
+        Part Part(Part part) => Parts.First(p => p.Id == part.Id);
+    }
+
     private void CreateStandardFields()
     {
+        JointFields = JointStandards.Fields
+            .Select(f => Create(f.Name, s => f.Read(s.Joints), (s, v) => s with { Joints = f.Write(s.Joints, v) }))
+            .ToList();
         StandardFields =
         [
             Create("DoorGap", s => s.DoorGap, (s, v) => s with { DoorGap = v }),
@@ -200,5 +256,6 @@ public sealed partial class MainViewModel
         OnPropertyChanged(nameof(Board));
         OnPropertyChanged(nameof(BackPanel));
         OnPropertyChanged(nameof(Band));
+        ShowJoints();
     }
 }
