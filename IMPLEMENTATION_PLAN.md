@@ -2,7 +2,7 @@
 
 This file records the order of work and its progress. What to build, and why, is in the design document, `FurnitureProgram_Design.md`. Section numbers below refer to that document.
 
-**Current step: 1.3.** Implemented, waits for the user to try it.
+**Current step: 1.4**
 
 ## Approach
 
@@ -60,7 +60,7 @@ A step should fit in one session. If it does not, split it. Do not start the nex
   Done when every existing edit can be undone and redone.
 - [x] **1.2 Permanent part IDs.**
   Done when IDs survive a resize.
-- [ ] **1.3 Save and open:** project file with a format version, autosave and crash recovery.
+- [x] **1.3 Save and open:** project file with a format version, autosave and crash recovery.
   Done when a reopened project is identical and work survives a forced close.
 - [ ] **1.4 Sections and shelves:** split a space into columns and rows.
   Done when a bookcase can be designed.
@@ -164,3 +164,4 @@ P2 and P3 features are planned after version 1.0, according to what the workshop
 | 2026-12-01 | A project file stores the standards it was made with. Undo history is not stored |
 | 2026-12-01 | Autosave every 60 seconds to a recovery file in %LocalAppData%/Furniture/Recovery, never to the project file itself |
 | 2026-12-01 | Saving while typing finishes the typing first. Invalid text is discarded, so a half-typed value is never saved |
+| 2026-12-01 | Step 1.3 accepted by the user |
