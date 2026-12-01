@@ -139,6 +139,15 @@ public class MainViewModelTests
     }
 
     [Fact]
+    public void Leaving_a_field_closes_its_undo_step()
+    {
+        Visit(_vm.Width, "1200");
+        _vm.Width.Text = "1300"; // a change made without visiting a field
+        _vm.UndoCommand.Execute(null);
+        Assert.Equal("1200", _vm.Width.Text);
+    }
+
+    [Fact]
     public void Show_doors_is_not_part_of_the_history()
     {
         _vm.ShowDoors = false;
