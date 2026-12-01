@@ -2,7 +2,7 @@
 
 This file records the order of work and its progress. What to build, and why, is in the design document, `FurnitureProgram_Design.md`. Section numbers below refer to that document.
 
-**Current step: 1.2**
+**Current step: 1.3**
 
 ## Approach
 
@@ -58,7 +58,7 @@ A step should fit in one session. If it does not, split it. Do not start the nex
 
 - [x] **1.1 Undo and redo:** all model changes go through commands.
   Done when every existing edit can be undone and redone.
-- [ ] **1.2 Permanent part IDs.**
+- [x] **1.2 Permanent part IDs.**
   Done when IDs survive a resize.
 - [ ] **1.3 Save and open:** project file with a format version, autosave and crash recovery.
   Done when a reopened project is identical and work survives a forced close.
@@ -156,3 +156,7 @@ P2 and P3 features are planned after version 1.0, according to what the workshop
 | 2026-12-01 | History stores immutable states, not reverse operations. View settings (show doors, camera) are not in the history |
 | 2026-12-01 | Undo with invalid text in a field first discards that text, as a step of its own |
 | 2026-12-01 | Commit locally after each step. Push only when the user asks |
+| 2026-12-01 | Step 1.1 accepted by the user |
+| 2026-12-01 | A part is the same part while its slot exists (role and index; shelves from the bottom, doors from the left). Undo and redo restore IDs. A part removed and added again in a later edit is a new part with a new ID |
+| 2026-12-01 | Part numbers are only positions in the list and may change. Labels and drawings must use the permanent ID to identify a part |
+| 2026-12-01 | Step 1.2 has nothing to see in the app, so it was ticked on tests alone |

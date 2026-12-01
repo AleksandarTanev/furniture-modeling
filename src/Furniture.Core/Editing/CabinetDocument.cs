@@ -5,22 +5,28 @@ namespace Furniture.Core.Editing;
 
 /// <summary>
 /// Owns the cabinet being edited. Commands are the only way to change it, so every change can be undone.
-/// History holds immutable states; undo restores a state instead of reversing a calculation.
+/// History holds immutable states; undo restores a state, including its part IDs, instead of recalculating it.
 /// </summary>
 public sealed class CabinetDocument
 {
-    private readonly Stack<CabinetParameters> _undo = new();
-    private readonly Stack<CabinetParameters> _redo = new();
+    private sealed record State(CabinetParameters Parameters, IReadOnlyList<Part> Parts);
+
+    private readonly Stack<State> _undo = new();
+    private readonly Stack<State> _redo = new();
+
+    /// <summary>IDs a recalculation may use. In a group, it also remembers parts that were removed meanwhile.</summary>
+    private readonly Dictionary<PartSlot, PartId> _knownIds = [];
+
+    private State _state;
 
     /// <summary>State when the open group began, or null if no group is open.</summary>
-    private CabinetParameters? _groupStart;
+    private State? _groupStart;
 
     /// <exception cref="ArgumentException">The cabinet cannot be built with these parameters.</exception>
     public CabinetDocument(CabinetParameters parameters, WorkshopStandards standards)
     {
         Standards = standards;
-        Parameters = parameters;
-        Parts = CabinetBuilder.Build(parameters, standards);
+        _state = new State(parameters, CabinetBuilder.Build(parameters, standards));
     }
 
     /// <summary>Raised after the cabinet has changed.</summary>
@@ -28,15 +34,15 @@ public sealed class CabinetDocument
 
     public WorkshopStandards Standards { get; }
 
-    public CabinetParameters Parameters { get; private set; }
+    public CabinetParameters Parameters => _state.Parameters;
 
-    public IReadOnlyList<Part> Parts { get; private set; }
+    public IReadOnlyList<Part> Parts => _state.Parts;
 
     public bool CanUndo => _undo.Count > 0 || GroupHasChanges;
 
     public bool CanRedo => _redo.Count > 0 && !GroupHasChanges;
 
-    private bool GroupHasChanges => _groupStart is not null && _groupStart != Parameters;
+    private bool GroupHasChanges => _groupStart is not null && _groupStart.Parameters != Parameters;
 
     /// <summary>Returns why the change is not possible, or null if it was made.</summary>
     public CabinetError? Execute(ICabinetCommand command)
@@ -45,8 +51,13 @@ public sealed class CabinetDocument
         if (CabinetValidator.Validate(next, Standards) is { } error) return error;
         if (next == Parameters) return null;
 
-        if (_groupStart is null) Record(Parameters);
-        MoveTo(next);
+        if (_groupStart is null)
+        {
+            Record(_state);
+            ResetKnownIds();
+        }
+
+        MoveTo(new State(next, CabinetBuilder.Build(next, Standards, IdFor)));
         return null;
     }
 
@@ -54,7 +65,7 @@ public sealed class CabinetDocument
     public void BeginGroup()
     {
         EndGroup();
-        _groupStart = Parameters;
+        StartGroupHere();
     }
 
     public void EndGroup()
@@ -66,36 +77,66 @@ public sealed class CabinetDocument
     /// <summary>Discards the changes of the open group, which stays open. Leaves no history.</summary>
     public void RevertGroup()
     {
-        if (GroupHasChanges) MoveTo(_groupStart!);
+        if (!GroupHasChanges) return;
+        _state = _groupStart!;
+        StartGroupHere();
+        Changed?.Invoke(this, EventArgs.Empty);
     }
 
     public bool Undo() => Step(_undo, _redo);
 
     public bool Redo() => Step(_redo, _undo);
 
-    private bool Step(Stack<CabinetParameters> from, Stack<CabinetParameters> to)
+    private bool Step(Stack<State> from, Stack<State> to)
     {
         // An open group becomes its own step, and a new group continues after the undo or redo.
         var grouping = _groupStart is not null;
         EndGroup();
 
         var moved = from.TryPop(out var state);
-        if (moved) to.Push(Parameters);
-        if (grouping) _groupStart = state ?? Parameters;
-        if (moved) MoveTo(state!);
+        if (moved)
+        {
+            to.Push(_state);
+            _state = state!;
+        }
+
+        if (grouping) StartGroupHere();
+        if (moved) Changed?.Invoke(this, EventArgs.Empty);
         return moved;
     }
 
-    private void Record(CabinetParameters before)
+    private void StartGroupHere()
+    {
+        _groupStart = _state;
+        ResetKnownIds();
+    }
+
+    private void Record(State before)
     {
         _undo.Push(before);
         _redo.Clear();
     }
 
-    private void MoveTo(CabinetParameters state)
+    private void MoveTo(State state)
     {
-        Parameters = state;
-        Parts = CabinetBuilder.Build(state, Standards);
+        _state = state;
         Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    private PartId IdFor(PartSlot slot)
+    {
+        if (!_knownIds.TryGetValue(slot, out var id))
+        {
+            id = PartId.New();
+            _knownIds.Add(slot, id);
+        }
+
+        return id;
+    }
+
+    private void ResetKnownIds()
+    {
+        _knownIds.Clear();
+        foreach (var part in Parts) _knownIds.Add(part.Slot, part.Id);
     }
 }

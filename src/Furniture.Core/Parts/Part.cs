@@ -27,6 +27,8 @@ public readonly record struct Placement(Point3 Origin, Axis LengthAxis, Axis Wid
 
 /// <summary>A panel. Size is the finished size, including edge banding.</summary>
 public sealed record Part(
+    PartId Id,
+    PartSlot Slot,
     int Number,
     PartKind Kind,
     PanelSize Size,
