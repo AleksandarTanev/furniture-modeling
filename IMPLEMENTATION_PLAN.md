@@ -2,7 +2,7 @@
 
 This file records the order of work and its progress. What to build, and why, is in the design document, `FurnitureProgram_Design.md`. Section numbers below refer to that document.
 
-**Current step: 2.5 (built with example measurements, waiting for the user to try it)**
+**Current step: 2.6**
 
 ## Approach
 
@@ -105,7 +105,7 @@ A command that is added in a later step (drilling, joints, doors, drawers, room)
   Done when every joint, pin and leg can be seen and found in 3D.
 - [x] **2.4 Doors and hinges:** overlay and inset.
   Done when the drilling matches the hinge datasheet.
-- [ ] **2.5 Drawers and slides.**
+- [x] **2.5 Drawers and slides.**
   Done when sizes and drilling match the slide datasheet.
 - [ ] **2.5a Models of manufacturers:** exact 3D models instead of the simple shapes. Source and file format of the models are still to be decided.
   Done when a fitting of the library is drawn with its model, at the right place.
@@ -277,3 +277,4 @@ P2 and P3 features are planned after version 1.0, according to what the workshop
 | 2026-12-02 | Slides at the sides of the box only, off until chosen. The measurements are examples. Undermount slides and the corners of the box are open |
 | 2026-12-02 | Project file format 9, library schema 5 |
 | 2026-12-02 | 2.4: deliberate-break checks stopped early, after one of them used up the memory of the PC. 2.5: none, by decision of the user. Such checks need a memory limit and a timeout |
+| 2026-12-02 | Step 2.5 accepted by the user. Recommendations accepted: box corners with dowels, and 2.6 before 2.5a. The slide measurements are not compared with a datasheet yet |
