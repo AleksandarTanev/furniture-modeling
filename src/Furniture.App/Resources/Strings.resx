@@ -5,6 +5,33 @@
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
   <data name="AppTitle"><value>Furniture</value></data>
+  <data name="Untitled"><value>Untitled</value></data>
+  <data name="FileType"><value>Furniture project</value></data>
+  <data name="MenuFile"><value>_File</value></data>
+  <data name="MenuNew"><value>_New</value></data>
+  <data name="MenuOpen"><value>_Open...</value></data>
+  <data name="MenuSave"><value>_Save</value></data>
+  <data name="MenuSaveAs"><value>Save _As...</value></data>
+  <data name="MenuExit"><value>E_xit</value></data>
+  <data name="AskSave"><value>Save the changes to "{0}"?</value></data>
+  <data name="AskRecover"><value>The program did not close properly. Unsaved work on "{0}" from {1:g} was found.
+
+Yes: restore it.
+No: delete it.
+Cancel: ask again at the next start.</value></data>
+  <data name="FileDamaged"><value>This file is damaged or is not a furniture project:
+{0}</value></data>
+  <data name="FileNewerVersion"><value>This project was made with a newer version of the program:
+{0}</value></data>
+  <data name="FileCannotOpen"><value>The file cannot be opened:
+{0}
+
+{1}</value></data>
+  <data name="FileCannotSave"><value>The project was not saved. The file cannot be written:
+{0}
+
+{1}</value></data>
+  <data name="AutosaveFailed"><value>Autosave does not work. Save your project often.</value></data>
   <data name="CabinetHeading"><value>Cabinet body (mm)</value></data>
   <data name="Width"><value>Width</value></data>
   <data name="Height"><value>Height</value></data>

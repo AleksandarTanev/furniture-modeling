@@ -11,6 +11,7 @@ The design document is `FurnitureProgram_Design.md`, in the parent folder of thi
 - Build: `dotnet build Furniture.slnx` (warnings are errors)
 - Test: `dotnet test --solution Furniture.slnx`
 - Run: `dotnet run --project src/Furniture.App`
+- For UI tests, set `FURNITURE_DATA_DIR` so the real recovery folder is not touched
 
 ## Rules
 
@@ -18,6 +19,7 @@ The design document is `FurnitureProgram_Design.md`, in the parent folder of thi
 - `Furniture.Core` never references UI or 3D code and has no packages.
 - The model is the source of truth; views, drawings and lists are generated from it.
 - Construction rules come from `WorkshopStandards`, never from values in code.
+- Project file format: `ProjectFormat`. When it changes, increase the version, keep reading old versions, and never edit the version 1 test file.
 - A part's modeled size is its finished size, including banding. Cut size is calculated.
 - Axes: X width, Y depth (0 at the body front, positive to the back), Z height.
 - Expected numbers in tests come from the design document, the user or a datasheet, not from the code.

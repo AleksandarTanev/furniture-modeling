@@ -1,11 +1,14 @@
+using System.IO;
 using Furniture.App.ViewModels;
+using Furniture.Storage;
 using Xunit;
 
 namespace Furniture.App.Tests;
 
 public class MainViewModelTests
 {
-    private readonly MainViewModel _vm = new();
+    private readonly MainViewModel _vm = new(
+        new FakeDialogs(), new RecoveryStore(Path.Combine(Path.GetTempPath(), "furniture-test-unused")));
 
     /// <summary>Replaces the text one character at a time, as typing over a selection does.</summary>
     private static void Type(FieldViewModel field, string text)

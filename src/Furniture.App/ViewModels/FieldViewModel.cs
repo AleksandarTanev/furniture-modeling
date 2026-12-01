@@ -5,7 +5,7 @@ namespace Furniture.App.ViewModels;
 
 /// <summary>A text field for one value. A visit to the field is one undo step.</summary>
 public sealed class FieldViewModel(
-    CabinetDocument document, Func<string> read, Func<string, string?> apply, Action refresh) : ObservableObject
+    Func<CabinetDocument> document, Func<string> read, Func<string, string?> apply, Action refresh) : ObservableObject
 {
     private string _text = read();
 
@@ -24,13 +24,13 @@ public sealed class FieldViewModel(
     /// <summary>Why the text is not valid, or null.</summary>
     public string? Error { get; private set; }
 
-    public void BeginEdit() => document.BeginGroup();
+    public void BeginEdit() => document().BeginGroup();
 
     /// <summary>With invalid text, the value from before the visit returns, not a half-typed one.</summary>
     public void EndEdit()
     {
-        if (Error is not null) document.RevertGroup();
-        document.EndGroup();
+        if (Error is not null) document().RevertGroup();
+        document().EndGroup();
         Restore();
         refresh();
     }

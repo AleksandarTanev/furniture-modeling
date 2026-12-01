@@ -5,6 +5,7 @@ using Furniture.App.Resources;
 using Furniture.Core.Cabinets;
 using Furniture.Core.Editing;
 using Furniture.Core.Parts;
+using Furniture.Storage;
 
 namespace Furniture.App.ViewModels;
 
@@ -13,8 +14,9 @@ public sealed record PartRowViewModel(
 
 public sealed partial class MainViewModel : ObservableObject
 {
-    private readonly CabinetDocument _document =
-        new(new CabinetParameters(800m, 720m, 560m), WorkshopStandards.Default);
+    private readonly IDialogs _dialogs;
+    private readonly RecoveryStore _recovery;
+    private CabinetDocument _document = CreateDocument();
 
     private readonly FieldViewModel[] _fields;
 
@@ -30,8 +32,11 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private string _errorMessage = "";
 
-    public MainViewModel()
+    public MainViewModel(IDialogs dialogs, RecoveryStore recovery)
     {
+        _dialogs = dialogs;
+        _recovery = recovery;
+        _savedState = _document.CurrentState;
         Width = SizeField(p => p.Width, v => new SetWidth(v));
         Height = SizeField(p => p.Height, v => new SetHeight(v));
         Depth = SizeField(p => p.Depth, v => new SetDepth(v));
@@ -39,8 +44,9 @@ public sealed partial class MainViewModel : ObservableObject
         Doors = CountField(p => p.DoorCount, v => new SetDoorCount(v));
         _fields = [Width, Height, Depth, Shelves, Doors];
 
-        _document.Changed += (_, _) => ShowCabinet();
+        _document.Changed += OnDocumentChanged;
         ShowCabinet();
+        Refresh();
     }
 
     public FieldViewModel Width { get; }
@@ -81,6 +87,8 @@ public sealed partial class MainViewModel : ObservableObject
         Refresh();
     }
 
+    private void OnDocumentChanged(object? sender, EventArgs e) => ShowCabinet();
+
     private void ShowCabinet()
     {
         Parts = _document.Parts;
@@ -93,15 +101,16 @@ public sealed partial class MainViewModel : ObservableObject
         ErrorMessage = error is null ? "" : error + " " + Text.Get("ShowingLastValid");
         UndoCommand.NotifyCanExecuteChanged();
         RedoCommand.NotifyCanExecuteChanged();
+        UpdateTitle();
     }
 
     private FieldViewModel SizeField(Func<CabinetParameters, decimal> read, Func<decimal, ICabinetCommand> command) =>
-        new(_document, () => Format(read(_document.Parameters)),
+        new(() => _document, () => Format(read(_document.Parameters)),
             text => TryParse(text, out var value) ? Execute(command(value)) : Text.Get("ErrorNotANumber"),
             Refresh);
 
     private FieldViewModel CountField(Func<CabinetParameters, int> read, Func<int, ICabinetCommand> command) =>
-        new(_document, () => read(_document.Parameters).ToString(CultureInfo.CurrentCulture),
+        new(() => _document, () => read(_document.Parameters).ToString(CultureInfo.CurrentCulture),
             text => int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value)
                 ? Execute(command(value)) : Text.Get("ErrorInvalidCount"),
             Refresh);

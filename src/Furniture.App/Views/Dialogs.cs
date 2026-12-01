@@ -1,0 +1,51 @@
+using System.Windows;
+using Furniture.App.Resources;
+using Furniture.App.ViewModels;
+using Furniture.Storage;
+using Microsoft.Win32;
+
+namespace Furniture.App.Views;
+
+public sealed class Dialogs(Window owner) : IDialogs
+{
+    private static string Filter => $"{Text.Get("FileType")} (*{ProjectStore.Extension})|*{ProjectStore.Extension}";
+
+    public SaveChoice AskSave(string projectName) =>
+        Ask(string.Format(Text.Get("AskSave"), projectName), MessageBoxImage.Question) switch
+        {
+            MessageBoxResult.Yes => SaveChoice.Save,
+            MessageBoxResult.No => SaveChoice.Discard,
+            _ => SaveChoice.Cancel,
+        };
+
+    public RecoverChoice AskRecover(string projectName, DateTimeOffset savedAt) =>
+        Ask(string.Format(Text.Get("AskRecover"), projectName, savedAt.LocalDateTime), MessageBoxImage.Warning) switch
+        {
+            MessageBoxResult.Yes => RecoverChoice.Restore,
+            MessageBoxResult.No => RecoverChoice.Delete,
+            _ => RecoverChoice.Later,
+        };
+
+    public string? PickOpen()
+    {
+        var dialog = new OpenFileDialog { Filter = Filter, DefaultExt = ProjectStore.Extension };
+        return dialog.ShowDialog(owner) == true ? dialog.FileName : null;
+    }
+
+    public string? PickSave(string suggestedName)
+    {
+        var dialog = new SaveFileDialog
+        {
+            Filter = Filter,
+            DefaultExt = ProjectStore.Extension,
+            FileName = suggestedName,
+        };
+        return dialog.ShowDialog(owner) == true ? dialog.FileName : null;
+    }
+
+    public void ShowError(string message) =>
+        MessageBox.Show(owner, message, Text.Get("AppTitle"), MessageBoxButton.OK, MessageBoxImage.Error);
+
+    private MessageBoxResult Ask(string message, MessageBoxImage image) =>
+        MessageBox.Show(owner, message, Text.Get("AppTitle"), MessageBoxButton.YesNoCancel, image);
+}

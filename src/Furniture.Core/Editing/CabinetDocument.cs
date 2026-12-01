@@ -23,10 +23,14 @@ public sealed class CabinetDocument
     private State? _groupStart;
 
     /// <exception cref="ArgumentException">The cabinet cannot be built with these parameters.</exception>
-    public CabinetDocument(CabinetParameters parameters, WorkshopStandards standards)
+    /// <param name="partIds">The IDs of an existing cabinet. By default every part is new.</param>
+    public CabinetDocument(
+        CabinetParameters parameters, WorkshopStandards standards,
+        IReadOnlyDictionary<PartSlot, PartId>? partIds = null)
     {
         Standards = standards;
-        _state = new State(parameters, CabinetBuilder.Build(parameters, standards));
+        _state = new State(parameters,
+            CabinetBuilder.Build(parameters, standards, partIds is null ? null : slot => partIds[slot]));
     }
 
     /// <summary>Raised after the cabinet has changed.</summary>
@@ -37,6 +41,13 @@ public sealed class CabinetDocument
     public CabinetParameters Parameters => _state.Parameters;
 
     public IReadOnlyList<Part> Parts => _state.Parts;
+
+    /// <summary>
+    /// Identifies the current state. Undo and redo return to the same object, so it tells whether a state was saved.
+    /// </summary>
+    public object CurrentState => _state;
+
+    public bool IsGrouping => _groupStart is not null;
 
     public bool CanUndo => _undo.Count > 0 || GroupHasChanges;
 
@@ -57,7 +68,10 @@ public sealed class CabinetDocument
             ResetKnownIds();
         }
 
-        MoveTo(new State(next, CabinetBuilder.Build(next, Standards, IdFor)));
+        // Typing back to where the group started is the same state, not an equal new one.
+        MoveTo(next == _groupStart?.Parameters
+            ? _groupStart
+            : new State(next, CabinetBuilder.Build(next, Standards, IdFor)));
         return null;
     }
 

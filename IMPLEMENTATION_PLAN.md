@@ -2,7 +2,7 @@
 
 This file records the order of work and its progress. What to build, and why, is in the design document, `FurnitureProgram_Design.md`. Section numbers below refer to that document.
 
-**Current step: 1.3**
+**Current step: 1.3.** Implemented, waits for the user to try it.
 
 ## Approach
 
@@ -160,3 +160,7 @@ P2 and P3 features are planned after version 1.0, according to what the workshop
 | 2026-12-01 | A part is the same part while its slot exists (role and index; shelves from the bottom, doors from the left). Undo and redo restore IDs. A part removed and added again in a later edit is a new part with a new ID |
 | 2026-12-01 | Part numbers are only positions in the list and may change. Labels and drawings must use the permanent ID to identify a part |
 | 2026-12-01 | Step 1.2 has nothing to see in the app, so it was ticked on tests alone |
+| 2026-12-01 | Project files (.furn) are a ZIP with project.json and its checksum, format version 1. A changed or damaged file is refused rather than opened with wrong sizes |
+| 2026-12-01 | A project file stores the standards it was made with. Undo history is not stored |
+| 2026-12-01 | Autosave every 60 seconds to a recovery file in %LocalAppData%/Furniture/Recovery, never to the project file itself |
+| 2026-12-01 | Saving while typing finishes the typing first. Invalid text is discarded, so a half-typed value is never saved |

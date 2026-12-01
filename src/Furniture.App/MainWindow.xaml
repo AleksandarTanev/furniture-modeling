@@ -3,11 +3,18 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:r="clr-namespace:Furniture.App.Resources"
         xmlns:views="clr-namespace:Furniture.App.Views"
-        xmlns:vm="clr-namespace:Furniture.App.ViewModels"
-        Title="{r:Loc AppTitle}" Width="1200" Height="800" MinWidth="700" MinHeight="500">
-    <Window.DataContext>
-        <vm:MainViewModel />
-    </Window.DataContext>
+        Title="{Binding Title}" Width="1200" Height="800" MinWidth="700" MinHeight="500">
+    <DockPanel>
+    <Menu DockPanel.Dock="Top">
+        <MenuItem Header="{r:Loc MenuFile}" AutomationProperties.AutomationId="MenuFile">
+            <MenuItem Header="{r:Loc MenuNew}" Command="{Binding NewCommand}" InputGestureText="Ctrl+N" />
+            <MenuItem Header="{r:Loc MenuOpen}" Command="{Binding OpenCommand}" InputGestureText="Ctrl+O" />
+            <MenuItem Header="{r:Loc MenuSave}" Command="{Binding SaveCommand}" InputGestureText="Ctrl+S" />
+            <MenuItem Header="{r:Loc MenuSaveAs}" Command="{Binding SaveAsCommand}" InputGestureText="Ctrl+Shift+S" />
+            <Separator />
+            <MenuItem Header="{r:Loc MenuExit}" Click="OnExit" InputGestureText="Alt+F4" />
+        </MenuItem>
+    </Menu>
     <Grid>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="220" />
@@ -56,6 +63,7 @@
                     Padding="8,4" Click="OnZoomToFit" />
             <TextBlock AutomationProperties.AutomationId="Error" Text="{Binding ErrorMessage}"
                        Foreground="#B00020" TextWrapping="Wrap" Margin="0,16,0,0" />
+            <TextBlock Text="{Binding AutosaveWarning}" Foreground="#B00020" TextWrapping="Wrap" />
         </StackPanel>
 
         <views:CabinetView x:Name="View" Grid.Column="1"
@@ -75,4 +83,5 @@
             </DataGrid.Columns>
         </DataGrid>
     </Grid>
+    </DockPanel>
 </Window>
