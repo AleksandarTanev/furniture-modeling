@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Furniture.Core.Cabinets;
 using Furniture.Core.Editing;
+using Furniture.Core.Fittings;
 using Furniture.Core.Joints;
 using Furniture.Core.Parts;
 using Furniture.Core.Sections;
@@ -34,7 +35,7 @@ public sealed class ProjectStoreTests : IDisposable
         new WorkshopStandards
         {
             Board = new Material("Дъб \"18.5\"", 18.5m, HasGrain: false),
-            BackPanel = new Material("Гръб", 4m, HasGrain: true),
+            BackPanel = new Material("Гръб", 3.5m, HasGrain: true),
             Band = new EdgeBand("ABS", 0.4m),
             BackMargin = 2.5m,
             ShelfWidthClearance = 1m,
@@ -48,6 +49,9 @@ public sealed class ProjectStoreTests : IDisposable
             Bands = new([new EdgeBand("B", 0.7m)]),
             Joints = JointStandards.Fields.Select((f, i) => (f, i)).Aggregate(
                 new JointStandards { TopBottom = JointType.Cam, Shelf = JointType.Dowel, Divider = JointType.Confirmat },
+                (s, x) => x.f.Write(s, x.f.Read(s) + 0.01m * (x.i + 1))),
+            Fittings = FittingStandards.Fields.Select((f, i) => (f, i)).Where(x => x.f.Name != "pinExtra").Aggregate(
+                new FittingStandards { Back = BackType.Groove, Pins = PinMode.Around, Base = BaseType.SidesToFloor, PinExtra = 3m },
                 (s, x) => x.f.Write(s, x.f.Read(s) + 0.01m * (x.i + 1))),
         });
 
@@ -198,6 +202,76 @@ public sealed class ProjectStoreTests : IDisposable
         WriteRaw(Version6.Replace(find, replace));
         Assert.Equal(ProjectFileError.Damaged,
             Assert.Throws<ProjectFileException>(() => ProjectStore.Load(FilePath)).Error);
+    }
+
+    /// <summary>A file of format version 7. It must stay readable forever; never edit it.</summary>
+    private static readonly string Version7 = Version6
+        .Replace("\"formatVersion\": 6", "\"formatVersion\": 7")
+        .Replace("\"topBottom\": \"camAndDowel\"", "\"topBottom\": \"dowel\"")
+        .Replace("\"maxDimension\": 5000,", """
+            "maxDimension": 5000,
+            "fittings": {
+              "back": "groove", "pins": "row", "base": "legsAndPlinth",
+              "measurements": {
+                "backDepth": 9, "backClearance": 1.5, "backGrooveDistance": 11, "backGrooveWidth": 4.5, "pinDiameter": 5,
+                "pinDepth": 11, "pinFront": 38, "pinBack": 39, "pinSpacing": 32, "pinOffset": 3, "pinEndDistance": 61,
+                "pinExtra": 3, "pinRowStart": 65, "baseHeight": 120, "plinthSetback": 51, "plinthGap": 4, "legInset": 52,
+                "legMaxSpacing": 810
+              }
+            },
+            """)
+        .Replace("{ \"role\": \"back\",", "{ \"role\": \"plinth\", \"index\": 0, \"id\": \"00000000-0000-0000-0000-0000000000c1\" },\n{ \"role\": \"back\",");
+
+    [Fact]
+    public void Version_7_files_stay_readable()
+    {
+        WriteRaw(Version7);
+        var project = ProjectStore.Load(FilePath);
+        Assert.Equal(new FittingStandards
+        {
+            Back = BackType.Groove, Pins = PinMode.Row, Base = BaseType.LegsAndPlinth, BackDepth = 9m, BackClearance = 1.5m,
+            BackGrooveDistance = 11m, BackGrooveWidth = 4.5m, PinDiameter = 5m, PinDepth = 11m, PinFront = 38m, PinBack = 39m,
+            PinSpacing = 32m, PinOffset = 3m, PinEndDistance = 61m, PinExtra = 3m, PinRowStart = 65m, BaseHeight = 120m,
+            PlinthSetback = 51m, PlinthGap = 4m, LegInset = 52m, LegMaxSpacing = 810m,
+        }, project.Standards.Fittings);
+        Assert.Equal("c1", project.ToDocument().Parts.Single(p => p.Kind == PartKind.Plinth).Id.Value.ToString()[^2..]);
+    }
+
+    [Theory]
+    [InlineData("\"pinExtra\": 3", "\"pinExtra\": 1.5")]
+    [InlineData("\"pinExtra\": 3, ", "")]
+    [InlineData("\"pins\": \"row\"", "\"pins\": \"column\"")]
+    [InlineData("\"base\": \"legsAndPlinth\"", "\"base\": \"legs\"")]
+    [InlineData("\"role\": \"plinth\"", "\"role\": \"door\"")]
+    [InlineData("\"fittings\"", "\"other\"")]
+    [InlineData("\"backGrooveWidth\": 4.5", "\"backGrooveWidth\": 2")]
+    public void Invalid_fittings_are_rejected(string find, string replace)
+    {
+        Assert.Contains(find, Version7);
+        WriteRaw(Version7.Replace(find, replace));
+        Assert.Equal(ProjectFileError.Damaged,
+            Assert.Throws<ProjectFileException>(() => ProjectStore.Load(FilePath)).Error);
+    }
+
+    [Fact]
+    public void A_file_of_version_7_without_fittings_is_rejected()
+    {
+        // Without the fittings there would be no plinth either, so the parts alone do not give it away.
+        WriteRaw(Version6.Replace("\"formatVersion\": 6", "\"formatVersion\": 7"));
+        Assert.Equal(ProjectFileError.Damaged,
+            Assert.Throws<ProjectFileException>(() => ProjectStore.Load(FilePath)).Error);
+    }
+
+    [Fact]
+    public void Older_files_have_no_fittings()
+    {
+        foreach (var file in new[] { Version1, Version2, Version3, Version4, Version5, Version6 })
+        {
+            WriteRaw(file);
+            var project = ProjectStore.Load(FilePath);
+            Assert.Equal(new FittingStandards(), project.Standards.Fittings);
+            Assert.All(project.ToDocument().Parts, p => Assert.Empty(p.Calculated));
+        }
     }
 
     [Fact]
@@ -607,7 +681,7 @@ public sealed class ProjectStoreTests : IDisposable
     }
 
     [Theory]
-    [InlineData("\"formatVersion\": 1", "\"formatVersion\": 7", ProjectFileError.NewerVersion)]
+    [InlineData("\"formatVersion\": 1", "\"formatVersion\": 8", ProjectFileError.NewerVersion)]
     [InlineData("\"formatVersion\": 1", "\"formatVersion\": 0", ProjectFileError.Damaged)]
     [InlineData("\"width\": 800", "\"width\": 10", ProjectFileError.Damaged)]
     [InlineData("\"width\": 800", "\"width\": 1e28", ProjectFileError.Damaged)]

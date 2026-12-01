@@ -10,6 +10,7 @@ public enum PartKind
     Divider,
     Door,
     Back,
+    Plinth,
 }
 
 /// <summary>Axis of the cabinet: X width, Y depth, Z height.</summary>
@@ -48,6 +49,12 @@ public sealed record Part(
 
     /// <summary>The holes of joints with other parts. Calculated, so they cannot be changed.</summary>
     public ValueList<Hole> JointHoles { get; init; } = ValueList<Hole>.Empty;
+
+    /// <summary>Grooves for the back and holes for shelf pins. Calculated, so they cannot be changed.</summary>
+    public ValueList<Operation> Calculated { get; init; } = ValueList<Operation>.Empty;
+
+    /// <summary>Everything that is drilled or milled into the part.</summary>
+    public IEnumerable<Operation> AllOperations => Operations.Concat(JointHoles).Concat(Calculated);
 
     public CabinetSide SideOf(PartEdge edge) => SideOf(
         edge is PartEdge.Start or PartEdge.End ? Placement.LengthAxis : Placement.WidthAxis,

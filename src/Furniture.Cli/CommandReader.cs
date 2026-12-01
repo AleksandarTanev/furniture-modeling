@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Furniture.Core.Cabinets;
 using Furniture.Core.Editing;
+using Furniture.Core.Fittings;
 using Furniture.Core.Joints;
 using Furniture.Core.Parts;
 
@@ -24,7 +25,7 @@ public sealed class CommandReader(CabinetDocument document, WorkshopStandards li
     [
         "setWidth", "setHeight", "setDepth", "setDoors", "setShelves", "setDividers", "setSectionSize", "setShelfFixed",
         "removeBoard", "setPartName", "setPartMaterial", "setPartGrain", "setPartBand", "resetPart",
-        "addHole", "addGroove", "removeOperation", "setJoint", "setBoard", "setBackPanel", "setBand", "setStandard",
+        "addHole", "addGroove", "removeOperation", "setJoint", "setBack", "setPins", "setBase", "setBoard", "setBackPanel", "setBand", "setStandard",
     ];
 
     private JsonElement _command;
@@ -115,6 +116,9 @@ public sealed class CommandReader(CabinetDocument document, WorkshopStandards li
             "setBand" => Do(s with { Band = Band() }),
             "setStandard" => SetStandard(),
             "setJoint" => SetJoint(),
+            "setBack" => Do(s with { Fittings = s.Fittings with { Back = Choice<BackType>() } }),
+            "setPins" => Do(s with { Fittings = s.Fittings with { Pins = Choice<PinMode>() } }),
+            "setBase" => Do(s with { Fittings = s.Fittings with { Base = Choice<BaseType>() } }),
             _ => throw new ToolException("unknownCommand",
                 $"There is no command \"{name}\". The commands are: {string.Join(", ", Names)}."),
         };
@@ -265,10 +269,21 @@ public sealed class CommandReader(CabinetDocument document, WorkshopStandards li
             "preMilling" => s with { PreMilling = value },
             _ when JointStandards.Fields.FirstOrDefault(f => f.Name == name) is { } field =>
                 s with { Joints = field.Write(s.Joints, value) },
+            _ when FittingStandards.Fields.FirstOrDefault(f => f.Name == name) is { } field =>
+                s with { Fittings = field.Write(s.Fittings, value) },
             _ => throw new ToolException("badValue", $"There is no standard \"{name}\". The standards are: "
                 + "doorGap, doorMargin, shelfWidthClearance, shelfDepthReduction, backMargin, preMilling, "
-                + string.Join(", ", JointStandards.Fields.Select(f => f.Name)) + "."),
+                + string.Join(", ", JointStandards.Fields.Select(f => f.Name).Concat(FittingStandards.Fields.Select(f => f.Name))) + "."),
         });
+    }
+
+    private T Choice<T>() where T : struct, Enum
+    {
+        var text = Text("value");
+        foreach (var value in Enum.GetValues<T>())
+            if (Camel(value.ToString()) == text) return value;
+        throw new ToolException("badValue",
+            "The value must be one of: " + string.Join(", ", Enum.GetValues<T>().Select(v => Camel(v.ToString()))) + ".");
     }
 
     private CabinetError? SetJoint()

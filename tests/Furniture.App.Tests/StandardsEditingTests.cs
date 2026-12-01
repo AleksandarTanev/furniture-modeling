@@ -6,6 +6,7 @@ using System.Windows.Media;
 using Furniture.App.ViewModels;
 using Furniture.App.Views;
 using Furniture.Core.Cabinets;
+using Furniture.Core.Fittings;
 using Furniture.Core.Joints;
 using Furniture.Core.Parts;
 using Furniture.Storage;
@@ -371,6 +372,56 @@ public sealed class StandardsEditingTests : IDisposable
         Assert.Null(Furniture.Rendering.PartMeshFactory.CreateHoles(Of(PartRole.LeftSide)));
         _vm.TopBottomJoint = Option(JointType.Dowel);
         Assert.NotNull(Furniture.Rendering.PartMeshFactory.CreateHoles(Of(PartRole.LeftSide)));
+    }
+
+    // --- Back, shelf pins and base
+
+    [Fact]
+    public void Fittings_can_be_chosen_measured_and_undone()
+    {
+        _vm.BackChoice = _vm.BackOptions.Single(o => o.Value.Equals(BackType.Groove));
+        Assert.Contains(_vm.Rows, r => r.Finished == "778 × 698");
+        _vm.PinChoice = _vm.PinOptions.Single(o => o.Value.Equals(PinMode.Row));
+        Assert.Equal("Shelf 1 will sit 3.5 mm higher than drawn, at the nearest hole.".Replace("3.5", 3.5m.ToString()), _vm.FittingNotices);
+        _vm.BaseChoice = _vm.BaseOptions.Single(o => o.Value.Equals(BaseType.LegsAndPlinth));
+        Visit(_vm.FittingFields.Single(f => f.Id == "baseHeight").Field, "1", "15", "150");
+        Assert.Contains(_vm.Rows, r => (r.Name, r.Finished) == ("Plinth", "800 × 150"));
+        Assert.Equal("4 × shelf pin, 4 × leg (legs: 50 / 750 from the left, 50 / 510 from the front)", _vm.Hardware);
+        for (var i = 0; i < 4; i++) _vm.UndoCommand.Execute(null);
+        Assert.False(_vm.IsModified);
+        Assert.Equal(("", ""), (_vm.Hardware, _vm.FittingNotices));
+        Assert.Equal(BackType.Overlay, _vm.BackChoice!.Value);
+    }
+
+    [Fact]
+    public void Each_fitting_choice_changes_only_its_own()
+    {
+        _vm.PinChoice = _vm.PinOptions.Single(o => o.Value.Equals(PinMode.Around));
+        Assert.Equal((BackType.Overlay, PinMode.Around, BaseType.None),
+            ((BackType)_vm.BackChoice!.Value, (PinMode)_vm.PinChoice!.Value, (BaseType)_vm.BaseChoice!.Value));
+        _vm.PinChoice = null;
+        _vm.BackChoice = null;
+        _vm.BaseChoice = null;
+        Assert.Equal(PinMode.Around, _vm.PinChoice!.Value);
+    }
+
+    [Fact]
+    public void Pin_holes_and_grooves_are_listed_and_drawn()
+    {
+        _vm.BackChoice = _vm.BackOptions.Single(o => o.Value.Equals(BackType.Groove));
+        _vm.PinChoice = _vm.PinOptions.Single(o => o.Value.Equals(PinMode.Around));
+        _vm.SelectPart(Of(PartRole.LeftSide).Id);
+        Assert.Equal(11, _vm.JointHoles.Count);
+        Assert.Contains(_vm.JointHoles, h => h.Name.StartsWith("Groove 4 wide, 8 deep"));
+        Assert.NotNull(Furniture.Rendering.PartMeshFactory.CreateHoles(Of(PartRole.LeftSide)));
+    }
+
+    [Fact]
+    public void The_plinth_can_be_selected_in_the_tree()
+    {
+        _vm.BaseChoice = _vm.BaseOptions.Single(o => o.Value.Equals(BaseType.SidesToFloor));
+        _vm.Tree.Single(i => i.Name == "Plinth").IsSelected = true;
+        Assert.Equal(Of(PartRole.Plinth).Id, _vm.SelectedPartId);
     }
 
     // --- The editor of the library

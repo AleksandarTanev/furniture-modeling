@@ -1,3 +1,4 @@
+using Furniture.Core.Fittings;
 using Furniture.Core.Joints;
 using Furniture.Core.Parts;
 using Furniture.Core.Sections;
@@ -30,7 +31,8 @@ public static class CabinetBuilder
                 material.HasGrain ? GrainDirection.AlongLength : GrainDirection.None, placement), p, s));
 
         foreach (var (role, x) in new[] { (PartRole.LeftSide, 0m), (PartRole.RightSide, p.Width - t) })
-            Add(new(role), PartKind.Side, layout.Side, s.Board, front, new(new(x, 0m, 0m), Axis.Z, Axis.Y));
+            Add(new(role), PartKind.Side, layout.Side, s.Board, front,
+                new(new(x, 0m, p.Height - layout.Side.Length), Axis.Z, Axis.Y));
 
         foreach (var (role, z) in new[] { (PartRole.Bottom, 0m), (PartRole.Top, p.Height - t) })
             Add(new(role), PartKind.TopBottom, layout.TopBottom, s.Board, front, new(new(t, 0m, z), Axis.X, Axis.Y));
@@ -63,9 +65,18 @@ public static class CabinetBuilder
         }
 
         Add(new(PartRole.Back), PartKind.Back, layout.Back, s.BackPanel, EdgeBanding.None,
-            new(new(s.BackMargin, p.Depth, s.BackMargin), Axis.X, Axis.Z));
+            new(layout.BackOrigin, Axis.X, Axis.Z));
 
-        return JointBuilder.Attach(parts, LooseShelves(p, s), s.Joints);
+        var f = s.Fittings;
+        if (f.HasPlinth)
+        {
+            // Between the sides if they reach the floor, or else over the full width in front of the legs.
+            var x = f.Base == BaseType.SidesToFloor ? t : 0m;
+            Add(new(PartRole.Plinth), PartKind.Plinth, new(p.Width - 2 * x, f.BaseHeight - f.PlinthGap), s.Board, EdgeBanding.None,
+                new(new(x, f.PlinthSetback, f.PlinthGap - f.BaseHeight), Axis.X, Axis.Z));
+        }
+
+        return FittingBuilder.Attach(JointBuilder.Attach(parts, LooseShelves(p, s), s.Joints), p, s);
     }
 
     public static IReadOnlySet<PartId> LooseShelves(CabinetParameters p, WorkshopStandards s) =>

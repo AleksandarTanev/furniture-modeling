@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using Furniture.App.Resources;
 using Furniture.Core.Cabinets;
 using Furniture.Core.Editing;
+using Furniture.Core.Fittings;
 using Furniture.Core.Joints;
 using Furniture.Core.Parts;
 using Furniture.Storage;
@@ -10,6 +11,8 @@ using Furniture.Storage;
 namespace Furniture.App.ViewModels;
 
 public sealed record JointOption(string Name, JointType Type);
+
+public sealed record FittingOption(string Name, Enum Value);
 
 /// <summary>A numeric rule of the standards.</summary>
 public sealed record StandardField(string Id, string Label, FieldViewModel Field);
@@ -169,6 +172,66 @@ public sealed partial class MainViewModel
         return null;
     }
 
+    /// <summary>The measurements of back, shelf pins and base.</summary>
+    public IReadOnlyList<StandardField> FittingFields { get; private set; } = [];
+
+    public IReadOnlyList<FittingOption> BackOptions { get; } = OptionsOf<BackType>("Back");
+
+    public IReadOnlyList<FittingOption> PinOptions { get; } = OptionsOf<PinMode>("Pins");
+
+    public IReadOnlyList<FittingOption> BaseOptions { get; } = OptionsOf<BaseType>("Base");
+
+    [ObservableProperty]
+    private string _fittingNotices = "";
+
+    [ObservableProperty]
+    private string _hardware = "";
+
+    private FittingStandards Fittings => _document.Standards.Fittings;
+
+    public FittingOption? BackChoice
+    {
+        get => BackOptions.First(o => o.Value.Equals(Fittings.Back));
+        set => SetFitting(value, Fittings.Back, v => Fittings with { Back = (BackType)v });
+    }
+
+    public FittingOption? PinChoice
+    {
+        get => PinOptions.First(o => o.Value.Equals(Fittings.Pins));
+        set => SetFitting(value, Fittings.Pins, v => Fittings with { Pins = (PinMode)v });
+    }
+
+    public FittingOption? BaseChoice
+    {
+        get => BaseOptions.First(o => o.Value.Equals(Fittings.Base));
+        set => SetFitting(value, Fittings.Base, v => Fittings with { Base = (BaseType)v });
+    }
+
+    private static List<FittingOption> OptionsOf<T>(string name) where T : struct, Enum =>
+        Enum.GetValues<T>().Select(v => new FittingOption(Text.Get($"Fitting{name}{v}"), v)).ToList();
+
+    private void SetFitting(FittingOption? option, Enum current, Func<Enum, FittingStandards> change)
+    {
+        if (option is not null && !option.Value.Equals(current))
+            SetStandards(_document.Standards with { Fittings = change(option.Value) });
+    }
+
+    private void ShowFittings()
+    {
+        var (p, s) = (_document.Parameters, _document.Standards);
+        FittingNotices = string.Join(Environment.NewLine, FittingBuilder.FindNotices(Parts, p, s).Select(n => string.Format(
+            Text.Get(n.Kind == FittingNoticeKind.NoPinHole ? "NoticeNoPinHole" : n.Difference > 0 ? "NoticeHigher" : "NoticeLower"),
+            NameOf(n.Part), Format(Math.Abs(n.Difference)))));
+        var legs = FittingBuilder.Legs(p, s);
+        Hardware = string.Join(", ", FittingBuilder.Hardware(Parts, p, s)
+            .Select(h => $"{h.Quantity} × {Text.Get("Hardware" + h.Kind)}"))
+            + (legs.Count == 0 ? "" : " " + string.Format(Text.Get("LegPositions"),
+                string.Join(" / ", legs.Select(l => Format(l.X)).Distinct()), string.Join(" / ", legs.Select(l => Format(l.Y)).Distinct())));
+        OnPropertyChanged(nameof(BackChoice));
+        OnPropertyChanged(nameof(PinChoice));
+        OnPropertyChanged(nameof(BaseChoice));
+    }
+
     /// <summary>The measurements of joints.</summary>
     public IReadOnlyList<StandardField> JointFields { get; private set; } = [];
 
@@ -221,6 +284,9 @@ public sealed partial class MainViewModel
 
     private void CreateStandardFields()
     {
+        FittingFields = FittingStandards.Fields
+            .Select(f => Create(f.Name, s => f.Read(s.Fittings), (s, v) => s with { Fittings = f.Write(s.Fittings, v) }))
+            .ToList();
         JointFields = JointStandards.Fields
             .Select(f => Create(f.Name, s => f.Read(s.Joints), (s, v) => s with { Joints = f.Write(s.Joints, v) }))
             .ToList();
@@ -257,5 +323,6 @@ public sealed partial class MainViewModel
         OnPropertyChanged(nameof(BackPanel));
         OnPropertyChanged(nameof(Band));
         ShowJoints();
+        ShowFittings();
     }
 }

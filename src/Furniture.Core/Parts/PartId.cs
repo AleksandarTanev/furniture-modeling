@@ -19,6 +19,7 @@ public enum PartRole
     Divider,
     Door,
     Back,
+    Plinth,
 }
 
 /// <summary>

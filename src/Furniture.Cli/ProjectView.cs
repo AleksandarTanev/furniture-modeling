@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Furniture.Core.Cabinets;
 using Furniture.Core.Editing;
+using Furniture.Core.Fittings;
 using Furniture.Core.Joints;
 using Furniture.Core.Parts;
 using Furniture.Core.Sections;
@@ -26,6 +27,13 @@ public static class ProjectView
             ["partList"] = Array(PartList.From(document.Parts, s).Select(Row)),
             ["jointWarnings"] = Array(JointBuilder.FindWarnings(document.Parts, CabinetBuilder.LooseShelves(p, s), s.Joints)
                 .Select(w => JsonValue.Create(Messages.Of(w)))),
+            ["fittingNotices"] = Array(FittingBuilder.FindNotices(document.Parts, p, s)
+                .Select(n => JsonValue.Create(Messages.Of(n)))),
+            ["hardware"] = Array(FittingBuilder.Hardware(document.Parts, p, s).Select(h => new JsonObject
+            {
+                ["item"] = CommandReader.Camel(h.Kind.ToString()), ["quantity"] = h.Quantity,
+            })),
+            ["legs"] = Array(FittingBuilder.Legs(p, s).Select(l => new JsonObject { ["x"] = N(l.X), ["y"] = N(l.Y) })),
         };
         if (brief) return result;
 
@@ -39,6 +47,7 @@ public static class ProjectView
                 ["shelfWidthClearance"] = N(s.ShelfWidthClearance), ["shelfDepthReduction"] = N(s.ShelfDepthReduction),
                 ["backMargin"] = N(s.BackMargin), ["preMilling"] = N(s.PreMilling),
                 ["joints"] = Joints(s.Joints),
+                ["fittings"] = Fittings(s.Fittings),
             },
             ["materials"] = Array(Materials(s, library).Select(Material)),
             ["bands"] = Array(Bands(s, library).Select(Band)),
@@ -61,6 +70,18 @@ public static class ProjectView
             ["divider"] = CommandReader.Camel(joints.Divider.ToString()),
         };
         foreach (var field in JointStandards.Fields) result[field.Name] = N(field.Read(joints));
+        return result;
+    }
+
+    private static JsonObject Fittings(FittingStandards fittings)
+    {
+        var result = new JsonObject
+        {
+            ["back"] = CommandReader.Camel(fittings.Back.ToString()),
+            ["pins"] = CommandReader.Camel(fittings.Pins.ToString()),
+            ["base"] = CommandReader.Camel(fittings.Base.ToString()),
+        };
+        foreach (var field in FittingStandards.Fields) result[field.Name] = N(field.Read(fittings));
         return result;
     }
 
@@ -187,6 +208,12 @@ public static class ProjectView
                 hole.Remove("id");
                 hole.Remove("kind");
                 return hole;
+            })),
+            ["calculated"] = Array(part.Calculated.Select(o =>
+            {
+                var operation = Operation(part, o);
+                operation.Remove("id");
+                return operation;
             })),
             ["from"] = new JsonObject { ["x"] = N(min.X), ["y"] = N(min.Y), ["z"] = N(min.Z) },
             ["to"] = new JsonObject { ["x"] = N(max.X), ["y"] = N(max.Y), ["z"] = N(max.Z) },

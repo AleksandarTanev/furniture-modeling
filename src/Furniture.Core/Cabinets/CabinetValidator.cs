@@ -1,3 +1,4 @@
+using Furniture.Core.Fittings;
 using Furniture.Core.Parts;
 using Furniture.Core.Sections;
 
@@ -30,6 +31,9 @@ public enum CabinetError
     OperationNotFound,
     TooManyOperations,
     JointDoesNotFit,
+    BackDoesNotFit,
+    PinsDoNotFit,
+    PlinthDoesNotFit,
 }
 
 public static class CabinetValidator
@@ -59,7 +63,16 @@ public static class CabinetValidator
         if (layout.InnerHeight <= 0 || layout.Back.Width <= 0 || (hasDoor && door.Length <= 0))
             return CabinetError.HeightTooSmall;
         if (hasDoor && door.Width <= 0) return CabinetError.TooManyDoors;
-        if (side.Width <= 0) return CabinetError.DepthTooSmall;
+        if (side.Width <= 0 || CabinetLayout.InnerDepth(p, s) <= 0) return CabinetError.DepthTooSmall;
+
+        var f = s.Fittings;
+        if (f.Back == BackType.Groove && f.BackGrooveWidth < s.BackPanel.Thickness) return CabinetError.BackDoesNotFit;
+
+        // The back must reach into the rebate or groove.
+        if (f.Back != BackType.Overlay && (f.BackClearance >= f.BackDepth || f.BackDepth >= s.Board.Thickness))
+            return CabinetError.BackDoesNotFit;
+        if (f.HasPlinth && (f.PlinthGap >= f.BaseHeight || f.PlinthSetback + s.Board.Thickness > p.Depth))
+            return CabinetError.PlinthDoesNotFit;
 
         SectionLayout sections;
         try

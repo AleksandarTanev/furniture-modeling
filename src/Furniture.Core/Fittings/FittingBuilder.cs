@@ -1,0 +1,241 @@
+using System.Security.Cryptography;
+using System.Text;
+using Furniture.Core.Cabinets;
+using Furniture.Core.Joints;
+using Furniture.Core.Parts;
+using Furniture.Core.Sections;
+
+namespace Furniture.Core.Fittings;
+
+public enum FittingNoticeKind
+{
+    /// <summary>With full rows, the shelf sits higher or lower than it is drawn.</summary>
+    ShelfMoves,
+
+    /// <summary>There is no hole that the shelf could rest on.</summary>
+    NoPinHole,
+}
+
+/// <param name="Kind">What to tell the user.</param>
+/// <param name="Part">The shelf.</param>
+/// <param name="Difference">How much higher it sits than it is drawn. Negative: lower.</param>
+public sealed record FittingNotice(FittingNoticeKind Kind, Part Part, decimal Difference = 0m);
+
+/// <summary>Something to buy. Not a part that is cut.</summary>
+public sealed record HardwareItem(HardwareKind Kind, int Quantity);
+
+public enum HardwareKind
+{
+    Dowel,
+    Confirmat,
+    Cam,
+    ShelfPin,
+    Leg,
+}
+
+/// <summary>Grooves for the back and holes for shelf pins, and the list of hardware.</summary>
+public static class FittingBuilder
+{
+    /// <summary>One row of holes in the face of a board.</summary>
+    private sealed record Pin(Part Board, PartFace Face, decimal Y, decimal Z, bool IsMain);
+
+    /// <exception cref="CabinetCommandException">The fittings do not fit.</exception>
+    public static IReadOnlyList<Part> Attach(IReadOnlyList<Part> parts, CabinetParameters p, WorkshopStandards s)
+    {
+        var f = s.Fittings;
+        if (f is { Back: BackType.Overlay, Pins: PinMode.None }) return parts;
+
+        var added = parts.ToDictionary(x => x.Id, _ => new List<Operation>());
+        if (f.Back != BackType.Overlay) AddGrooves(parts, s, added);
+        if (f.Pins != PinMode.None) AddPins(parts, p, s, added);
+        return parts.Select(x => added[x.Id].Count == 0 ? x : x with { Calculated = new(added[x.Id]) }).ToList();
+    }
+
+    public static IReadOnlyList<FittingNotice> FindNotices(IReadOnlyList<Part> parts, CabinetParameters p, WorkshopStandards s)
+    {
+        if (s.Fittings.Pins != PinMode.Row) return [];
+
+        var notices = new List<FittingNotice>();
+        foreach (var place in LooseShelves(parts, p, s))
+        {
+            var heights = GridHeights(place, s).ToList();
+            if (heights.Count == 0)
+            {
+                notices.Add(new FittingNotice(FittingNoticeKind.NoPinHole, place.Shelf));
+                continue;
+            }
+
+            var wanted = place.Shelf.Bounds.Min.Z - s.Fittings.PinOffset;
+            var difference = heights.MinBy(z => Math.Abs(z - wanted)) - wanted;
+            if (difference != 0m) notices.Add(new FittingNotice(FittingNoticeKind.ShelfMoves, place.Shelf, difference));
+        }
+
+        return notices;
+    }
+
+    public static IReadOnlyList<HardwareItem> Hardware(IReadOnlyList<Part> parts, CabinetParameters p, WorkshopStandards s)
+    {
+        var loose = CabinetBuilder.LooseShelves(p, s);
+        var count = Enum.GetValues<HardwareKind>().ToDictionary(k => k, _ => 0);
+        foreach (var connection in JointBuilder.FindConnections(parts, loose, s.Joints))
+        {
+            var joints = JointBuilder.Positions(connection, s.Joints).Count;
+            count[connection.Type switch
+            {
+                JointType.Dowel => HardwareKind.Dowel,
+                JointType.Confirmat => HardwareKind.Confirmat,
+                _ => HardwareKind.Cam,
+            }] += joints;
+            if (connection.Type == JointType.CamAndDowel) count[HardwareKind.Dowel] += 2;
+        }
+
+        if (s.Fittings.Pins != PinMode.None) count[HardwareKind.ShelfPin] = 4 * loose.Count;
+        count[HardwareKind.Leg] = Legs(p, s).Count;
+        return count.Where(c => c.Value > 0).Select(c => new HardwareItem(c.Key, c.Value)).ToList();
+    }
+
+    /// <summary>The centers of the legs, seen from above: distance from the left and from the front of the body.</summary>
+    public static IReadOnlyList<(decimal X, decimal Y)> Legs(CabinetParameters p, WorkshopStandards s)
+    {
+        var f = s.Fittings;
+        if (f.Base is not (BaseType.Legs or BaseType.LegsAndPlinth)) return [];
+
+        return Line(p.Width, f).SelectMany(x => Line(p.Depth, f).Select(y => (x, y))).ToList();
+
+        static IEnumerable<decimal> Line(decimal size, FittingStandards f)
+        {
+            var span = size - 2 * f.LegInset;
+            if (span <= 0m) return [Math.Round(size / 2, 1)];
+
+            var spaces = (int)Math.Ceiling(span / f.LegMaxSpacing);
+            return Enumerable.Range(0, spaces + 1).Select(i => Math.Round(f.LegInset + i * span / spaces, 1));
+        }
+    }
+
+    private static void AddGrooves(IReadOnlyList<Part> parts, WorkshopStandards s, Dictionary<PartId, List<Operation>> added)
+    {
+        var f = s.Fittings;
+        var (distance, width) = f.Back == BackType.Rebate ? (0m, s.BackPanel.Thickness) : (f.BackGrooveDistance, f.BackGrooveWidth);
+        foreach (var part in parts.Where(x => x.Kind is PartKind.Side or PartKind.TopBottom))
+        {
+            var face = part.Slot.Role is PartRole.LeftSide or PartRole.Bottom ? PartFace.High : PartFace.Low;
+            var floor = part.Kind == PartKind.Side && f.Base == BaseType.SidesToFloor ? f.BaseHeight : 0m;
+            var groove = new Groove(IdOf(part, "back"), face, true, new Measure(distance, true), width, f.BackDepth, floor);
+            if (OperationGeometry.Check(part, groove) is not null) throw new CabinetCommandException(CabinetError.BackDoesNotFit);
+
+            var box = OperationGeometry.Place(part, groove);
+            if (part.JointHoles.Any(h => OperationGeometry.BoundsOf(OperationGeometry.Place(part, h)).Overlaps(box)))
+                throw new CabinetCommandException(CabinetError.BackDoesNotFit);
+            added[part.Id].Add(groove);
+        }
+    }
+
+    /// <summary>A loose shelf, the boards at its left and right, and the opening it can be moved in.</summary>
+    private sealed record Place(Part Shelf, Area Area, decimal Low, decimal High);
+
+    private static IEnumerable<Place> LooseShelves(IReadOnlyList<Part> parts, CabinetParameters p, WorkshopStandards s)
+    {
+        var layout = SectionLayout.For(p, s);
+        foreach (var section in layout.Sections)
+        {
+            if (section.Section is not Split { Direction: SplitDirection.Rows } split) continue;
+
+            var boards = split.Separators.Select(x => layout.Separators.First(y => y.Separator.Id == x.Id)).ToList();
+            for (var i = 0; i < boards.Count; i++)
+            {
+                if (boards[i].IsFixed) continue;
+
+                // The shelf can be moved up and down until the next fixed board.
+                var below = boards.Take(i).LastOrDefault(b => b.IsFixed);
+                var above = boards.Skip(i + 1).FirstOrDefault(b => b.IsFixed);
+                yield return new Place(
+                    parts.First(x => x.Id == boards[i].Separator.Id), section.Area,
+                    below is null ? section.Area.Z : below.Area.Z + below.Area.Height,
+                    above is null ? section.Area.Z + section.Area.Height : above.Area.Z);
+            }
+        }
+    }
+
+    private static IEnumerable<decimal> GridHeights(Place place, WorkshopStandards s)
+    {
+        var f = s.Fittings;
+        var first = f.PinRowStart + Math.Ceiling((place.Low + f.PinEndDistance - f.PinRowStart) / f.PinSpacing) * f.PinSpacing;
+        for (var z = first; z <= place.High - f.PinEndDistance; z += f.PinSpacing) yield return z;
+    }
+
+    private static void AddPins(
+        IReadOnlyList<Part> parts, CabinetParameters p, WorkshopStandards s, Dictionary<PartId, List<Operation>> added)
+    {
+        var f = s.Fittings;
+        var pins = new List<Pin>();
+        foreach (var place in LooseShelves(parts, p, s))
+        {
+            var wanted = place.Shelf.Bounds.Min.Z - f.PinOffset;
+            var heights = f.Pins == PinMode.Row
+                ? GridHeights(place, s).Select(z => (Z: z, IsMain: false))
+                : Enumerable.Range(-(int)f.PinExtra, 2 * (int)f.PinExtra + 1)
+                    .Select(i => (Z: wanted + i * f.PinSpacing, IsMain: i == 0))
+                    .Where(h => h.IsMain || (h.Z >= place.Low + f.PinEndDistance && h.Z <= place.High - f.PinEndDistance));
+            foreach (var (z, isMain) in heights.ToList())
+            {
+                foreach (var (board, face) in Boards(parts, place, z))
+                {
+                    // Both faces of a divider can have pins at the same place, so one face is moved like its joints.
+                    var shift = board.Kind == PartKind.Divider && face == PartFace.Low ? s.Joints.OppositeShift : 0m;
+                    var (front, back) = (f.PinFront + shift, CabinetLayout.InnerDepth(p, s) - f.PinBack - shift);
+                    if (front >= back) throw new CabinetCommandException(CabinetError.PinsDoNotFit);
+
+                    pins.Add(new Pin(board, face, front, z, isMain));
+                    pins.Add(new Pin(board, face, back, z, isMain));
+                }
+            }
+        }
+
+        // The holes that shelves rest on come first. An additional hole that would meet something else is left out.
+        var taken = parts.ToDictionary(x => x.Id, x =>
+        {
+            var index = new BoxIndex();
+            foreach (var operation in x.JointHoles.Cast<Operation>().Concat(added[x.Id])) index.Add(BoundsOf(x, operation), 0);
+            return index;
+        });
+        var number = 0;
+        foreach (var pin in pins.DistinctBy(x => (x.Board.Id, x.Face, x.Y, x.Z)).OrderByDescending(x => x.IsMain))
+        {
+            var hole = new Hole(IdOf(pin.Board, $"pin|{pin.Face}|{pin.Y}|{pin.Z}"), pin.Face,
+                new Measure(pin.Z - pin.Board.Bounds.Min.Z), new Measure(pin.Y - pin.Board.Bounds.Min.Y), f.PinDiameter, f.PinDepth);
+            var fits = OperationGeometry.Check(pin.Board, hole) is null;
+            var box = BoundsOf(pin.Board, hole);
+            number++;
+            if (fits && !taken[pin.Board.Id].Overlaps(box, number))
+            {
+                taken[pin.Board.Id].Add(box, number);
+                added[pin.Board.Id].Add(hole);
+            }
+            else if (pin.IsMain || !fits)
+            {
+                throw new CabinetCommandException(CabinetError.PinsDoNotFit);
+            }
+        }
+    }
+
+    private static IEnumerable<(Part Board, PartFace Face)> Boards(IReadOnlyList<Part> parts, Place place, decimal z)
+    {
+        foreach (var board in parts.Where(x => x.Kind is PartKind.Side or PartKind.Divider))
+        {
+            var b = board.Bounds;
+            if (b.Min.Z > z || b.Max.Z < z) continue;
+            if (b.Max.X == place.Area.X) yield return (board, PartFace.High);
+            if (b.Min.X == place.Area.X + place.Area.Width) yield return (board, PartFace.Low);
+        }
+    }
+
+    private static Box BoundsOf(Part part, Operation operation) => operation switch
+    {
+        Hole h => OperationGeometry.BoundsOf(OperationGeometry.Place(part, h)),
+        Groove g => OperationGeometry.Place(part, g),
+        _ => throw new ArgumentOutOfRangeException(nameof(operation)),
+    };
+
+    private static OperationId IdOf(Part part, string what) => new(new Guid(
+        SHA256.HashData(Encoding.UTF8.GetBytes($"{part.Id.Value}|{what}")).AsSpan(0, 16)));
+}

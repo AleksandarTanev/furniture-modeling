@@ -33,7 +33,9 @@ In PowerShell, run `[Console]::OutputEncoding = [Text.Encoding]::UTF8` before yo
 
 ## Common mistakes
 
-- **Joint measurements are examples until the workshop has entered its own.** Choose or change joints only if the user asks for it. Always remind the user to check the measurements against the fittings and to drill a sample. Pass on every entry of `jointWarnings`.
+- **Full rows of shelf pins move shelves** to the nearest hole. Pass on every entry of `fittingNotices`. If a height must be exact, suggest pins `around`.
+- **The height is that of the body.** A base is below it. If the user means the total, set the height so that `outsideWithDoorsAndBack` is right.
+- **The measurements of joints, back, pins and base are examples until the workshop has entered its own.** Choose or change them only if the user asks for it. Always remind the user to check the measurements against the fittings and to drill a sample. Pass on every entry of `jointWarnings`.
 - **A new project has 1 shelf and 2 doors.** For columns, set the shelves of `inside` to 0 first. For an open cabinet, set the doors to 0.
 - **Depth is that of the body.** Doors and back add to it. If the user means the total, `outsideWithDoorsAndBack` shows it. Change the depth until it is right.
 - **"4 shelves" makes 5 spaces,** and "2 dividers" make 3 columns.

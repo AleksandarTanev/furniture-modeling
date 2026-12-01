@@ -68,6 +68,8 @@ Materials and bands must exist in your library (in the program: **Library > Mate
 
 > In `kitchen.furn`, join the top and bottom to the sides with dowels. List the holes of the left side.
 
+> In `kitchen.furn`, put the back in a groove, add legs of 12 cm with a plinth, and drill holes around each shelf. Tell me what hardware I need.
+
 > Show me the part list of `wardrobe.furn` and save it as a file for Excel.
 
 > Try what happens if `wardrobe.furn` gets 4 doors. Do not save it, only tell me the sizes.
@@ -192,6 +194,7 @@ The bookcase from the examples:
 | `materialNotFound`, `bandNotFound` | Add it in **Library > Materials and bands**, or use one of the names in the message |
 | `materialThickness` | One part can only get a material of the same thickness. For the whole cabinet, ask for another board |
 | `fixedSizesTooLarge` | The exact sizes do not fit. Make the cabinet larger or a size smaller |
+| `backDoesNotFit`, `pinsDoNotFit`, `plinthDoesNotFit` | See [Back, shelf pins and base](back-pins-base.md) |
 | `jointDoesNotFit` | The joints are not possible with these sizes or measurements. See [Joints](joints.md) |
 | `operationDoesNotFit` | A hole or groove would be outside its part, also after a resize. Move or remove it first |
 | `noAutomaticSection` | One section in a group must stay automatic. Fix one size fewer |

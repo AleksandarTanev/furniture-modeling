@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Furniture.Core.Cabinets;
+using Furniture.Core.Fittings;
 using Furniture.Core.Joints;
 using Furniture.Core.Parts;
 using Furniture.Core.Sections;
@@ -13,7 +14,7 @@ namespace Furniture.Storage;
 /// </summary>
 internal static class ProjectFormat
 {
-    public const int CurrentVersion = 6;
+    public const int CurrentVersion = 7;
 
     /// <summary>Upper limits that keep a damaged file from exhausting memory or time.</summary>
     private const decimal MaxSize = 100_000m;
@@ -108,7 +109,34 @@ internal static class ProjectFormat
     private sealed record StandardsDto(
         MaterialDto Board, MaterialDto BackPanel, BandDto Band, decimal BackMargin, decimal ShelfWidthClearance,
         decimal ShelfDepthReduction, decimal DoorMargin, decimal DoorGap, decimal PreMilling, decimal SizeStep,
-        decimal MaxDimension, MaterialDto[] Materials, BandDto[] Bands, JointsDto? Joints = null);
+        decimal MaxDimension, MaterialDto[] Materials, BandDto[] Bands, JointsDto? Joints = null,
+        FittingsDto? Fittings = null);
+
+    /// <summary>Since version 7. The measurements by name; all of them must be there.</summary>
+    private sealed record FittingsDto(
+        BackTypeDto Back, PinModeDto Pins, BaseTypeDto Base, Dictionary<string, decimal> Measurements);
+
+    private enum BackTypeDto
+    {
+        Overlay,
+        Rebate,
+        Groove,
+    }
+
+    private enum PinModeDto
+    {
+        None,
+        Around,
+        Row,
+    }
+
+    private enum BaseTypeDto
+    {
+        None,
+        Legs,
+        LegsAndPlinth,
+        SidesToFloor,
+    }
 
     /// <summary>Since version 6. The measurements by name; all of them must be there.</summary>
     private sealed record JointsDto(
@@ -140,6 +168,7 @@ internal static class ProjectFormat
         Shelf,
         Door,
         Back,
+        Plinth,
     }
 
     private sealed record RecoveryDto(DateTimeOffset SavedAt, string? OriginalPath = null);
@@ -184,9 +213,10 @@ internal static class ProjectFormat
         if (file.Cabinet.Interior.Size is not null) throw Invalid("interior size");
         var standards = FromDto(file.Standards);
         if (ReadVersion(json) >= 6 && file.Standards.Joints is null) throw Invalid("joints");
+        if (ReadVersion(json) >= 7 && file.Standards.Fittings is null) throw Invalid("fittings");
 
         // Checked before the cabinet is built, so that a wrong count cannot create millions of parts.
-        if (file.Parts.Length > MaxParts || file.Parts.Length != 5L + cabinet.DoorCount)
+        if (file.Parts.Length > MaxParts || file.Parts.Length != 5L + cabinet.DoorCount + (standards.Fittings.HasPlinth ? 1 : 0))
             throw Invalid("part count");
         if (CabinetValidator.Validate(cabinet, standards) is not null) throw Invalid("cabinet");
 
@@ -220,7 +250,26 @@ internal static class ProjectFormat
             s.PreMilling, s.SizeStep, s.MaxDimension,
             s.Materials.Select(ToDto).ToArray(), s.Bands.Select(ToDto).ToArray(),
             new JointsDto(ToDto(s.Joints.TopBottom), ToDto(s.Joints.Shelf), ToDto(s.Joints.Divider),
-                JointStandards.Fields.ToDictionary(f => f.Name, f => f.Read(s.Joints))));
+                JointStandards.Fields.ToDictionary(f => f.Name, f => f.Read(s.Joints))),
+            new FittingsDto(
+                Enum.Parse<BackTypeDto>(s.Fittings.Back.ToString()), Enum.Parse<PinModeDto>(s.Fittings.Pins.ToString()),
+                Enum.Parse<BaseTypeDto>(s.Fittings.Base.ToString()),
+                FittingStandards.Fields.ToDictionary(f => f.Name, f => f.Read(s.Fittings))));
+
+    private static FittingStandards FromDto(FittingsDto? dto)
+    {
+        if (dto is null) return new FittingStandards();
+        if (dto.Measurements.Count != FittingStandards.Fields.Count) throw Invalid("fittings");
+
+        var fittings = new FittingStandards
+        {
+            Back = Enum.Parse<BackType>(dto.Back.ToString()),
+            Pins = Enum.Parse<PinMode>(dto.Pins.ToString()),
+            Base = Enum.Parse<BaseType>(dto.Base.ToString()),
+        };
+        return FittingStandards.Fields.Aggregate(fittings, (current, field) =>
+            dto.Measurements.TryGetValue(field.Name, out var value) ? field.Write(current, value) : throw Invalid("fittings"));
+    }
 
     private static JointTypeDto ToDto(JointType type) => Enum.Parse<JointTypeDto>(type.ToString());
 
@@ -258,6 +307,7 @@ internal static class ProjectFormat
             SizeStep = s.SizeStep,
             MaxDimension = s.MaxDimension,
             Joints = FromDto(s.Joints),
+            Fittings = FromDto(s.Fittings),
         };
         return StandardsValidator.IsValid(standards) ? standards : throw Invalid("standards");
     }
@@ -432,6 +482,7 @@ internal static class ProjectFormat
         PartRole.Top => RoleDto.Top,
         PartRole.Door => RoleDto.Door,
         PartRole.Back => RoleDto.Back,
+        PartRole.Plinth => RoleDto.Plinth,
         _ => throw new ArgumentOutOfRangeException(nameof(role)),
     };
 
@@ -443,6 +494,7 @@ internal static class ProjectFormat
         RoleDto.Top => PartRole.Top,
         RoleDto.Door => PartRole.Door,
         RoleDto.Back => PartRole.Back,
+        RoleDto.Plinth => PartRole.Plinth,
         _ => throw Invalid("role"),
     };
 

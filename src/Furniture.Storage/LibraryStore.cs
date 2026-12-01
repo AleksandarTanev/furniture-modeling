@@ -54,10 +54,10 @@ public sealed class MemoryLibraryStore : ILibraryStore
 public sealed class SqliteLibraryStore(string path) : ILibraryStore
 {
     /// <summary>
-    /// 2: the standards contain joints. The tables are the same, but an older program would lose the joints when it
+    /// 2: the standards contain joints. 3: they contain fittings. The tables are the same, but an older program would lose them when it
     /// saves, so it must refuse the library.
     /// </summary>
-    private const int SchemaVersion = 2;
+    private const int SchemaVersion = 3;
 
     public Library Load() => Run(connection => Read(connection, null));
 

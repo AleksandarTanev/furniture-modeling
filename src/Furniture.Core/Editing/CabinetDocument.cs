@@ -80,7 +80,8 @@ public sealed class CabinetDocument
 
             var ids = start.Parts.ToDictionary(p => p.Slot, p => p.Id);
             var overrides = start.Parameters.Overrides;
-            foreach (var part in CabinetBuilder.Build(parameters, command.Standards, slot => ids[slot]))
+            foreach (var part in CabinetBuilder.Build(parameters, command.Standards,
+                slot => ids.TryGetValue(slot, out var id) ? id : PartId.New()))
             {
                 var change = overrides[part.Id];
                 if (change.Material is { } material && material.Thickness != part.Material.Thickness)

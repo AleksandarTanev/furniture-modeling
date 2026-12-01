@@ -23,7 +23,7 @@ In the **Standards** tab. Every change recalculates the whole cabinet and can be
 
 Values are from 0 to 1000, with up to two decimals. A value that the cabinet cannot be built with is refused.
 
-Joints are explained on [their own page](joints.md).
+[Joints](joints.md), and [back, shelf pins and base](back-pins-base.md), have their own pages.
 
 ## Library
 
@@ -50,7 +50,7 @@ A project that already uses a material keeps the old one. To use the changed one
 
 ## Limits
 
-- After a program with joints (step 2.2) has opened the library, older programs refuse it, because they would lose the joints.
+- After a newer program has opened the library, older programs refuse it, because they would lose the newer standards (joints since 2.2, back, pins and base since 2.3).
 - The first start has **example** materials and gaps. Replace them with your own.
 - Any material can be chosen as the board, even a 3 mm one, without a warning.
 - Standards for saw kerf and sheet sizes come with step 4.1.

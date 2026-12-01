@@ -41,6 +41,7 @@ Files of every older version open, and are stored in the newest format when you 
 | 4 | 1.7 | Permanent section IDs |
 | 5 | 2.1 | Holes and grooves |
 | 6 | 2.2 | Joints |
+| 7 | 2.3 | Back, shelf pins and base |
 
 ## Where things are
 

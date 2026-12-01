@@ -4,7 +4,7 @@
 
 Type **Width**, **Height**, **Depth** and the number of **Doors** on the left. The parts, the 3D view and the part list at the bottom change while you type. Both `800,5` and `800.5` work.
 
-These are the sizes of the **body**. Doors are in front of it and the back panel is behind it, so they add to the depth.
+These are the sizes of the **body**. Doors are in front of it and the back panel is behind it, so they add to the depth. Where the back is, and what is below the body, can be [chosen](back-pins-base.md).
 
 ## How parts are calculated
 
@@ -13,7 +13,7 @@ These are the sizes of the **body**. Doors are in front of it and the back panel
 | Side | height × depth |
 | Top / bottom | (width − 2 boards) × depth |
 | Door | (height − 2 margins) × (width − 2 margins − gaps) / number of doors |
-| Back | (width − 2 margins) × (height − 2 margins) |
+| Back, behind the body | (width − 2 margins) × (height − 2 margins) |
 | Shelf, divider | See [Inside](inside.md) |
 
 Gaps, margins and thicknesses come from the [standards](standards-and-library.md).

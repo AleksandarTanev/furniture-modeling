@@ -37,6 +37,7 @@
         <Grid.RowDefinitions>
             <RowDefinition />
             <RowDefinition Height="170" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <DockPanel Margin="16">
@@ -420,6 +421,30 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
+                    <TextBlock Text="{r:Loc FittingsHeading}" FontWeight="SemiBold" Margin="0,6,0,4" />
+                    <TextBlock Text="{r:Loc JointsHint}" TextWrapping="Wrap" Foreground="#B00020" Margin="0,0,0,8" />
+                    <TextBlock Text="{r:Loc FittingsBack}" Margin="0,0,0,2" />
+                    <views:ChoiceBox AutomationProperties.AutomationId="BackChoice" ItemsSource="{Binding BackOptions}" Choice="{Binding BackChoice}"
+                                     DisplayMemberPath="Name" Margin="0,0,0,8" />
+                    <TextBlock Text="{r:Loc FittingsPins}" Margin="0,0,0,2" />
+                    <views:ChoiceBox AutomationProperties.AutomationId="PinChoice" ItemsSource="{Binding PinOptions}" Choice="{Binding PinChoice}"
+                                     DisplayMemberPath="Name" Margin="0,0,0,8" />
+                    <TextBlock Text="{r:Loc FittingsBase}" Margin="0,0,0,2" />
+                    <views:ChoiceBox AutomationProperties.AutomationId="BaseChoice" ItemsSource="{Binding BaseOptions}" Choice="{Binding BaseChoice}"
+                                     DisplayMemberPath="Name" Margin="0,0,0,8" />
+                    <TextBlock AutomationProperties.AutomationId="FittingNotices" Text="{Binding FittingNotices}" TextWrapping="Wrap"
+                               Foreground="#1F5FA8" Margin="0,0,0,8" />
+                    <ItemsControl ItemsSource="{Binding FittingFields}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Label}" TextWrapping="Wrap" />
+                                    <TextBox AutomationProperties.AutomationId="{Binding DataContext.Id, RelativeSource={RelativeSource AncestorType=StackPanel}}" DataContext="{Binding Field}" Style="{StaticResource Field}"
+                                             Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                     <Button AutomationProperties.AutomationId="SaveAsDefault" Content="{r:Loc StandardsSave}" Focusable="False"
                             Command="{Binding SaveAsDefaultCommand}" Padding="8,4" Margin="0,4,0,6" />
                     <Button AutomationProperties.AutomationId="UseDefault" Content="{r:Loc StandardsUse}" Focusable="False"
@@ -429,6 +454,9 @@
             </TabItem>
         </TabControl>
 
+        <TextBlock Grid.Row="2" Grid.ColumnSpan="3" AutomationProperties.AutomationId="Hardware" Margin="12,4" TextWrapping="Wrap">
+            <Run Text="{r:Loc HardwareHeading}" FontWeight="SemiBold" /><Run Text=" " /><Run Text="{Binding Hardware, Mode=OneWay}" />
+        </TextBlock>
         <DataGrid Grid.Row="1" Grid.ColumnSpan="3" AutomationProperties.AutomationId="PartList"
                   ItemsSource="{Binding Rows}" AutoGenerateColumns="False" IsReadOnly="True"
                   HeadersVisibility="Column" GridLinesVisibility="Horizontal" CanUserSortColumns="False">

@@ -1,5 +1,6 @@
 using System.Globalization;
 using Furniture.Core.Cabinets;
+using Furniture.Core.Fittings;
 using Furniture.Core.Joints;
 
 namespace Furniture.Cli;
@@ -42,6 +43,11 @@ public static class Messages
         CabinetError.TooManyOperations => "A part can have at most 500 holes and grooves.",
         CabinetError.JointDoesNotFit =>
             "The joints do not fit: a hole would be outside its part, or the holes of two joints would meet. Change the joint type, its measurements or the sizes.",
+        CabinetError.BackDoesNotFit =>
+            "The back panel does not fit: its groove is too narrow or too deep, or meets the hole of a joint.",
+        CabinetError.PinsDoNotFit =>
+            "The shelf pins do not fit: a hole would be outside its board, or would meet another hole. Change their measurements, or the shelves.",
+        CabinetError.PlinthDoesNotFit => "The plinth does not fit: its gap is too large, or it is set back too far.",
         _ => throw new ArgumentOutOfRangeException(nameof(error)),
     };
 
@@ -51,6 +57,14 @@ public static class Messages
         return warning.Kind == JointWarningKind.DowelsInsteadOfScrews
             ? $"{panel} is joined to {board} with dowels instead of screws, because a panel is on the other side."
             : $"The screws of {panel} in {board} must be driven in before the panel on the other side is put on.";
+    }
+
+    public static string Of(FittingNotice notice)
+    {
+        var shelf = ProjectView.RefOf(notice.Part);
+        return notice.Kind == FittingNoticeKind.NoPinHole
+            ? $"{shelf} has no hole to rest on."
+            : $"{shelf} will sit {Format(Math.Abs(notice.Difference))} mm {(notice.Difference > 0 ? "higher" : "lower")} than drawn, at the nearest hole.";
     }
 
     public const string Help = """
@@ -96,7 +110,7 @@ public static class Messages
           removed; an ID never does. Commands can use the paths of sections that earlier commands in the list created.
 
         PARTS
-          A part is named by its "id", or by its "ref": leftSide, rightSide, bottom, top, back, door:1, shelf:1, divider:1.
+          A part is named by its "id", or by its "ref": leftSide, rightSide, bottom, top, back, plinth, door:1, shelf:1, divider:1.
           Shelves and dividers are numbered through the whole cabinet, so use the board of a section instead: "inside/1#2"
           is the second board of section inside/1, counted like its children. It also works for a board that an earlier
           command in the list created.
@@ -144,6 +158,10 @@ public static class Messages
           removeOperation                 part, operation: the ID of a hole or groove, as "show" lists it
           setJoint                        for: topBottom (to the sides), shelf (fixed shelves) or divider (to top, bottom
                                           and shelves), value: none, dowel, confirmat, cam or camAndDowel
+          setBack                         value: overlay (behind the body), rebate or groove
+          setPins                         value: none, around (holes for every loose shelf at its exact height) or row (full
+                                          rows on a fixed grid)
+          setBase                         value: none, legs, legsAndPlinth or sidesToFloor (longer sides and a plinth)
           setBoard, setBackPanel          value: name of a material. Recalculates the whole cabinet.
           setBand                         value: name of the normal band
           setStandard                     name, value: doorGap, doorMargin (distance of the doors to the outside of the
@@ -154,13 +172,23 @@ public static class Messages
                                           jointBack, jointMaxSpacing, jointOppositeShift, dowelDiameter, dowelFaceDepth,
                                           dowelEdgeDepth, confirmatFaceDiameter, confirmatEdgeDiameter,
                                           confirmatEdgeDepth, camDiameter, camDepth, camDistance, camEdgeDiameter,
-                                          camBoltDiameter, camBoltDepth, camDowelOffset
+                                          camBoltDiameter, camBoltDepth, camDowelOffset. Those of back, pins and base are
+                                          under standards.fittings: backDepth, backClearance, backGrooveDistance,
+                                          backGrooveWidth, pinDiameter, pinDepth, pinFront, pinBack, pinSpacing, pinOffset,
+                                          pinEndDistance, pinExtra, pinRowStart, baseHeight, plinthSetback, plinthGap,
+                                          legInset, legMaxSpacing
 
           JOINTS
           Joints drill matching holes into both parts. They follow every change. Loose shelves, doors and the back have
           none. The measurements of a new workshop are only EXAMPLES. Never choose or change joints unless the user asks
           for it, and remind the user to check the measurements against the fittings before drilling.
           "jointHoles" of a part lists them; they cannot be changed one by one. "jointWarnings" must be passed on.
+
+          BACK, SHELF PINS AND BASE
+          Their measurements are EXAMPLES as well, with the same rules as joints. The height of the cabinet is that of the
+          body; a base is below it. A back in a rebate or groove makes shelves and dividers less deep. Full rows have a
+          fixed grid, so "fittingNotices" says which shelves will sit higher or lower than drawn: pass it on. "hardware"
+          counts what must be bought. "calculated" of a part lists its grooves and pin holes.
 
           HOLES AND GROOVES
           Measured on the finished part. A face is named by where it is in the cabinet. The faces of a part are its two

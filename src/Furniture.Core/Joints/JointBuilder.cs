@@ -212,11 +212,13 @@ public static class JointBuilder
                 throw new CabinetCommandException(CabinetError.JointDoesNotFit);
 
         // Holes of different joints must not meet. Those of one joint may: the hole in the end reaches the cam.
-        var boxes = holes.Select(h => (Box: OperationGeometry.BoundsOf(OperationGeometry.Place(part, h.Hole)), h.Joint)).ToList();
-        for (var i = 0; i < boxes.Count; i++)
-            for (var j = i + 1; j < boxes.Count; j++)
-                if (boxes[i].Joint != boxes[j].Joint && boxes[i].Box.Overlaps(boxes[j].Box))
-                    throw new CabinetCommandException(CabinetError.JointDoesNotFit);
+        var index = new BoxIndex();
+        foreach (var (hole, joint) in holes)
+        {
+            var box = OperationGeometry.BoundsOf(OperationGeometry.Place(part, hole));
+            if (index.Overlaps(box, joint)) throw new CabinetCommandException(CabinetError.JointDoesNotFit);
+            index.Add(box, joint);
+        }
     }
 
     /// <summary>Half of a thickness with two decimals can have three. Both holes use the same rounded value.</summary>

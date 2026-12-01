@@ -11,7 +11,7 @@ In the **Standards** tab, under **Joints**:
 1. Choose a type for **Top and bottom to the sides**, **Fixed shelves** and **Dividers**.
 2. Enter your measurements.
 3. Read the blue warnings, if there are any.
-4. Select a part and open the **Drilling** tab. **Holes of joints (calculated)** lists every hole with its position.
+4. Select a part and open the **Drilling** tab. **Joints, back and shelf pins (calculated)** lists every hole with its position.
 5. **Save as my defaults**, so that new projects use them.
 
 **Transparent** shows the holes inside the boards.

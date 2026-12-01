@@ -49,7 +49,7 @@ public sealed partial class MainViewModel
     [ObservableProperty]
     private string _operationsTitle = "";
 
-    /// <summary>The holes of joints in the selected part. They are calculated, so they can only be read.</summary>
+    /// <summary>The joints, grooves and pin holes of the selected part. They are calculated, so they can only be read.</summary>
     [ObservableProperty]
     private IReadOnlyList<OperationItem> _jointHoles = [];
 
@@ -157,7 +157,7 @@ public sealed partial class MainViewModel
         var part = SelectedPart;
         Operations = part is null ? [] : part.Operations.Select(o => Describe(part, o)).ToList() is var items
             && items.SequenceEqual(Operations) ? Operations : items;
-        JointHoles = part is null ? [] : part.JointHoles.Select(o => Describe(part, o)).ToList() is var joints
+        JointHoles = part is null ? [] : part.JointHoles.Concat(part.Calculated).Select(o => Describe(part, o)).ToList() is var joints
             && joints.SequenceEqual(JointHoles) ? JointHoles : joints;
         OperationsTitle = part is null ? Text.Get("OperationsNoPart") : NameOf(part);
         if (SelectedOperation is null) _selectedOperation = null;

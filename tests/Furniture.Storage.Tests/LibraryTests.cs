@@ -1,4 +1,5 @@
 using Furniture.Core.Cabinets;
+using Furniture.Core.Fittings;
 using Furniture.Core.Joints;
 using Furniture.Core.Parts;
 using Furniture.Storage;
@@ -27,6 +28,7 @@ public sealed class LibraryTests : IDisposable
         Materials = new([new Material("M; DROP TABLE materials", 18m, true), new Material("N", 0.1m, false)]),
         Bands = new([new EdgeBand("B", 0.7m)]),
         Joints = new() { TopBottom = JointType.Cam, Shelf = JointType.Dowel, Front = 40.5m, CamDepth = 14m },
+        Fittings = new() { Back = BackType.Groove, Pins = PinMode.Row, Base = BaseType.Legs, PinDepth = 11.5m },
     };
 
     [Fact]
@@ -129,7 +131,7 @@ public sealed class LibraryTests : IDisposable
     }
 
     [Theory]
-    [InlineData("PRAGMA user_version = 3", LibraryError.NewerVersion)]
+    [InlineData("PRAGMA user_version = 4", LibraryError.NewerVersion)]
     [InlineData("UPDATE materials SET thickness = '-1'", LibraryError.Unavailable)]
     [InlineData("UPDATE materials SET thickness = 'abc'", LibraryError.Unavailable)]
     [InlineData("UPDATE materials SET name = ''", LibraryError.Unavailable)]
@@ -171,7 +173,7 @@ public sealed class LibraryTests : IDisposable
         connection.Open();
         using var command = connection.CreateCommand();
         command.CommandText = "PRAGMA user_version";
-        Assert.Equal(2L, command.ExecuteScalar());
+        Assert.Equal(3L, command.ExecuteScalar());
     }
 
     [Fact]
@@ -186,7 +188,7 @@ public sealed class LibraryTests : IDisposable
     [Theory]
     [InlineData("", ProjectFileError.Damaged)]
     [InlineData("{}", ProjectFileError.Damaged)]
-    [InlineData("""{"furnitureLibrary": 3}""", ProjectFileError.NewerVersion)]
+    [InlineData("""{"furnitureLibrary": 4}""", ProjectFileError.NewerVersion)]
     [InlineData("""{"furnitureLibrary": 1, "standards": {}}""", ProjectFileError.Damaged)]
     public void An_unusable_import_is_reported(string text, ProjectFileError expected)
     {

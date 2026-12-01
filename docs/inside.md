@@ -22,6 +22,7 @@ In the **Inside** tab, click a space or a part in the front view.
 - Equal spaces are in steps of 0.1 mm. The last automatic one takes the rest.
 - **A loose shelf** is narrower and shallower than its opening (see [standards](standards-and-library.md)) and flush with the rear of the body.
 - **A fixed shelf** has the full width and depth. A shelf that a divider touches is always fixed, because a divider cannot stand on a loose shelf.
+- With a back in a rebate or groove, shelves and dividers end [before the back](back-pins-base.md).
 - **Dividers** have the full depth of the body, a band on the front edge and vertical grain.
 
 ## Removing a board

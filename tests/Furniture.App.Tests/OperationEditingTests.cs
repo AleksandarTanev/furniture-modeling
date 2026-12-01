@@ -341,6 +341,37 @@ public class OperationEditingTests
         Assert.Equal((357.5, 362.5), (Math.Round(positions.Min(p => p.Z), 2), Math.Round(positions.Max(p => p.Z), 2)));
     }
 
+    [Theory]
+    [InlineData("Left", 12)]
+    [InlineData("Right", 12)]
+    [InlineData("Bottom", 12)]
+    [InlineData("Top", 12)]
+    [InlineData("Front", 12)]
+    [InlineData("Back", 12)]
+    public void A_hole_is_a_closed_body_whose_faces_all_look_outwards(string face, double depth)
+    {
+        Select(PartRole.LeftSide);
+        _vm.AddHoleCommand.Execute(null);
+        Choose("OperationFace", face);
+        var polygon = 12 / 2.0 * 2.5 * 2.5 * Math.Sin(2 * Math.PI / 12); // area of a regular polygon with 12 corners
+        Assert.Equal(polygon * (depth + 0.2), MeshVolume(PartMeshFactory.CreateHoles(Of(PartRole.LeftSide))!), 0.5);
+    }
+
+    [Fact]
+    public void All_holes_and_edges_of_a_cabinet_are_one_object_each()
+    {
+        foreach (var role in new[] { PartRole.LeftSide, PartRole.Top })
+        {
+            Select(role);
+            _vm.AddHoleCommand.Execute(null);
+        }
+
+        var one = PartMeshFactory.CreateHoles(Of(PartRole.Top))!;
+        Assert.Equal(2 * one.Positions!.Count, PartMeshFactory.CreateHoles(_vm.Parts)!.Positions!.Count);
+        Assert.Equal(_vm.Parts.Sum(p => PartMeshFactory.CreateOutline(p).Indices!.Count),
+            PartMeshFactory.CreateOutlines(_vm.Parts).Indices!.Count);
+    }
+
     private static double Volume(Box b) =>
         (double)((b.Max.X - b.Min.X) * (b.Max.Y - b.Min.Y) * (b.Max.Z - b.Min.Z));
 

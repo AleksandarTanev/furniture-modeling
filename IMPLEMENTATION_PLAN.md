@@ -2,7 +2,7 @@
 
 This file records the order of work and its progress. What to build, and why, is in the design document, `FurnitureProgram_Design.md`. Section numbers below refer to that document.
 
-**Current step: 2.3**
+**Current step: 2.4**
 
 ## Approach
 
@@ -99,7 +99,7 @@ A command that is added in a later step (drilling, joints, doors, drawers, room)
 
 > **Stop point B.** Drill a real sample joint and check it before continuing. **Open:** on 2026-12-01 the user accepted 2.2 and continued, without reporting a drilled sample. It must be done before stop point C.
 
-- [ ] **2.3 Back panels, shelf pins, plinth and legs.**
+- [x] **2.3 Back panels, shelf pins, plinth and legs.**
   Done when overlay, rebate and groove backs give correct sizes, and shelf pin rows follow the 32 mm system.
 - [ ] **2.4 Doors and hinges:** overlay and inset.
   Done when the drilling matches the hinge datasheet.
@@ -245,3 +245,11 @@ P2 and P3 features are planned after version 1.0, according to what the workshop
 | 2026-12-01 | Joints do not split rows of the part list, because mirrored sides are cut equally. Drawings (3.2) must show both |
 | 2026-12-01 | Project file format 6 stores joints. Library schema 2 makes older programs refuse the library, because they would lose the joints |
 | 2026-12-01 | Step 2.2 accepted by the user. 2.3 starts with example measurements |
+| 2026-12-01 | Back panel: behind the body, in a rebate or in a groove. Shelves and dividers end before the rebate or groove |
+| 2026-12-01 | Shelf pins: around each shelf (exact), or full rows on a fixed grid. With full rows the drawing is not changed; the program says how much a shelf moves |
+| 2026-12-01 | The height is that of the body. A base (legs, plinth, sides to the floor) is below it, at negative z |
+| 2026-12-01 | An additional pin hole that would meet something is left out. A hole that a shelf rests on is never left out: the change is refused |
+| 2026-12-01 | Hardware (dowels, screws, cams, pins, legs) is counted, not stored |
+| 2026-12-01 | Assumptions, not confirmed: grooves run through, plinth without bands, no drilling for legs, 4 pins for each loose shelf |
+| 2026-12-01 | Project file format 7, library schema 3 |
+| 2026-12-01 | Step 2.3 accepted by the user, before its last checks were finished. They found missing tests, but no fault |

@@ -1,3 +1,4 @@
+using Furniture.Core.Fittings;
 using Furniture.Core.Joints;
 using Furniture.Core.Parts;
 using Furniture.Core.Sections;
@@ -51,6 +52,9 @@ public sealed record WorkshopStandards
 
     /// <summary>How panels are joined. No joints unless the workshop has chosen them.</summary>
     public JointStandards Joints { get; init; } = new();
+
+    /// <summary>Back panel, shelf pins and what is below the cabinet.</summary>
+    public FittingStandards Fittings { get; init; } = new();
 
     /// <summary>The rules of section 5.3 of the design document.</summary>
     public static WorkshopStandards Default { get; } = new()

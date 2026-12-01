@@ -12,13 +12,13 @@ public static class PartMeshFactory
 {
     /// <summary>Lifts the mouth of a hole off the surface, so that the surface does not hide it.</summary>
     private const float HoleLift = 0.2f;
-    private const int HoleSegments = 20;
+    private const int HoleSegments = 12;
 
     /// <summary>The part with its grooves cut out. Holes are drawn separately.</summary>
     public static MeshGeometry3D CreateMesh(Part part)
     {
         var builder = new MeshBuilder();
-        var cuts = part.Operations.OfType<Groove>().Select(g => OperationGeometry.Place(part, g)).ToList();
+        var cuts = part.AllOperations.OfType<Groove>().Select(g => OperationGeometry.Place(part, g)).ToList();
         if (cuts.Count == 0)
         {
             var (center, size) = CenterAndSize(part.Bounds);
@@ -32,40 +32,88 @@ public static class PartMeshFactory
         return builder.ToMeshGeometry3D();
     }
 
-    /// <summary>The holes as cylinders, or null if there are none.</summary>
-    public static MeshGeometry3D? CreateHoles(Part part)
+    public static MeshGeometry3D? CreateHoles(Part part) => CreateHoles([part]);
+
+    /// <summary>All holes of several parts as one object, or null if there are none.</summary>
+    /// <remarks>A cabinet can have thousands of holes, so the triangles are written directly.</remarks>
+    public static MeshGeometry3D? CreateHoles(IEnumerable<Part> parts)
     {
-        var holes = part.Operations.OfType<Hole>().Concat(part.JointHoles).Select(h => OperationGeometry.Place(part, h)).ToList();
-        if (holes.Count == 0) return null;
-
-        var builder = new MeshBuilder();
-        foreach (var hole in holes)
-        {
-            var direction = (hole.IsPositive ? 1 : -1) * (hole.Axis switch
-            {
-                Axis.X => Vector3.UnitX,
-                Axis.Y => Vector3.UnitY,
-                _ => Vector3.UnitZ,
-            });
-            var start = ToVector(hole.Start);
-            var end = start + direction * ((float)hole.Depth + (hole.IsThrough ? HoleLift : 0f));
-            builder.AddCylinder(start - direction * HoleLift, end, (float)hole.Diameter / 2, HoleSegments, true, true);
-        }
-
-        return builder.ToMeshGeometry3D();
+        var builder = new MeshBuilder(true, false, false);
+        foreach (var part in parts)
+            foreach (var hole in part.AllOperations.OfType<Hole>())
+                AddHole(builder, OperationGeometry.Place(part, hole));
+        return builder.Positions.Count == 0 ? null : builder.ToMeshGeometry3D();
     }
 
-    public static LineGeometry3D CreateOutline(Part part)
+    public static LineGeometry3D CreateOutline(Part part) => CreateOutlines([part]);
+
+    /// <summary>The edges of several parts and their grooves as one object.</summary>
+    public static LineGeometry3D CreateOutlines(IEnumerable<Part> parts)
     {
         var builder = new LineBuilder();
-        foreach (var box in part.Operations.OfType<Groove>().Select(g => OperationGeometry.Place(part, g)).Prepend(part.Bounds))
+        foreach (var part in parts)
         {
-            var (center, size) = CenterAndSize(box);
-            builder.AddBox(center, size.X, size.Y, size.Z);
+            foreach (var box in part.AllOperations.OfType<Groove>().Select(g => OperationGeometry.Place(part, g)).Prepend(part.Bounds))
+            {
+                var (center, size) = CenterAndSize(box);
+                builder.AddBox(center, size.X, size.Y, size.Z);
+            }
         }
 
         return builder.ToLineGeometry3D();
     }
+
+    /// <summary>A closed cylinder, a little longer than the hole at its mouth, and at its end if it goes through.</summary>
+    private static void AddHole(MeshBuilder builder, PlacedHole hole)
+    {
+        var (direction, across, up) = hole.Axis switch
+        {
+            Axis.X => (Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ),
+            Axis.Y => (Vector3.UnitY, Vector3.UnitZ, Vector3.UnitX),
+            _ => (Vector3.UnitZ, Vector3.UnitX, Vector3.UnitY),
+        };
+        var low = ToVector(hole.Start);
+        var high = low + direction * (hole.IsPositive ? (float)hole.Depth : -(float)hole.Depth);
+        var (liftLow, liftHigh) = (HoleLift, hole.IsThrough ? HoleLift : 0f);
+        if (!hole.IsPositive) (low, high, liftLow, liftHigh) = (high, low, liftHigh, liftLow);
+        low -= direction * liftLow;
+        high += direction * liftHigh;
+
+        var first = builder.Positions.Count;
+        builder.Positions.Add(low);
+        builder.Normals!.Add(-direction);
+        builder.Positions.Add(high);
+        builder.Normals.Add(direction);
+        var radius = (float)hole.Diameter / 2;
+        foreach (var (cos, sin) in Circle)
+        {
+            var normal = across * cos + up * sin;
+            builder.Positions.Add(low + normal * radius);
+            builder.Normals.Add(normal);
+            builder.Positions.Add(high + normal * radius);
+            builder.Normals.Add(normal);
+        }
+
+        // Across, up and direction are right-handed, so the circle runs counterclockwise seen from the high end.
+        for (var i = 0; i < HoleSegments; i++)
+        {
+            var (a, b) = (first + 2 + 2 * i, first + 2 + 2 * ((i + 1) % HoleSegments));
+            Triangle(a, b, b + 1);
+            Triangle(a, b + 1, a + 1);
+            Triangle(first, b, a);
+            Triangle(first + 1, a + 1, b + 1);
+        }
+
+        void Triangle(int x, int y, int z)
+        {
+            builder.TriangleIndices.Add(x);
+            builder.TriangleIndices.Add(y);
+            builder.TriangleIndices.Add(z);
+        }
+    }
+
+    private static readonly (float Cos, float Sin)[] Circle = Enumerable.Range(0, HoleSegments)
+        .Select(i => ((float)Math.Cos(2 * Math.PI * i / HoleSegments), (float)Math.Sin(2 * Math.PI * i / HoleSegments))).ToArray();
 
     /// <summary>Divides the part at every side of every groove, and draws the surface of the cells that remain.</summary>
     private static void AddCells(MeshBuilder builder, Box part, List<Box> cuts)

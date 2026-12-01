@@ -354,16 +354,18 @@ public partial class CabinetView : UserControl
             };
             _models.Add(model, part);
             PartsGroup.Children.Add(model);
-            if (PartMeshFactory.CreateHoles(part) is { } holes)
-                PartsGroup.Children.Add(new MeshGeometryModel3D { Geometry = holes, Material = _hole, IsHitTestVisible = false });
-            PartsGroup.Children.Add(new LineGeometryModel3D
-            {
-                Geometry = PartMeshFactory.CreateOutline(part),
-                Color = Color.FromRgb(60, 50, 40),
-                Thickness = 1,
-                IsHitTestVisible = false,
-            });
         }
+
+        // One object for all holes and one for all edges. Thousands of separate ones would be slow.
+        if (PartMeshFactory.CreateHoles(ShownParts) is { } holes)
+            PartsGroup.Children.Add(new MeshGeometryModel3D { Geometry = holes, Material = _hole, IsHitTestVisible = false });
+        PartsGroup.Children.Add(new LineGeometryModel3D
+        {
+            Geometry = PartMeshFactory.CreateOutlines(ShownParts),
+            Color = Color.FromRgb(60, 50, 40),
+            Thickness = 1,
+            IsHitTestVisible = false,
+        });
     }
 
     private PhongMaterial MaterialFor(Part part)
