@@ -1,10 +1,11 @@
 using Furniture.Core.Parts;
+using Furniture.Core.Sections;
 
 namespace Furniture.Core.Cabinets;
 
 public static class CabinetBuilder
 {
-    /// <param name="idFor">Gives the permanent ID of the part in a slot. By default every part is new.</param>
+    /// <param name="idFor">Gives the permanent ID of the part in a slot, except shelves and dividers, which have their own. By default it is new.</param>
     /// <exception cref="ArgumentException">The cabinet cannot be built with these parameters.</exception>
     public static IReadOnlyList<Part> Build(
         CabinetParameters p, WorkshopStandards s, Func<PartSlot, PartId>? idFor = null)
@@ -19,7 +20,11 @@ public static class CabinetBuilder
         idFor ??= _ => PartId.New();
 
         void Add(PartSlot slot, PartKind kind, PanelSize size, Material material, EdgeBanding banding, Placement placement) =>
-            parts.Add(new Part(idFor(slot), slot, parts.Count + 1, kind, size, material, banding,
+            AddPart(idFor(slot), slot, kind, size, material, banding, placement);
+
+        void AddPart(PartId id, PartSlot slot, PartKind kind, PanelSize size, Material material, EdgeBanding banding,
+            Placement placement) =>
+            parts.Add(new Part(id, slot, parts.Count + 1, kind, size, material, banding,
                 material.HasGrain ? GrainDirection.AlongLength : GrainDirection.None, placement));
 
         foreach (var (role, x) in new[] { (PartRole.LeftSide, 0m), (PartRole.RightSide, p.Width - t) })
@@ -28,12 +33,24 @@ public static class CabinetBuilder
         foreach (var (role, z) in new[] { (PartRole.Bottom, 0m), (PartRole.Top, p.Height - t) })
             Add(new(role), PartKind.TopBottom, layout.TopBottom, s.Board, front, new(new(t, 0m, z), Axis.X, Axis.Y));
 
-        for (var i = 0; i < p.ShelfCount; i++)
+        var (shelves, dividers) = (0, 0);
+        foreach (var x in SectionLayout.For(p, s).Separators)
         {
-            // Flush with the rear of the body, with equal openings between shelves.
-            var z = t + layout.ShelfOpening + i * (layout.ShelfOpening + t);
-            Add(new(PartRole.Shelf, i), PartKind.Shelf, layout.Shelf, s.Board, front,
-                new(new(t + s.ShelfWidthClearance / 2, s.ShelfDepthReduction, z), Axis.X, Axis.Y));
+            var size = CabinetLayout.SeparatorSize(x, p, s);
+            if (x.Direction == SplitDirection.Columns)
+            {
+                AddPart(x.Separator.Id, new(PartRole.Divider, dividers++), PartKind.Divider, size, s.Board, front,
+                    new(new(x.Area.X, 0m, x.Area.Z), Axis.Z, Axis.Y));
+            }
+            else
+            {
+                // A loose shelf is flush with the rear of the body and has clearance at both sides.
+                var origin = x.IsFixed
+                    ? new Point3(x.Area.X, 0m, x.Area.Z)
+                    : new Point3(x.Area.X + s.ShelfWidthClearance / 2, s.ShelfDepthReduction, x.Area.Z);
+                AddPart(x.Separator.Id, new(PartRole.Shelf, shelves++), PartKind.Shelf, size, s.Board, front,
+                    new(origin, Axis.X, Axis.Y));
+            }
         }
 
         for (var i = 0; i < p.DoorCount; i++)

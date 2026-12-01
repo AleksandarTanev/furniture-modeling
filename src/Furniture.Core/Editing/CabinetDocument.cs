@@ -1,5 +1,6 @@
 using Furniture.Core.Cabinets;
 using Furniture.Core.Parts;
+using Furniture.Core.Sections;
 
 namespace Furniture.Core.Editing;
 
@@ -58,7 +59,16 @@ public sealed class CabinetDocument
     /// <summary>Returns why the change is not possible, or null if it was made.</summary>
     public CabinetError? Execute(ICabinetCommand command)
     {
-        var next = command.Apply(Parameters);
+        CabinetParameters next;
+        try
+        {
+            next = command.Apply((_groupStart ?? _state).Parameters, Standards);
+        }
+        catch (CabinetCommandException e)
+        {
+            return e.Error;
+        }
+
         if (CabinetValidator.Validate(next, Standards) is { } error) return error;
         if (next == Parameters) return null;
 
@@ -75,7 +85,11 @@ public sealed class CabinetDocument
         return null;
     }
 
-    /// <summary>Starts combining changes into one undo step. Ends a group that is already open.</summary>
+    /// <summary>
+    /// Starts one interactive edit, such as a visit to a field. Ends a group that is already open.
+    /// Every command in a group replaces the one before it and starts from the same state, so a value typed on the
+    /// way, such as 1 while typing 12, cannot destroy anything. The group is one undo step.
+    /// </summary>
     public void BeginGroup()
     {
         EndGroup();

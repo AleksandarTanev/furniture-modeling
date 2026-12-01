@@ -5,6 +5,7 @@ using Furniture.App.Resources;
 using Furniture.Core.Cabinets;
 using Furniture.Core.Editing;
 using Furniture.Core.Parts;
+using Furniture.Core.Sections;
 using Furniture.Storage;
 
 namespace Furniture.App.ViewModels;
@@ -37,12 +38,15 @@ public sealed partial class MainViewModel : ObservableObject
         _dialogs = dialogs;
         _recovery = recovery;
         _savedState = _document.CurrentState;
+        _selectedSection = Interior.Id;
         Width = SizeField(p => p.Width, v => new SetWidth(v));
         Height = SizeField(p => p.Height, v => new SetHeight(v));
         Depth = SizeField(p => p.Depth, v => new SetDepth(v));
-        Shelves = CountField(p => p.ShelfCount, v => new SetShelfCount(v));
+        Shelves = CountField(_ => CountOf(SplitDirection.Rows), v => new SetShelfCount(v, _selectedSection));
+        Dividers = CountField(_ => CountOf(SplitDirection.Columns), v => new SetDividerCount(_selectedSection, v));
+        SectionSize = CreateSectionSizeField();
         Doors = CountField(p => p.DoorCount, v => new SetDoorCount(v));
-        _fields = [Width, Height, Depth, Shelves, Doors];
+        _fields = [Width, Height, Depth, Doors, Shelves, Dividers, SectionSize];
 
         _document.Changed += OnDocumentChanged;
         ShowCabinet();
@@ -58,6 +62,10 @@ public sealed partial class MainViewModel : ObservableObject
     public FieldViewModel Shelves { get; }
 
     public FieldViewModel Doors { get; }
+
+    public FieldViewModel Dividers { get; }
+
+    public FieldViewModel SectionSize { get; }
 
     private bool HasInvalidText => _fields.Any(f => f.Error is not null);
 
@@ -93,6 +101,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         Parts = _document.Parts;
         Rows = PartList.From(Parts, _document.Standards).Select(ToRow).ToList();
+        ShowSections();
     }
 
     private void Refresh()

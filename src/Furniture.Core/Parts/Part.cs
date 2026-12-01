@@ -5,6 +5,7 @@ public enum PartKind
     Side,
     TopBottom,
     Shelf,
+    Divider,
     Door,
     Back,
 }

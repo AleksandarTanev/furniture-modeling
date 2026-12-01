@@ -2,7 +2,7 @@
 
 This file records the order of work and its progress. What to build, and why, is in the design document, `FurnitureProgram_Design.md`. Section numbers below refer to that document.
 
-**Current step: 1.4**
+**Current step: 1.4.** Implemented, waits for the user to try it.
 
 ## Approach
 
@@ -165,3 +165,9 @@ P2 and P3 features are planned after version 1.0, according to what the workshop
 | 2026-12-01 | Autosave every 60 seconds to a recovery file in %LocalAppData%/Furniture/Recovery, never to the project file itself |
 | 2026-12-01 | Saving while typing finishes the typing first. Invalid text is discarded, so a half-typed value is never saved |
 | 2026-12-01 | Step 1.3 accepted by the user |
+| 2026-12-01 | Any space can be divided into rows (shelves) or columns (dividers), up to 12 levels. Spaces share the size equally unless one is fixed, and at least one next to each other stays automatic. The last automatic one takes the rounding rest |
+| 2026-12-01 | Shelves are loose by default and can be fixed (full width and depth). A shelf that a divider touches is always fixed, because a divider cannot stand on a loose shelf |
+| 2026-12-01 | Assumption, not confirmed: dividers have the full depth of the body, a band on the front edge, and vertical grain |
+| 2026-12-01 | Shelves and dividers carry their own permanent ID in the section tree. This replaces the rule that shelves are identified by position. A copy of a cabinet must get new IDs |
+| 2026-12-01 | Inside one visit to a field, each command starts from the state before the visit, so a half-typed number cannot destroy content |
+| 2026-12-01 | Project file format 2 stores the section tree. Version 1 files are upgraded when opened |

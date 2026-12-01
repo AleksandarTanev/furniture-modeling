@@ -1,5 +1,7 @@
 using Furniture.Core.Cabinets;
+using Furniture.Core.Editing;
 using Furniture.Core.Parts;
+using Furniture.Core.Sections;
 using Xunit;
 
 namespace Furniture.Core.Tests;
@@ -54,7 +56,7 @@ public class CabinetTests
     [InlineData(4, 3)]
     public void Parts_never_overlap(int shelves, int doors)
     {
-        var parts = Build(Example with { ShelfCount = shelves, DoorCount = doors });
+        var parts = Build(Example with { Interior = SectionTree.WithShelves(shelves), DoorCount = doors });
         for (var i = 0; i < parts.Count; i++)
             for (var j = i + 1; j < parts.Count; j++)
                 Assert.False(parts[i].Bounds.Overlaps(parts[j].Bounds), $"{parts[i]} overlaps {parts[j]}");
@@ -163,15 +165,19 @@ public class CabinetTests
     [InlineData(1, 156, null)]                       // (796 - 155 * 3) / 156 = 2.12 -> 2.1, less 2 mm of band
     [InlineData(1, 1000, CabinetError.TooManyDoors)]
     public void Too_many_parts_are_rejected(int shelves, int doors, CabinetError? expected) =>
-        Assert.Equal(expected,
-            CabinetValidator.Validate(Example with { ShelfCount = shelves, DoorCount = doors }, Standards));
+        Assert.Equal(expected, SetCounts(shelves, doors));
+
+    private static CabinetError? SetCounts(int shelves, int doors)
+    {
+        var document = new CabinetDocument(Example, Standards);
+        return document.Execute(new SetShelfCount(shelves)) ?? document.Execute(new SetDoorCount(doors));
+    }
 
     [Theory]
     [InlineData(-1, 2)]
     [InlineData(1, -1)]
     public void Negative_counts_are_rejected(int shelves, int doors) =>
-        Assert.Equal(CabinetError.InvalidCount,
-            CabinetValidator.Validate(Example with { ShelfCount = shelves, DoorCount = doors }, Standards));
+        Assert.Equal(CabinetError.InvalidCount, SetCounts(shelves, doors));
 
     [Fact]
     public void Every_accepted_size_gives_positive_cut_sizes()

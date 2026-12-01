@@ -4,6 +4,15 @@
         xmlns:r="clr-namespace:Furniture.App.Resources"
         xmlns:views="clr-namespace:Furniture.App.Views"
         Title="{Binding Title}" Width="1200" Height="800" MinWidth="700" MinHeight="500">
+    <Window.Resources>
+        <Style x:Key="Field" TargetType="TextBox">
+            <Setter Property="Margin" Value="0,2,0,10" />
+            <Setter Property="Padding" Value="4" />
+            <Setter Property="IsUndoEnabled" Value="False" />
+            <EventSetter Event="GotFocus" Handler="OnFieldGotFocus" />
+            <EventSetter Event="LostFocus" Handler="OnFieldLostFocus" />
+        </Style>
+    </Window.Resources>
     <DockPanel>
     <Menu DockPanel.Dock="Top">
         <MenuItem Header="{r:Loc MenuFile}" AutomationProperties.AutomationId="MenuFile">
@@ -19,6 +28,7 @@
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="220" />
             <ColumnDefinition />
+            <ColumnDefinition Width="300" />
         </Grid.ColumnDefinitions>
         <Grid.RowDefinitions>
             <RowDefinition />
@@ -27,13 +37,7 @@
 
         <StackPanel Margin="16">
             <StackPanel.Resources>
-                <Style TargetType="TextBox">
-                    <Setter Property="Margin" Value="0,2,0,10" />
-                    <Setter Property="Padding" Value="4" />
-                    <Setter Property="IsUndoEnabled" Value="False" />
-                    <EventSetter Event="GotFocus" Handler="OnFieldGotFocus" />
-                    <EventSetter Event="LostFocus" Handler="OnFieldLostFocus" />
-                </Style>
+                <Style TargetType="TextBox" BasedOn="{StaticResource Field}" />
             </StackPanel.Resources>
             <UniformGrid Columns="2" Margin="0,0,0,16">
                 <Button AutomationProperties.AutomationId="Undo" Content="{r:Loc Undo}" Command="{Binding UndoCommand}"
@@ -51,9 +55,6 @@
             <TextBlock Text="{r:Loc Depth}" />
             <TextBox AutomationProperties.AutomationId="Depth" DataContext="{Binding Depth}"
                      Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
-            <TextBlock Text="{r:Loc Shelves}" />
-            <TextBox AutomationProperties.AutomationId="Shelves" DataContext="{Binding Shelves}"
-                     Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
             <TextBlock Text="{r:Loc Doors}" />
             <TextBox AutomationProperties.AutomationId="Doors" DataContext="{Binding Doors}"
                      Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
@@ -69,7 +70,89 @@
         <views:CabinetView x:Name="View" Grid.Column="1"
                            Parts="{Binding Parts}" ShowDoors="{Binding ShowDoors}" />
 
-        <DataGrid Grid.Row="1" Grid.ColumnSpan="2" AutomationProperties.AutomationId="PartList"
+        <DockPanel Grid.Column="2" Margin="16">
+            <TextBlock DockPanel.Dock="Top" Text="{r:Loc SectionsHeading}" FontWeight="SemiBold" />
+            <TextBlock DockPanel.Dock="Top" Text="{r:Loc SectionsHint}" Foreground="#666666" Margin="0,2,0,8" />
+            <StackPanel DockPanel.Dock="Bottom">
+                <StackPanel.Resources>
+                    <Style TargetType="TextBox" BasedOn="{StaticResource Field}" />
+                </StackPanel.Resources>
+                <TextBlock AutomationProperties.AutomationId="Selection" Text="{Binding SelectionText}"
+                           TextWrapping="Wrap" Margin="0,8,0,8" />
+                <UniformGrid Columns="2" Margin="0,0,0,10">
+                    <Button AutomationProperties.AutomationId="SelectParent" Content="{r:Loc SelectParent}"
+                            Command="{Binding SelectParentCommand}" Focusable="False" Padding="8,4" Margin="0,0,4,0" />
+                    <Button AutomationProperties.AutomationId="RemoveSeparator" Content="{r:Loc RemoveSeparator}"
+                            Command="{Binding RemoveSeparatorCommand}" Focusable="False" Padding="8,4" Margin="4,0,0,0" />
+                </UniformGrid>
+                <UniformGrid Columns="2">
+                    <StackPanel Margin="0,0,4,0" IsEnabled="{Binding CanSetShelves}">
+                        <TextBlock Text="{r:Loc Shelves}" />
+                        <TextBox AutomationProperties.AutomationId="Shelves" DataContext="{Binding Shelves}"
+                                 Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
+                    </StackPanel>
+                    <StackPanel Margin="4,0,0,0" IsEnabled="{Binding CanSetDividers}">
+                        <TextBlock Text="{r:Loc Dividers}" />
+                        <TextBox AutomationProperties.AutomationId="Dividers" DataContext="{Binding Dividers}"
+                                 Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
+                    </StackPanel>
+                </UniformGrid>
+                <StackPanel IsEnabled="{Binding CanSetSize}">
+                    <TextBlock Text="{Binding SectionSizeLabel}" />
+                    <TextBox AutomationProperties.AutomationId="SectionSize" DataContext="{Binding SectionSize}"
+                             Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
+                </StackPanel>
+                <CheckBox AutomationProperties.AutomationId="ShelfFixed" Content="{r:Loc ShelfFixed}" Focusable="False"
+                          IsChecked="{Binding IsShelfFixed}" IsEnabled="{Binding CanChangeFixed}" />
+            </StackPanel>
+            <Viewbox Stretch="Uniform" VerticalAlignment="Top">
+                <Border Background="#B89A70">
+                    <ItemsControl ItemsSource="{Binding FrontItems}" Width="{Binding FrontWidth}" Height="{Binding FrontHeight}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <Canvas />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemContainerStyle>
+                            <Style>
+                                <Setter Property="Canvas.Left" Value="{Binding Left}" />
+                                <Setter Property="Canvas.Top" Value="{Binding Top}" />
+                            </Style>
+                        </ItemsControl.ItemContainerStyle>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Width="{Binding Width}" Height="{Binding Height}" Command="{Binding Select}"
+                                        AutomationProperties.AutomationId="{Binding Name}" Focusable="False">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border x:Name="Area" Background="#F7F4EE">
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <DataTrigger Binding="{Binding IsSpace}" Value="False">
+                                                    <Setter TargetName="Area" Property="Background" Value="#9C7B4F" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                    <Setter TargetName="Area" Property="Background" Value="#9CC4F0" />
+                                                </DataTrigger>
+                                                <MultiDataTrigger>
+                                                    <MultiDataTrigger.Conditions>
+                                                        <Condition Binding="{Binding IsSpace}" Value="False" />
+                                                        <Condition Binding="{Binding IsSelected}" Value="True" />
+                                                    </MultiDataTrigger.Conditions>
+                                                    <Setter TargetName="Area" Property="Background" Value="#1F6FC4" />
+                                                </MultiDataTrigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Border>
+            </Viewbox>
+        </DockPanel>
+
+        <DataGrid Grid.Row="1" Grid.ColumnSpan="3" AutomationProperties.AutomationId="PartList"
                   ItemsSource="{Binding Rows}" AutoGenerateColumns="False" IsReadOnly="True"
                   HeadersVisibility="Column" GridLinesVisibility="Horizontal" CanUserSortColumns="False">
             <DataGrid.Columns>

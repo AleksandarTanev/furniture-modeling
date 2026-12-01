@@ -4,6 +4,7 @@ using System.Text;
 using Furniture.Core.Cabinets;
 using Furniture.Core.Editing;
 using Furniture.Core.Parts;
+using Furniture.Core.Sections;
 using Furniture.Storage;
 using Xunit;
 
@@ -28,7 +29,7 @@ public sealed class ProjectStoreTests : IDisposable
 
     /// <summary>Every value differs from the default, so a field that is not saved is noticed.</summary>
     private static CabinetDocument Unusual() => new(
-        new CabinetParameters(801.5m, 722.3m, 563m, ShelfCount: 3, DoorCount: 4),
+        new CabinetParameters(801.5m, 722.3m, 563m, DoorCount: 4) { Interior = SectionTree.WithShelves(3) },
         new WorkshopStandards
         {
             Board = new Material("Дъб \"18.5\"", 18.5m, HasGrain: false),
@@ -50,9 +51,32 @@ public sealed class ProjectStoreTests : IDisposable
     {
         ProjectStore.Save(FilePath, Project.From(document));
         var opened = ProjectStore.Load(FilePath).ToDocument();
-        Assert.Equal(document.Parameters, opened.Parameters);
+        Assert.Equal((document.Parameters.Width, document.Parameters.Height, document.Parameters.Depth),
+            (opened.Parameters.Width, opened.Parameters.Height, opened.Parameters.Depth));
+        Assert.Equal(Describe(document.Parameters.Interior), Describe(opened.Parameters.Interior));
         Assert.Equal(document.Standards, opened.Standards);
         Assert.Equal(document.Parts, opened.Parts); // includes IDs, numbers and positions
+    }
+
+    /// <summary>The structure without section IDs, which are not stored.</summary>
+    private static string Describe(Section section) => section is Split split
+        ? $"{split.Direction}({string.Join(", ", split.Children.Select(c => $"{c.Size}:{Describe(c.Section)}"))} | "
+            + string.Join(", ", split.Separators) + ")"
+        : "space";
+
+    [Fact]
+    public void A_bookcase_is_identical()
+    {
+        var document = new CabinetDocument(new(1000m, 2000m, 300m, 0), WorkshopStandards.Default);
+        var root = document.Parameters.Interior.Id;
+        Assert.Null(document.Execute(new SetDividerCount(
+            ((Split)document.Parameters.Interior).Children[0].Section.Id, 2)));
+        Assert.Null(document.Execute(new SetSectionSize(
+            ((Split)document.Parameters.Interior).Children[1].Section.Id, 612.5m)));
+        Assert.Null(document.Execute(new SetShelfCount(2, root)));
+        Assert.Null(document.Execute(new SetShelfFixed(
+            ((Split)document.Parameters.Interior).Separators[1].Id, true)));
+        SaveAndCheckIdentical(document);
     }
 
     [Fact]
@@ -60,7 +84,7 @@ public sealed class ProjectStoreTests : IDisposable
 
     [Fact]
     public void A_project_without_shelves_and_doors_is_identical() =>
-        SaveAndCheckIdentical(new(new(800m, 720m, 560m, 0, 0), WorkshopStandards.Default));
+        SaveAndCheckIdentical(new(new(800m, 720m, 560m, 0) { Interior = SectionTree.WithShelves(0) }, WorkshopStandards.Default));
 
     [Fact]
     public void Ids_continue_after_opening()
@@ -212,14 +236,127 @@ public sealed class ProjectStoreTests : IDisposable
     {
         WriteRaw(Version1);
         var project = ProjectStore.Load(FilePath);
-        Assert.Equal(new CabinetParameters(800m, 720m, 560m, 1, 1), project.Cabinet);
+        Assert.Equal((800m, 720m, 560m, 1),
+            (project.Cabinet.Width, project.Cabinet.Height, project.Cabinet.Depth, project.Cabinet.DoorCount));
         Assert.Equal(WorkshopStandards.Default, project.Standards);
-        Assert.Equal(new PartId(new Guid("00000000-0000-0000-0000-000000000005")),
-            project.PartIds[new PartSlot(PartRole.Shelf)]);
+        var shelf = Assert.Single(project.ToDocument().Parts, p => p.Kind == PartKind.Shelf);
+        Assert.Equal(new PartId(new Guid("00000000-0000-0000-0000-000000000005")), shelf.Id);
+        Assert.Equal(new Point3(19m, 20m, 351m), shelf.Bounds.Min); // the same place as in version 1
+    }
+
+    [Fact]
+    public void Shelves_of_version_1_keep_their_order()
+    {
+        string Shelf(int index, int id) =>
+            $"{{ \"role\": \"shelf\", \"index\": {index}, \"id\": \"00000000-0000-0000-0000-00000000000{id}\" }}";
+        WriteRaw(Version1.Replace("\"shelves\": 1", "\"shelves\": 3")
+            .Replace(Shelf(0, 5), $"{Shelf(1, 9)}, {Shelf(0, 5)}, {Shelf(2, 8)}"));
+        var shelves = ProjectStore.Load(FilePath).ToDocument().Parts
+            .Where(p => p.Kind == PartKind.Shelf).OrderBy(p => p.Bounds.Min.Z);
+        Assert.Equal(["05", "09", "08"], shelves.Select(p => p.Id.Value.ToString()[^2..]));
+    }
+
+    /// <summary>A file of format version 2. It must stay readable forever; never edit it.</summary>
+    private const string Version2 = """
+        {
+          "formatVersion": 2,
+          "cabinet": {
+            "width": 1000, "height": 2000, "depth": 300, "doors": 0,
+            "interior": {
+              "direction": "columns",
+              "children": [
+                {},
+                {
+                  "direction": "rows",
+                  "children": [{ "size": 400 }, {}],
+                  "separators": [{ "id": "00000000-0000-0000-0000-000000000009", "fixed": true }]
+                }
+              ],
+              "separators": [{ "id": "00000000-0000-0000-0000-000000000008", "fixed": false }]
+            }
+          },
+          "standards": {
+            "board": { "name": "Board 18", "thickness": 18, "hasGrain": true },
+            "backPanel": { "name": "Back 3", "thickness": 3, "hasGrain": false },
+            "band": { "name": "Band 1", "thickness": 1 },
+            "backMargin": 2, "shelfWidthClearance": 2, "shelfDepthReduction": 20, "doorMargin": 2, "doorGap": 3,
+            "preMilling": 0, "sizeStep": 0.1, "maxDimension": 5000
+          },
+          "parts": [
+            { "role": "leftSide", "index": 0, "id": "00000000-0000-0000-0000-000000000001" },
+            { "role": "rightSide", "index": 0, "id": "00000000-0000-0000-0000-000000000002" },
+            { "role": "bottom", "index": 0, "id": "00000000-0000-0000-0000-000000000003" },
+            { "role": "top", "index": 0, "id": "00000000-0000-0000-0000-000000000004" },
+            { "role": "back", "index": 0, "id": "00000000-0000-0000-0000-000000000007" }
+          ]
+        }
+        """;
+
+    [Fact]
+    public void Version_2_files_stay_readable()
+    {
+        WriteRaw(Version2);
+        var parts = ProjectStore.Load(FilePath).ToDocument().Parts;
+        var divider = Assert.Single(parts, p => p.Kind == PartKind.Divider);
+        var shelf = Assert.Single(parts, p => p.Kind == PartKind.Shelf);
+        Assert.Equal(new Guid("00000000-0000-0000-0000-000000000008"), divider.Id.Value);
+        Assert.Equal(new Guid("00000000-0000-0000-0000-000000000009"), shelf.Id.Value);
+        Assert.Equal(new PanelSize(473m, 300m), shelf.Size); // (964 - 18) / 2, fixed
+        Assert.Equal(new Point3(509m, 0m, 418m), shelf.Bounds.Min);
     }
 
     [Theory]
-    [InlineData("\"formatVersion\": 1", "\"formatVersion\": 2", ProjectFileError.NewerVersion)]
+    [InlineData("\"size\": 400", "\"size\": 4000")]
+    [InlineData("\"size\": 400", "\"size\": -1")]
+    [InlineData("[{ \"size\": 400 }, {}]", "[{ \"size\": 400 }]")]
+    [InlineData("[{ \"size\": 400 }, {}]", "[{ \"size\": 400 }, null]")]
+    [InlineData("[{ \"size\": 400 }, {}]", "[{ \"size\": 400 }, { \"size\": 1546 }]")]
+    [InlineData("[{ \"size\": 400 }, {}]", "[{}, {}, {}]")]
+    [InlineData("\"direction\": \"rows\",", "")]
+    [InlineData("\"rows\"", "\"circles\"")]
+    [InlineData("000000000009", "000000000008")]
+    [InlineData("000000000009", "000000000001")]
+    [InlineData("000000000009", "000000000000")]
+    [InlineData("\"interior\": {", "\"interior\": { \"size\": 5,")]
+    [InlineData("\"role\": \"back\"", "\"role\": \"shelf\"")]
+    [InlineData("\"doors\": 0", "\"doors\": 1")]
+    public void Invalid_sections_are_rejected(string find, string replace)
+    {
+        Assert.Contains(find, Version2);
+        WriteRaw(Version2.Replace(find, replace));
+        Assert.Equal(ProjectFileError.Damaged,
+            Assert.Throws<ProjectFileException>(() => ProjectStore.Load(FilePath)).Error);
+    }
+
+    [Fact]
+    public void Extremely_deep_sections_are_rejected()
+    {
+        var deep = "{}";
+        for (var i = 0; i < 5000; i++)
+            deep = "{\"direction\":\"rows\",\"children\":[{}," + deep + "],\"separators\":[]}";
+        WriteRaw(Version2.Replace("[{ \"size\": 400 }, {}]", "[{ \"size\": 400 }, " + deep + "]"));
+        Assert.Equal(ProjectFileError.Damaged,
+            Assert.Throws<ProjectFileException>(() => ProjectStore.Load(FilePath)).Error);
+    }
+
+    [Fact]
+    public void The_deepest_allowed_structure_can_be_saved()
+    {
+        var document = new CabinetDocument(
+            new(5000m, 5000m, 300m, 0) { Interior = SectionTree.WithShelves(0) }, WorkshopStandards.Default);
+        var target = document.Parameters.Interior.Id;
+        for (var i = 0; i < SectionTree.MaxDepth; i++)
+        {
+            ICabinetCommand command = i % 2 == 0 ? new SetShelfCount(1, target) : new SetDividerCount(target, 1);
+            Assert.Null(document.Execute(command));
+            target = ((Split)SectionTree.Find(document.Parameters.Interior, target)!).Children[0].Section.Id;
+        }
+
+        SaveAndCheckIdentical(document);
+    }
+
+    [Theory]
+    [InlineData("\"formatVersion\": 1", "\"formatVersion\": 3", ProjectFileError.NewerVersion)]
     [InlineData("\"formatVersion\": 1", "\"formatVersion\": 0", ProjectFileError.Damaged)]
     [InlineData("\"width\": 800", "\"width\": 10", ProjectFileError.Damaged)]
     [InlineData("\"width\": 800", "\"width\": 1e28", ProjectFileError.Damaged)]

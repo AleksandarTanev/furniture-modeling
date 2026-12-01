@@ -36,7 +36,21 @@ Cancel: ask again at the next start.</value></data>
   <data name="Width"><value>Width</value></data>
   <data name="Height"><value>Height</value></data>
   <data name="Depth"><value>Depth</value></data>
+  <data name="SectionsHeading"><value>Inside (front view)</value></data>
+  <data name="SectionsHint"><value>Click a space, shelf or divider.</value></data>
   <data name="Shelves"><value>Shelves</value></data>
+  <data name="Dividers"><value>Dividers</value></data>
+  <data name="SectionWidth"><value>Width (empty = automatic)</value></data>
+  <data name="SectionHeight"><value>Height (empty = automatic)</value></data>
+  <data name="ShelfFixed"><value>Fixed shelf</value></data>
+  <data name="SelectParent"><value>Select around</value></data>
+  <data name="RemoveSeparator"><value>Remove</value></data>
+  <data name="SelectedInside"><value>Whole inside: {0} × {1}</value></data>
+  <data name="SelectedSection"><value>Section: {0} × {1}</value></data>
+  <data name="SelectedDivider"><value>Divider</value></data>
+  <data name="SelectedShelf"><value>Shelf</value></data>
+  <data name="SelectedForcedShelf"><value>Shelf. Always fixed, because a divider touches it.</value></data>
+  <data name="PartDivider"><value>Divider</value></data>
   <data name="Doors"><value>Doors</value></data>
   <data name="Undo"><value>Undo</value></data>
   <data name="Redo"><value>Redo</value></data>
@@ -62,6 +76,14 @@ Cancel: ask again at the next start.</value></data>
   <data name="ErrorTooPrecise"><value>Sizes must be in steps of {0} mm.</value></data>
   <data name="ErrorInvalidCount"><value>Enter a whole number, 0 or more.</value></data>
   <data name="ErrorTooManyShelves"><value>Too many shelves for this height.</value></data>
+  <data name="ErrorTooManyDividers"><value>Too many dividers for this width.</value></data>
+  <data name="ErrorSectionTooNarrow"><value>A section becomes too narrow for its shelf.</value></data>
+  <data name="ErrorSectionSizeInvalid"><value>The size must be more than 0.</value></data>
+  <data name="ErrorFixedSizesTooLarge"><value>The fixed sizes inside do not fit.</value></data>
+  <data name="ErrorNoAutomaticSection"><value>One of the sections next to each other must stay automatic.</value></data>
+  <data name="ErrorAlreadyDivided"><value>This section is already divided in the other direction.</value></data>
+  <data name="ErrorSectionNotFound"><value>This section no longer exists.</value></data>
+  <data name="ErrorTooDeep"><value>Too many divisions inside one another.</value></data>
   <data name="ErrorTooManyDoors"><value>Too many doors for this width.</value></data>
   <data name="ShowingLastValid"><value>The last valid cabinet is shown.</value></data>
 </root>

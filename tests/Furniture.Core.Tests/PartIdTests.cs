@@ -1,13 +1,15 @@
 using Furniture.Core.Cabinets;
 using Furniture.Core.Editing;
 using Furniture.Core.Parts;
+using Furniture.Core.Sections;
 using Xunit;
 
 namespace Furniture.Core.Tests;
 
 public class PartIdTests
 {
-    private static readonly CabinetParameters Start = new(800m, 720m, 560m, ShelfCount: 3, DoorCount: 2);
+    private static readonly CabinetParameters Start = 
+        new(800m, 720m, 560m, DoorCount: 2) { Interior = SectionTree.WithShelves(3) };
 
     private readonly CabinetDocument _document = new(Start, WorkshopStandards.Default);
 
@@ -26,7 +28,8 @@ public class PartIdTests
     [Fact]
     public void Two_documents_never_share_ids()
     {
-        var other = new CabinetDocument(Start, WorkshopStandards.Default);
+        var other = new CabinetDocument(
+            Start with { Interior = SectionTree.WithShelves(3) }, WorkshopStandards.Default);
         Assert.Empty(_document.Parts.Select(p => p.Id).Intersect(other.Parts.Select(p => p.Id)));
     }
 
@@ -115,13 +118,13 @@ public class PartIdTests
     }
 
     [Fact]
-    public void A_part_added_twice_in_one_group_has_one_id()
+    public void A_door_added_twice_in_one_group_has_one_id()
     {
         _document.BeginGroup();
-        Do(new SetShelfCount(5));
+        Do(new SetDoorCount(4));
         var first = Ids();
-        Do(new SetShelfCount(1));
-        Do(new SetShelfCount(5));
+        Do(new SetDoorCount(1));
+        Do(new SetDoorCount(4));
         Assert.Equal(first, Ids());
     }
 

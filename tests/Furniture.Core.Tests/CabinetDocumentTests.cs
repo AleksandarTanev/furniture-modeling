@@ -27,7 +27,6 @@ public class CabinetDocumentTests
         { new SetWidth(900m), Start with { Width = 900m } },
         { new SetHeight(900m), Start with { Height = 900m } },
         { new SetDepth(400m), Start with { Depth = 400m } },
-        { new SetShelfCount(3), Start with { ShelfCount = 3 } },
         { new SetDoorCount(0), Start with { DoorCount = 0 } },
     };
 
@@ -194,8 +193,7 @@ public class CabinetDocumentTests
     [InlineData(int.MaxValue, 0)]
     [InlineData(0, int.MaxValue)]
     public void Huge_counts_are_rejected(int shelves, int doors) =>
-        Assert.NotNull(CabinetValidator.Validate(
-            Start with { ShelfCount = shelves, DoorCount = doors }, WorkshopStandards.Default));
+        Assert.NotNull(_document.Execute(new SetShelfCount(shelves)) ?? _document.Execute(new SetDoorCount(doors)));
 
     [Fact]
     public void Random_edits_undo_and_redo_match_a_simple_list_of_states()

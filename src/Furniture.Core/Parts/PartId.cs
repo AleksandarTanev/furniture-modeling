@@ -16,12 +16,14 @@ public enum PartRole
     Bottom,
     Top,
     Shelf,
+    Divider,
     Door,
     Back,
 }
 
 /// <summary>
-/// The place of a part in the cabinet. Shelves are indexed from the bottom, doors from the left.
-/// A part is the same part after a recalculation if its slot still exists.
+/// The place of a part in the cabinet. Doors are indexed from the left.
+/// A part is the same part after a recalculation if its slot still exists. Shelves and dividers are
+/// different: their ID is stored in their section, and their index only tells them apart.
 /// </summary>
 public readonly record struct PartSlot(PartRole Role, int Index = 0);

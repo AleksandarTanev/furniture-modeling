@@ -1,4 +1,5 @@
 using Furniture.Core.Parts;
+using Furniture.Core.Sections;
 
 namespace Furniture.Core.Cabinets;
 
@@ -12,6 +13,14 @@ public enum CabinetError
     InvalidCount,
     TooManyShelves,
     TooManyDoors,
+    TooManyDividers,
+    SectionTooNarrow,
+    SectionSizeInvalid,
+    FixedSizesTooLarge,
+    NoAutomaticSection,
+    AlreadyDivided,
+    SectionNotFound,
+    TooDeep,
 }
 
 public static class CabinetValidator
@@ -19,7 +28,7 @@ public static class CabinetValidator
     /// <summary>Returns the first problem found, or null if the cabinet can be built.</summary>
     public static CabinetError? Validate(CabinetParameters p, WorkshopStandards s)
     {
-        if (p.ShelfCount < 0 || p.DoorCount < 0) return CabinetError.InvalidCount;
+        if (p.DoorCount < 0) return CabinetError.InvalidCount;
         if (p.Width > s.MaxDimension || p.Height > s.MaxDimension || p.Depth > s.MaxDimension)
             return CabinetError.TooLarge;
         if (p.Width % s.SizeStep != 0 || p.Height % s.SizeStep != 0 || p.Depth % s.SizeStep != 0)
@@ -32,21 +41,36 @@ public static class CabinetValidator
         var front = EdgeBanding.FrontOnly(s.Band);
         var side = Cut(layout.Side, front);
         var topBottom = Cut(layout.TopBottom, front);
-        var shelf = Cut(layout.Shelf, front);
         var door = Cut(layout.Door, EdgeBanding.All(s.Band));
-        var hasShelf = p.ShelfCount > 0;
         var hasDoor = p.DoorCount > 0;
 
         if (topBottom.Length <= 0 || layout.Back.Length <= 0
-            || (hasShelf && shelf.Length <= 0) || (p.DoorCount == 1 && door.Width <= 0))
+            || (p.DoorCount == 1 && door.Width <= 0))
             return CabinetError.WidthTooSmall;
         if (layout.InnerHeight <= 0 || layout.Back.Width <= 0 || (hasDoor && door.Length <= 0))
             return CabinetError.HeightTooSmall;
-        if (layout.ShelfOpening <= 0)
-            return hasShelf ? CabinetError.TooManyShelves : CabinetError.HeightTooSmall;
         if (hasDoor && door.Width <= 0) return CabinetError.TooManyDoors;
-        if (side.Width <= 0 || (hasShelf && shelf.Width <= 0))
-            return CabinetError.DepthTooSmall;
-        return null;
+        if (side.Width <= 0) return CabinetError.DepthTooSmall;
+
+        SectionLayout sections;
+        try
+        {
+            sections = SectionLayout.For(p, s);
+        }
+        catch (CabinetCommandException e)
+        {
+            return e.Error;
+        }
+
+        foreach (var separator in sections.Separators)
+        {
+            var cut = Cut(CabinetLayout.SeparatorSize(separator, p, s), front);
+            if (cut.Length <= 0)
+                return separator.Area.Width == topBottom.Length
+                    ? CabinetError.WidthTooSmall : CabinetError.SectionTooNarrow;
+            if (cut.Width <= 0) return CabinetError.DepthTooSmall;
+        }
+
+        return SectionTree.CountSeparators(p.Interior) > SectionTree.MaxSeparators ? CabinetError.TooManyShelves : null;
     }
 }
