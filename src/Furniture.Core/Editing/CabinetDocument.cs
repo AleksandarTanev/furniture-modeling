@@ -63,6 +63,12 @@ public sealed class CabinetDocument
         _groupStart = null;
     }
 
+    /// <summary>Discards the changes of the open group, which stays open. Leaves no history.</summary>
+    public void RevertGroup()
+    {
+        if (GroupHasChanges) MoveTo(_groupStart!);
+    }
+
     public bool Undo() => Step(_undo, _redo);
 
     public bool Redo() => Step(_redo, _undo);

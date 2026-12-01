@@ -26,8 +26,10 @@ public sealed class FieldViewModel(
 
     public void BeginEdit() => document.BeginGroup();
 
+    /// <summary>With invalid text, the value from before the visit returns, not a half-typed one.</summary>
     public void EndEdit()
     {
+        if (Error is not null) document.RevertGroup();
         document.EndGroup();
         Restore();
         refresh();

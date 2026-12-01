@@ -56,15 +56,17 @@ public class MainViewModelTests
     [InlineData("")]
     [InlineData("abc")]
     [InlineData("10")]
-    public void Leaving_a_field_with_invalid_text_restores_the_last_valid_value(string text)
+    public void Leaving_a_field_with_invalid_text_restores_the_value_from_before_the_visit(string text)
     {
         _vm.Width.BeginEdit();
         _vm.Width.Text = "900";
         _vm.Width.Text = text;
         Assert.NotEqual("", _vm.ErrorMessage);
         _vm.Width.EndEdit();
-        Assert.Equal("900", _vm.Width.Text);
+        Assert.Equal("800", _vm.Width.Text);
         Assert.Equal("", _vm.ErrorMessage);
+        Assert.Contains(_vm.Rows, r => r.Finished.StartsWith("764 "));
+        Assert.False(_vm.UndoCommand.CanExecute(null));
     }
 
     [Fact]
@@ -145,6 +147,49 @@ public class MainViewModelTests
         _vm.Width.Text = "1300"; // a change made without visiting a field
         _vm.UndoCommand.Execute(null);
         Assert.Equal("1200", _vm.Width.Text);
+    }
+
+    [Fact]
+    public void A_typo_does_not_leave_a_half_typed_value()
+    {
+        Visit(_vm.Doors, "2147483647");
+        Assert.Equal("2", _vm.Doors.Text);
+        Assert.False(_vm.UndoCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public void A_discarded_edit_keeps_redo()
+    {
+        Visit(_vm.Width, "900");
+        _vm.UndoCommand.Execute(null);
+        Visit(_vm.Doors, "2147483647");
+        Assert.True(_vm.RedoCommand.CanExecute(null));
+        _vm.RedoCommand.Execute(null);
+        Assert.Equal("900", _vm.Width.Text);
+    }
+
+    [Fact]
+    public void Undo_with_invalid_text_also_discards_half_typed_values()
+    {
+        _vm.Doors.BeginEdit();
+        Type(_vm.Doors, "2147483647");
+        _vm.UndoCommand.Execute(null);
+        Assert.Equal("2", _vm.Doors.Text);
+        Assert.False(_vm.UndoCommand.CanExecute(null));
+        Type(_vm.Doors, "3");
+        _vm.Doors.EndEdit();
+        Assert.Equal("3", _vm.Doors.Text);
+        _vm.UndoCommand.Execute(null);
+        Assert.Equal("2", _vm.Doors.Text);
+    }
+
+    [Theory]
+    [InlineData("Too many shelves")]
+    [InlineData("Too many doors")]
+    public void Too_many_parts_are_named_in_the_message(string expected)
+    {
+        (expected.EndsWith("doors") ? _vm.Doors : _vm.Shelves).Text = "5000";
+        Assert.StartsWith(expected, _vm.ErrorMessage);
     }
 
     [Fact]

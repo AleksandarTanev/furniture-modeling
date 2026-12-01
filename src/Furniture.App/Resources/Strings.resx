@@ -34,5 +34,7 @@
   <data name="ErrorTooLarge"><value>Sizes can be at most {0} mm.</value></data>
   <data name="ErrorTooPrecise"><value>Sizes must be in steps of {0} mm.</value></data>
   <data name="ErrorInvalidCount"><value>Enter a whole number, 0 or more.</value></data>
+  <data name="ErrorTooManyShelves"><value>Too many shelves for this height.</value></data>
+  <data name="ErrorTooManyDoors"><value>Too many doors for this width.</value></data>
   <data name="ShowingLastValid"><value>The last valid cabinet is shown.</value></data>
 </root>

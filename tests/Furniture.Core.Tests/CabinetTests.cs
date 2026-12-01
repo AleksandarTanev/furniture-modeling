@@ -144,7 +144,7 @@ public class CabinetTests
     [InlineData(800, 720, 10, CabinetError.DepthTooSmall)]
     [InlineData(800, 720, 20, CabinetError.DepthTooSmall)] // no depth left for the shelf
     [InlineData(38, 720, 560, CabinetError.WidthTooSmall)] // no width left for the shelf
-    [InlineData(800, 54, 560, CabinetError.HeightTooSmall)] // shelf fills the whole inside
+    [InlineData(800, 54, 560, CabinetError.TooManyShelves)] // shelf fills the whole inside
     [InlineData(0, 720, 560, CabinetError.WidthTooSmall)]
     [InlineData(-800, 720, 560, CabinetError.WidthTooSmall)]
     [InlineData(800, 720, 99999, CabinetError.TooLarge)]
@@ -155,6 +155,16 @@ public class CabinetTests
         Assert.Equal(expected, CabinetValidator.Validate(p, Standards));
         Assert.Throws<ArgumentException>(() => Build(p));
     }
+
+    [Theory]
+    [InlineData(38, 2, CabinetError.TooManyShelves)] // 38 * 18 = 684 fills the whole inside (720 - 36)
+    [InlineData(37, 2, null)]                        // leaves 18 mm for 38 openings
+    [InlineData(1, 160, CabinetError.TooManyDoors)]  // (796 - 159 * 3) / 160 = 1.99 -> 1.9, less 2 mm of band
+    [InlineData(1, 156, null)]                       // (796 - 155 * 3) / 156 = 2.12 -> 2.1, less 2 mm of band
+    [InlineData(1, 1000, CabinetError.TooManyDoors)]
+    public void Too_many_parts_are_rejected(int shelves, int doors, CabinetError? expected) =>
+        Assert.Equal(expected,
+            CabinetValidator.Validate(Example with { ShelfCount = shelves, DoorCount = doors }, Standards));
 
     [Theory]
     [InlineData(-1, 2)]

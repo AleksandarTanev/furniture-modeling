@@ -10,6 +10,8 @@ public enum CabinetError
     TooLarge,
     TooPrecise,
     InvalidCount,
+    TooManyShelves,
+    TooManyDoors,
 }
 
 public static class CabinetValidator
@@ -36,10 +38,13 @@ public static class CabinetValidator
         var hasDoor = p.DoorCount > 0;
 
         if (topBottom.Length <= 0 || layout.Back.Length <= 0
-            || (hasShelf && shelf.Length <= 0) || (hasDoor && door.Width <= 0))
+            || (hasShelf && shelf.Length <= 0) || (p.DoorCount == 1 && door.Width <= 0))
             return CabinetError.WidthTooSmall;
-        if (layout.ShelfOpening <= 0 || layout.Back.Width <= 0 || (hasDoor && door.Length <= 0))
+        if (layout.InnerHeight <= 0 || layout.Back.Width <= 0 || (hasDoor && door.Length <= 0))
             return CabinetError.HeightTooSmall;
+        if (layout.ShelfOpening <= 0)
+            return hasShelf ? CabinetError.TooManyShelves : CabinetError.HeightTooSmall;
+        if (hasDoor && door.Width <= 0) return CabinetError.TooManyDoors;
         if (side.Width <= 0 || (hasShelf && shelf.Width <= 0))
             return CabinetError.DepthTooSmall;
         return null;

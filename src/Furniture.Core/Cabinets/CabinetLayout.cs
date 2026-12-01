@@ -4,6 +4,7 @@ namespace Furniture.Core.Cabinets;
 
 /// <summary>Sizes derived from the parameters. Shared by the validator and the builder.</summary>
 internal readonly record struct CabinetLayout(
+    decimal InnerHeight,
     decimal ShelfOpening,
     PanelSize Side,
     PanelSize TopBottom,
@@ -23,6 +24,7 @@ internal readonly record struct CabinetLayout(
             : RoundDown((p.Width - 2 * s.DoorMargin - (p.DoorCount - 1) * s.DoorGap) / p.DoorCount);
 
         return new CabinetLayout(
+            innerHeight,
             ShelfOpening: RoundDown((innerHeight - p.ShelfCount * t) / (p.ShelfCount + 1m)),
             Side: new(p.Height, p.Depth),
             TopBottom: new(innerWidth, p.Depth),

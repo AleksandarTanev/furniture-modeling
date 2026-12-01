@@ -59,11 +59,12 @@ public sealed partial class MainViewModel : ObservableObject
 
     private bool CanRedo => _document.CanRedo;
 
-    /// <summary>Text that was never applied is discarded first, as a step of its own.</summary>
+    /// <summary>Invalid text, and anything typed before it in the same visit, is discarded first.</summary>
     [RelayCommand(CanExecute = nameof(CanUndo))]
     private void Undo()
     {
-        if (!HasInvalidText) _document.Undo();
+        if (HasInvalidText) _document.RevertGroup();
+        else _document.Undo();
         RestoreFields();
     }
 
