@@ -1,0 +1,51 @@
+using Furniture.Core.Parts;
+
+namespace Furniture.Core.Cabinets;
+
+/// <summary>Construction rules of the workshop. All sizes in millimeters.</summary>
+public sealed record WorkshopStandards
+{
+    public required Material Board { get; init; }
+    public required Material BackPanel { get; init; }
+    public required EdgeBand Band { get; init; }
+
+    /// <summary>How much smaller the back is than the body, on every side.</summary>
+    public required decimal BackMargin { get; init; }
+
+    /// <summary>How much narrower a shelf is than the opening, in total.</summary>
+    public required decimal ShelfWidthClearance { get; init; }
+
+    /// <summary>How much shallower a shelf is than the body.</summary>
+    public required decimal ShelfDepthReduction { get; init; }
+
+    /// <summary>Distance from the doors to the outside of the body, on every side.</summary>
+    public required decimal DoorMargin { get; init; }
+
+    /// <summary>Distance between two doors.</summary>
+    public required decimal DoorGap { get; init; }
+
+    /// <summary>Material the banding machine removes from each banded edge.</summary>
+    public required decimal PreMilling { get; init; }
+
+    /// <summary>Smallest size difference the workshop works with. Calculated sizes round down to it.</summary>
+    public required decimal SizeStep { get; init; }
+
+    /// <summary>Largest accepted width, height or depth.</summary>
+    public required decimal MaxDimension { get; init; }
+
+    /// <summary>The rules of section 5.3 of the design document.</summary>
+    public static WorkshopStandards Default { get; } = new()
+    {
+        Board = new Material("Board 18", 18m, HasGrain: true),
+        BackPanel = new Material("Back 3", 3m, HasGrain: false),
+        Band = new EdgeBand("Band 1", 1m),
+        BackMargin = 2m,
+        ShelfWidthClearance = 2m,
+        ShelfDepthReduction = 20m,
+        DoorMargin = 2m,
+        DoorGap = 3m,
+        PreMilling = 0m,
+        SizeStep = 0.1m,
+        MaxDimension = 5000m,
+    };
+}
