@@ -1,0 +1,23 @@
+<UserControl x:Class="Furniture.App.Views.CabinetView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:hx="http://helix-toolkit.org/wpf/SharpDX">
+    <hx:Viewport3DX x:Name="Viewport"
+                    BackgroundColor="#F2F2F0"
+                    ModelUpDirection="0,0,1"
+                    MSAA="Four"
+                    ShowCoordinateSystem="True"
+                    ShowViewCube="False">
+        <hx:Viewport3DX.Camera>
+            <hx:PerspectiveCamera Position="-1200,-2000,1500"
+                                  LookDirection="1600,2280,-1140"
+                                  UpDirection="0,0,1"
+                                  FarPlaneDistance="100000"
+                                  NearPlaneDistance="10" />
+        </hx:Viewport3DX.Camera>
+        <hx:AmbientLight3D Color="#707070" />
+        <hx:DirectionalLight3D Direction="2,3,-4" Color="#909090" />
+        <hx:DirectionalLight3D Direction="-3,2,-1" Color="#303030" />
+        <hx:GroupModel3D x:Name="PartsGroup" />
+    </hx:Viewport3DX>
+</UserControl>

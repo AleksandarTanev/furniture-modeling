@@ -1,4 +1,7 @@
 <Window x:Class="Furniture.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Furniture" Width="1200" Height="800" />
+        xmlns:views="clr-namespace:Furniture.App.Views"
+        Title="Furniture" Width="1200" Height="800">
+    <views:CabinetView x:Name="View" />
+</Window>
