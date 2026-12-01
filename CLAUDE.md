@@ -10,7 +10,7 @@ The design document is `FurnitureProgram_Design.md`, in the parent folder of thi
 
 - Build: `dotnet build Furniture.slnx` (warnings are errors)
 - Test: `dotnet test --solution Furniture.slnx`
-- Run: `dotnet run --project src/Furniture.App`
+- Run: `dotnet run --project src/Furniture.App/Furniture.App.csproj`
 - If the app is running, its files are locked. It may be the user's: never close it, and build with `--artifacts-path <folder>` instead.
 - For UI tests, set `FURNITURE_DATA_DIR` so the real recovery folder is not touched
 

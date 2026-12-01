@@ -7,7 +7,7 @@ Requires the .NET 10 SDK.
 ```
 dotnet build Furniture.slnx
 dotnet test --solution Furniture.slnx
-dotnet run --project src/Furniture.App
+dotnet run --project src/Furniture.App/Furniture.App.csproj
 ```
 
 Documentation of all features: [docs](docs/README.md)
