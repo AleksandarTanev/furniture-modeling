@@ -2,7 +2,7 @@
 
 This file records the order of work and its progress. What to build, and why, is in the design document, `FurnitureProgram_Design.md`. Section numbers below refer to that document.
 
-**Current step: 1.6c**
+**Current step: 1.6c.** Implemented, waits for the user to try it.
 
 ## Approach
 
@@ -209,3 +209,6 @@ P2 and P3 features are planned after version 1.0, according to what the workshop
 | 2026-12-01 | Step 1.5 accepted by the user |
 | 2026-12-01 | Step 1.6 is split. Order: 1.6c (view tools), 1.7, 1.8 to 1.10, phase 2, phase 3, then 1.6a and 1.6b (free panels) |
 | 2026-12-01 | A free panel stays attached to the part it was snapped to when the cabinet is resized |
+| 2026-12-01 | Views, hidden parts, dimensions and measurements are view settings: not saved and not in the history. Any change of the cabinet discards the measurement, because it would be wrong |
+| 2026-12-01 | Measuring uses the exact model points (corners and edge centers), never screen positions. Helix uses a vertical field of view |
+| 2026-12-01 | If the app is running while the code is built, build with `--artifacts-path` into another folder. Never close an app that the user may be using |

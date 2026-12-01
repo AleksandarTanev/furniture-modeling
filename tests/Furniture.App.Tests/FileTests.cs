@@ -417,6 +417,16 @@ public sealed class FileTests : IDisposable
     }
 
     [Fact]
+    public void Opening_the_same_file_again_shows_every_part()
+    {
+        SaveToFile();
+        _vm.SelectPart(_vm.Parts[0].Id);
+        _vm.HidePartCommand.Execute(null);
+        _vm.OpenCommand.Execute(null);
+        Assert.Empty(_vm.HiddenParts);
+    }
+
+    [Fact]
     public void An_opened_project_keeps_its_part_ids_when_edited()
     {
         SaveToFile();

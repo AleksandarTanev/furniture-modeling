@@ -15,6 +15,9 @@ public sealed partial class TreeItem(
 {
     private bool _isSelected;
 
+    [ObservableProperty]
+    private bool _isHidden;
+
     public string Name { get; } = name;
 
     public PartId? Part { get; } = part;
@@ -75,6 +78,8 @@ public sealed partial class MainViewModel
     /// <summary>The selected part, or null if a section is selected.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsPartSelected))]
+    [NotifyCanExecuteChangedFor(nameof(HidePartCommand))]
+    [NotifyCanExecuteChangedFor(nameof(IsolatePartCommand))]
     private PartId? _selectedPartId;
 
     [ObservableProperty]

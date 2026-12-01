@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:r="clr-namespace:Furniture.App.Resources"
         xmlns:views="clr-namespace:Furniture.App.Views"
+        xmlns:rendering="clr-namespace:Furniture.Rendering;assembly=Furniture.Rendering"
         Title="{Binding Title}" Width="1280" Height="860" MinWidth="900" MinHeight="600">
     <Window.Resources>
         <Style x:Key="Field" TargetType="TextBox">
@@ -80,8 +81,44 @@
             <views:PartTree />
         </DockPanel>
 
-        <views:CabinetView x:Name="View" Grid.Column="1"
-                           Parts="{Binding Parts}" SelectedPart="{Binding SelectedPartId}" ShowDoors="{Binding ShowDoors}" />
+        <DockPanel Grid.Column="1">
+            <WrapPanel DockPanel.Dock="Top" Margin="8,8,8,4">
+                <Button AutomationProperties.AutomationId="ViewPerspective" Content="{r:Loc ViewPerspective}" Focusable="False"
+                        Command="{Binding SetViewCommand}" CommandParameter="{x:Static rendering:ViewKind.Perspective}" Padding="8,3" Margin="0,0,4,4" />
+                <Button AutomationProperties.AutomationId="ViewFront" Content="{r:Loc ViewFront}" Focusable="False"
+                        Command="{Binding SetViewCommand}" CommandParameter="{x:Static rendering:ViewKind.Front}" Padding="8,3" Margin="0,0,4,4" />
+                <Button AutomationProperties.AutomationId="ViewBack" Content="{r:Loc ViewBack}" Focusable="False"
+                        Command="{Binding SetViewCommand}" CommandParameter="{x:Static rendering:ViewKind.Back}" Padding="8,3" Margin="0,0,4,4" />
+                <Button AutomationProperties.AutomationId="ViewLeft" Content="{r:Loc ViewLeft}" Focusable="False"
+                        Command="{Binding SetViewCommand}" CommandParameter="{x:Static rendering:ViewKind.Left}" Padding="8,3" Margin="0,0,4,4" />
+                <Button AutomationProperties.AutomationId="ViewRight" Content="{r:Loc ViewRight}" Focusable="False"
+                        Command="{Binding SetViewCommand}" CommandParameter="{x:Static rendering:ViewKind.Right}" Padding="8,3" Margin="0,0,4,4" />
+                <Button AutomationProperties.AutomationId="ViewTop" Content="{r:Loc ViewTop}" Focusable="False"
+                        Command="{Binding SetViewCommand}" CommandParameter="{x:Static rendering:ViewKind.Top}" Padding="8,3" Margin="0,0,4,4" />
+                <Border Width="12" />
+                <ToggleButton AutomationProperties.AutomationId="IsTransparent" Content="{r:Loc ViewTransparent}" Focusable="False"
+                              IsChecked="{Binding IsTransparent}" Padding="8,3" Margin="0,0,4,4" />
+                <ToggleButton AutomationProperties.AutomationId="ShowDimensions" Content="{r:Loc ViewDimensions}" Focusable="False"
+                              IsChecked="{Binding ShowDimensions}" Padding="8,3" Margin="0,0,4,4" />
+                <ToggleButton AutomationProperties.AutomationId="IsMeasuring" Content="{r:Loc ViewMeasure}" Focusable="False"
+                              IsChecked="{Binding IsMeasuring}" Padding="8,3" Margin="0,0,4,4" />
+                <Border Width="12" />
+                <Button AutomationProperties.AutomationId="HidePart" Content="{r:Loc ViewHide}" Focusable="False"
+                        Command="{Binding HidePartCommand}" Padding="8,3" Margin="0,0,4,4" />
+                <Button AutomationProperties.AutomationId="IsolatePart" Content="{r:Loc ViewIsolate}" Focusable="False"
+                        Command="{Binding IsolatePartCommand}" Padding="8,3" Margin="0,0,4,4" />
+                <Button AutomationProperties.AutomationId="ShowAll" Content="{r:Loc ViewShowAll}" Focusable="False"
+                        Command="{Binding ShowAllCommand}" Padding="8,3" Margin="0,0,4,4" />
+            </WrapPanel>
+            <Grid>
+                <views:CabinetView x:Name="View" Parts="{Binding Parts}" SelectedPart="{Binding SelectedPartId}"
+                                   HiddenParts="{Binding HiddenParts}" IsTransparent="{Binding IsTransparent}"
+                                   Dimensions="{Binding Dimensions}" IsMeasuring="{Binding IsMeasuring}"
+                                   MeasuredPoints="{Binding MeasuredPoints}" Kind="{Binding View}" />
+                <TextBlock AutomationProperties.AutomationId="Measure" Text="{Binding MeasureText}" IsHitTestVisible="False"
+                           FontWeight="SemiBold" FontSize="14" Margin="12" VerticalAlignment="Top" />
+            </Grid>
+        </DockPanel>
 
         <DockPanel Grid.Column="2" Margin="16">
             <TextBlock DockPanel.Dock="Top" Text="{r:Loc SectionsHeading}" FontWeight="SemiBold" />

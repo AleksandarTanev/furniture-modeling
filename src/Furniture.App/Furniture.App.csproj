@@ -6,6 +6,9 @@
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Furniture.App.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../Furniture.Core/Furniture.Core.csproj" />
     <ProjectReference Include="../Furniture.Rendering/Furniture.Rendering.csproj" />
     <ProjectReference Include="../Furniture.Storage/Furniture.Storage.csproj" />

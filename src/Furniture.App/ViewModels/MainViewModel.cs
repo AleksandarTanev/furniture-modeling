@@ -103,6 +103,7 @@ public sealed partial class MainViewModel : ObservableObject
         Parts = _document.Parts;
         Rows = PartList.From(Parts, _document.Standards).Select(ToRow).ToList();
         ShowSections();
+        ShowViewOfCabinet();
     }
 
     private void Refresh()

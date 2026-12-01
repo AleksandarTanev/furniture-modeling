@@ -115,8 +115,8 @@ public class ChoiceBoxTests
     [Fact]
     public void The_window_uses_no_other_lists()
     {
-        var folder = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(folder, "Furniture.slnx"))) folder = Path.GetDirectoryName(folder)!;
+        // The path of this source file, because the tests can also be built into another folder.
+        var folder = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(ThisFile())!, "..", ".."));
         foreach (var file in Directory.GetFiles(Path.Combine(folder, "src"), "*.xaml", SearchOption.AllDirectories))
         {
             var text = File.ReadAllText(file);
@@ -125,4 +125,6 @@ public class ChoiceBoxTests
                 Assert.Contains($"Choice=\"{{Binding {choice}}}\" Target=\"{{Binding SelectedPartId}}\"", text);
         }
     }
+
+    private static string ThisFile([System.Runtime.CompilerServices.CallerFilePath] string path = "") => path;
 }

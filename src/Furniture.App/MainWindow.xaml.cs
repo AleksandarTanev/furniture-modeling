@@ -23,6 +23,7 @@ public partial class MainWindow : Window
         DataContext = _viewModel;
         InitializeComponent();
         View.PartClicked += _viewModel.SelectPart;
+        View.PointClicked += _viewModel.Measure;
 
         _autosave = new DispatcherTimer(
             AutosaveInterval, DispatcherPriority.Background, (_, _) => _viewModel.Autosave(), Dispatcher);
@@ -68,6 +69,8 @@ public partial class MainWindow : Window
             e.Handled = true;
             if (command.CanExecute(null)) command.Execute(null);
         }
+
+        if (e.Key == Key.Escape && _viewModel.IsMeasuring) _viewModel.IsMeasuring = false;
 
         base.OnPreviewKeyDown(e);
     }

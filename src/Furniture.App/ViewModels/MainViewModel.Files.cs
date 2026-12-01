@@ -185,6 +185,7 @@ public sealed partial class MainViewModel
         _document = document;
         _document.Changed += OnDocumentChanged;
         SelectedPartId = null;
+        _hidden.Clear();
         if (grouping) _document.BeginGroup();
 
         _path = path;
