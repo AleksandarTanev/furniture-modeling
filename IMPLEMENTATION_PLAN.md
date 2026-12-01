@@ -2,7 +2,7 @@
 
 This file records the order of work and its progress. What to build, and why, is in the design document, `FurnitureProgram_Design.md`. Section numbers below refer to that document.
 
-**Current step: 2.1.** Implemented, waits for the user to try it.
+**Current step: 2.2**
 
 ## Approach
 
@@ -92,7 +92,7 @@ A command that is added in a later step (drilling, joints, doors, drawers, room)
 
 ## Phase 2: Components and drilling
 
-- [ ] **2.1 Operations:** holes, grooves and rebates on parts.
+- [x] **2.1 Operations:** holes, grooves and rebates on parts.
   Done when they appear in 3D and their positions are tested.
 - [ ] **2.2 Joints:** screws, dowels and cams between panels.
   Done when the holes line up on both parts.
@@ -236,3 +236,4 @@ P2 and P3 features are planned after version 1.0, according to what the workshop
 | 2026-12-01 | The plan has the step "conflicting holes" in 2.6. Until then, holes may overlap |
 | 2026-12-01 | Every feature is documented in `docs` in the same step, for the people who use the program. The pages for all features up to 2.1 were written afterwards |
 | 2026-12-01 | Isolate moves the camera to the part, and rotating turns around it. Inertia of the camera is off, because a coasting camera would keep its old turning point. Show all returns to the whole cabinet. Hide does not move the camera |
+| 2026-12-01 | Step 2.1 accepted by the user. 2.2 starts with example measurements, because the workshop's own are not known yet |
