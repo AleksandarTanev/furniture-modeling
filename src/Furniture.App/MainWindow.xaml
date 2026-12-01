@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:r="clr-namespace:Furniture.App.Resources"
         xmlns:views="clr-namespace:Furniture.App.Views"
-        Title="{Binding Title}" Width="1200" Height="800" MinWidth="700" MinHeight="500">
+        Title="{Binding Title}" Width="1280" Height="860" MinWidth="900" MinHeight="600">
     <Window.Resources>
         <Style x:Key="Field" TargetType="TextBox">
             <Setter Property="Margin" Value="0,2,0,10" />
@@ -26,86 +26,67 @@
     </Menu>
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="220" />
+            <ColumnDefinition Width="230" />
             <ColumnDefinition />
             <ColumnDefinition Width="300" />
         </Grid.ColumnDefinitions>
         <Grid.RowDefinitions>
             <RowDefinition />
-            <RowDefinition Height="200" />
+            <RowDefinition Height="170" />
         </Grid.RowDefinitions>
 
-        <StackPanel Margin="16">
-            <StackPanel.Resources>
+        <DockPanel Margin="16">
+            <DockPanel.Resources>
                 <Style TargetType="TextBox" BasedOn="{StaticResource Field}" />
-            </StackPanel.Resources>
-            <UniformGrid Columns="2" Margin="0,0,0,16">
+                <Thickness x:Key="FieldMargin">0,0,6,0</Thickness>
+            </DockPanel.Resources>
+            <UniformGrid DockPanel.Dock="Top" Columns="2" Margin="0,0,0,12">
                 <Button AutomationProperties.AutomationId="Undo" Content="{r:Loc Undo}" Command="{Binding UndoCommand}"
                         ToolTip="Ctrl+Z" Focusable="False" Padding="8,4" Margin="0,0,4,0" />
                 <Button AutomationProperties.AutomationId="Redo" Content="{r:Loc Redo}" Command="{Binding RedoCommand}"
                         ToolTip="Ctrl+Y" Focusable="False" Padding="8,4" Margin="4,0,0,0" />
             </UniformGrid>
-            <TextBlock Text="{r:Loc CabinetHeading}" FontWeight="SemiBold" Margin="0,0,0,12" />
-            <TextBlock Text="{r:Loc Width}" />
-            <TextBox AutomationProperties.AutomationId="Width" DataContext="{Binding Width}"
-                     Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
-            <TextBlock Text="{r:Loc Height}" />
-            <TextBox AutomationProperties.AutomationId="Height" DataContext="{Binding Height}"
-                     Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
-            <TextBlock Text="{r:Loc Depth}" />
-            <TextBox AutomationProperties.AutomationId="Depth" DataContext="{Binding Depth}"
-                     Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
-            <TextBlock Text="{r:Loc Doors}" />
-            <TextBox AutomationProperties.AutomationId="Doors" DataContext="{Binding Doors}"
-                     Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
-            <CheckBox AutomationProperties.AutomationId="ShowDoors" Content="{r:Loc ShowDoors}"
-                      IsChecked="{Binding ShowDoors}" Margin="0,4,0,12" />
-            <Button AutomationProperties.AutomationId="ZoomToFit" Content="{r:Loc ZoomToFit}"
+            <TextBlock DockPanel.Dock="Top" Text="{r:Loc CabinetHeading}" FontWeight="SemiBold" Margin="0,0,0,8" />
+            <UniformGrid DockPanel.Dock="Top" Columns="2">
+                <StackPanel Margin="{StaticResource FieldMargin}">
+                    <TextBlock Text="{r:Loc Width}" />
+                    <TextBox AutomationProperties.AutomationId="Width" DataContext="{Binding Width}"
+                             Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
+                </StackPanel>
+                <StackPanel Margin="{StaticResource FieldMargin}">
+                    <TextBlock Text="{r:Loc Height}" />
+                    <TextBox AutomationProperties.AutomationId="Height" DataContext="{Binding Height}"
+                             Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
+                </StackPanel>
+                <StackPanel Margin="{StaticResource FieldMargin}">
+                    <TextBlock Text="{r:Loc Depth}" />
+                    <TextBox AutomationProperties.AutomationId="Depth" DataContext="{Binding Depth}"
+                             Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
+                </StackPanel>
+                <StackPanel Margin="{StaticResource FieldMargin}">
+                    <TextBlock Text="{r:Loc Doors}" />
+                    <TextBox AutomationProperties.AutomationId="Doors" DataContext="{Binding Doors}"
+                             Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
+                </StackPanel>
+            </UniformGrid>
+            <CheckBox DockPanel.Dock="Top" AutomationProperties.AutomationId="ShowDoors" Content="{r:Loc ShowDoors}"
+                      IsChecked="{Binding ShowDoors}" Margin="0,0,0,8" />
+            <Button DockPanel.Dock="Top" AutomationProperties.AutomationId="ZoomToFit" Content="{r:Loc ZoomToFit}"
                     Padding="8,4" Click="OnZoomToFit" />
-            <TextBlock AutomationProperties.AutomationId="Error" Text="{Binding ErrorMessage}"
-                       Foreground="#B00020" TextWrapping="Wrap" Margin="0,16,0,0" />
-            <TextBlock Text="{Binding AutosaveWarning}" Foreground="#B00020" TextWrapping="Wrap" />
-        </StackPanel>
+            <TextBlock DockPanel.Dock="Bottom" Text="{Binding AutosaveWarning}" Foreground="#B00020" TextWrapping="Wrap" />
+            <TextBlock DockPanel.Dock="Bottom" AutomationProperties.AutomationId="Error" Text="{Binding ErrorMessage}"
+                       Foreground="#B00020" TextWrapping="Wrap" Margin="0,8,0,0" />
+            <TextBlock DockPanel.Dock="Top" Text="{r:Loc TreeHeading}" FontWeight="SemiBold" Margin="0,14,0,6" />
+            <views:PartTree />
+        </DockPanel>
 
         <views:CabinetView x:Name="View" Grid.Column="1"
-                           Parts="{Binding Parts}" ShowDoors="{Binding ShowDoors}" />
+                           Parts="{Binding Parts}" SelectedPart="{Binding SelectedPartId}" ShowDoors="{Binding ShowDoors}" />
 
         <DockPanel Grid.Column="2" Margin="16">
             <TextBlock DockPanel.Dock="Top" Text="{r:Loc SectionsHeading}" FontWeight="SemiBold" />
             <TextBlock DockPanel.Dock="Top" Text="{r:Loc SectionsHint}" Foreground="#666666" Margin="0,2,0,8" />
-            <StackPanel DockPanel.Dock="Bottom">
-                <StackPanel.Resources>
-                    <Style TargetType="TextBox" BasedOn="{StaticResource Field}" />
-                </StackPanel.Resources>
-                <TextBlock AutomationProperties.AutomationId="Selection" Text="{Binding SelectionText}"
-                           TextWrapping="Wrap" Margin="0,8,0,8" />
-                <UniformGrid Columns="2" Margin="0,0,0,10">
-                    <Button AutomationProperties.AutomationId="SelectParent" Content="{r:Loc SelectParent}"
-                            Command="{Binding SelectParentCommand}" Focusable="False" Padding="8,4" Margin="0,0,4,0" />
-                    <Button AutomationProperties.AutomationId="RemoveSeparator" Content="{r:Loc RemoveSeparator}"
-                            Command="{Binding RemoveSeparatorCommand}" Focusable="False" Padding="8,4" Margin="4,0,0,0" />
-                </UniformGrid>
-                <UniformGrid Columns="2">
-                    <StackPanel Margin="0,0,4,0" IsEnabled="{Binding CanSetShelves}">
-                        <TextBlock Text="{r:Loc Shelves}" />
-                        <TextBox AutomationProperties.AutomationId="Shelves" DataContext="{Binding Shelves}"
-                                 Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
-                    </StackPanel>
-                    <StackPanel Margin="4,0,0,0" IsEnabled="{Binding CanSetDividers}">
-                        <TextBlock Text="{r:Loc Dividers}" />
-                        <TextBox AutomationProperties.AutomationId="Dividers" DataContext="{Binding Dividers}"
-                                 Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
-                    </StackPanel>
-                </UniformGrid>
-                <StackPanel IsEnabled="{Binding CanSetSize}">
-                    <TextBlock Text="{Binding SectionSizeLabel}" />
-                    <TextBox AutomationProperties.AutomationId="SectionSize" DataContext="{Binding SectionSize}"
-                             Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
-                </StackPanel>
-                <CheckBox AutomationProperties.AutomationId="ShelfFixed" Content="{r:Loc ShelfFixed}" Focusable="False"
-                          IsChecked="{Binding IsShelfFixed}" IsEnabled="{Binding CanChangeFixed}" />
-            </StackPanel>
-            <Viewbox Stretch="Uniform" VerticalAlignment="Top">
+            <Viewbox DockPanel.Dock="Top" Stretch="Uniform" Height="210">
                 <Border Background="#B89A70">
                     <ItemsControl ItemsSource="{Binding FrontItems}" Width="{Binding FrontWidth}" Height="{Binding FrontHeight}">
                         <ItemsControl.ItemsPanel>
@@ -150,6 +131,86 @@
                     </ItemsControl>
                 </Border>
             </Viewbox>
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="0,0,6,0">
+                <StackPanel.Resources>
+                    <Style TargetType="TextBox" BasedOn="{StaticResource Field}" />
+                    <BooleanToVisibilityConverter x:Key="Visible" />
+                </StackPanel.Resources>
+                <TextBlock AutomationProperties.AutomationId="Selection" Text="{Binding SelectionText}"
+                           FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,8,0,8" />
+                <UniformGrid Columns="2" Margin="0,0,0,10">
+                    <Button AutomationProperties.AutomationId="SelectParent" Content="{r:Loc SelectParent}"
+                            Command="{Binding SelectParentCommand}" Focusable="False" Padding="8,4" Margin="0,0,4,0" />
+                    <Button AutomationProperties.AutomationId="RemoveSeparator" Content="{r:Loc RemoveSeparator}"
+                            Command="{Binding RemoveSeparatorCommand}" Focusable="False" Padding="8,4" Margin="4,0,0,0" />
+                </UniformGrid>
+                <StackPanel Visibility="{Binding IsSectionSelected, Converter={StaticResource Visible}}">
+                    <UniformGrid Columns="2">
+                        <StackPanel Margin="0,0,4,0" IsEnabled="{Binding CanSetShelves}">
+                            <TextBlock Text="{r:Loc Shelves}" />
+                            <TextBox AutomationProperties.AutomationId="Shelves" DataContext="{Binding Shelves}"
+                                     Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+                        <StackPanel Margin="4,0,0,0" IsEnabled="{Binding CanSetDividers}">
+                            <TextBlock Text="{r:Loc Dividers}" />
+                            <TextBox AutomationProperties.AutomationId="Dividers" DataContext="{Binding Dividers}"
+                                     Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+                    </UniformGrid>
+                    <StackPanel IsEnabled="{Binding CanSetSize}">
+                        <TextBlock Text="{Binding SectionSizeLabel}" />
+                        <TextBox AutomationProperties.AutomationId="SectionSize" DataContext="{Binding SectionSize}"
+                                 Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
+                    </StackPanel>
+                </StackPanel>
+                <StackPanel Visibility="{Binding IsPartSelected, Converter={StaticResource Visible}}">
+                    <TextBlock Text="{r:Loc PartNameLabel}" />
+                    <TextBox AutomationProperties.AutomationId="PartName" DataContext="{Binding PartName}"
+                             Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
+                    <UniformGrid Columns="2">
+                        <StackPanel>
+                            <TextBlock Text="{r:Loc ColumnFinished}" Foreground="#666666" />
+                            <TextBlock AutomationProperties.AutomationId="PartFinished" Text="{Binding PartFinished}" />
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="{r:Loc ColumnCut}" Foreground="#666666" />
+                            <TextBlock AutomationProperties.AutomationId="PartCut" Text="{Binding PartCut}" />
+                        </StackPanel>
+                    </UniformGrid>
+                    <TextBlock Text="{r:Loc PartMaterialLabel}" Margin="0,8,0,2" />
+                    <views:ChoiceBox AutomationProperties.AutomationId="PartMaterial" ItemsSource="{Binding MaterialOptions}"
+                              Choice="{Binding PartMaterial}" Target="{Binding SelectedPartId}" DisplayMemberPath="Name" />
+                    <TextBlock Text="{r:Loc PartGrainLabel}" Margin="0,8,0,2" />
+                    <views:ChoiceBox AutomationProperties.AutomationId="PartGrain" ItemsSource="{Binding GrainOptions}"
+                              Choice="{Binding PartGrain}" Target="{Binding SelectedPartId}" DisplayMemberPath="Name" IsEnabled="{Binding CanSetGrain}" />
+                    <ItemsControl ItemsSource="{Binding PartEdges}" Margin="0,8,0,0" Focusable="False">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Columns="2" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="0,0,6,6">
+                                    <TextBlock Text="{Binding Label}" />
+                                    <views:ChoiceBox AutomationProperties.AutomationId="{Binding Label}" ItemsSource="{Binding Options}"
+                                              Choice="{Binding Selected}" DisplayMemberPath="Name" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <CheckBox AutomationProperties.AutomationId="ShelfFixed" Content="{r:Loc ShelfFixed}" Focusable="False"
+                              Visibility="{Binding IsShelfSelected, Converter={StaticResource Visible}}"
+                              IsChecked="{Binding IsShelfFixed}" IsEnabled="{Binding CanChangeFixed}" />
+                    <Button AutomationProperties.AutomationId="ResetPart" Content="{r:Loc ResetPart}"
+                            Command="{Binding ResetPartCommand}" Focusable="False" Padding="8,4" Margin="0,8,0,8" />
+                    <TextBlock Text="{r:Loc PartIdLabel}" Foreground="#666666" />
+                    <TextBox AutomationProperties.AutomationId="PartId" Style="{x:Null}" IsReadOnly="True" BorderThickness="0"
+                             FontSize="11" Text="{Binding PartIdText, Mode=OneWay}" />
+                </StackPanel>
+            </StackPanel>
+            </ScrollViewer>
         </DockPanel>
 
         <DataGrid Grid.Row="1" Grid.ColumnSpan="3" AutomationProperties.AutomationId="PartList"

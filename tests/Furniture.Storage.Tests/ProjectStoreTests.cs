@@ -43,6 +43,8 @@ public sealed class ProjectStoreTests : IDisposable
             PreMilling = 0.3m,
             SizeStep = 0.05m,
             MaxDimension = 4000m,
+            Materials = new([new Material("M", 18.5m, HasGrain: true)]),
+            Bands = new([new EdgeBand("B", 0.7m)]),
         });
 
     private static CabinetDocument Simple() => new(new(800m, 720m, 560m), WorkshopStandards.Default);
@@ -63,6 +65,94 @@ public sealed class ProjectStoreTests : IDisposable
         ? $"{split.Direction}({string.Join(", ", split.Children.Select(c => $"{c.Size}:{Describe(c.Section)}"))} | "
             + string.Join(", ", split.Separators) + ")"
         : "space";
+
+    [Fact]
+    public void Changes_of_single_parts_are_identical()
+    {
+        var document = Simple();
+        var ids = document.Parts.Select(p => p.Id).ToList();
+        ICabinetCommand[] commands =
+        [
+            new SetPartName(ids[0], "Страница \"A\""),
+            new SetPartMaterial(ids[1], new Material("Oak", 18m, HasGrain: true)),
+            new SetPartGrain(ids[1], GrainDirection.AlongWidth),
+            new SetPartGrain(ids[2], GrainDirection.None),
+            new SetPartBand(ids[3], PartEdge.Start, new BandChoice(new EdgeBand("2 mm", 2m))),
+            new SetPartBand(ids[3], PartEdge.End, new BandChoice(new EdgeBand("0.4 mm", 0.4m))),
+            new SetPartBand(ids[3], PartEdge.Front, new BandChoice(null)),
+            new SetPartBand(ids[4], PartEdge.Back, new BandChoice(new EdgeBand("3 mm", 3m))),
+        ];
+        Assert.All(commands, c => Assert.Null(document.Execute(c)));
+        SaveAndCheckIdentical(document);
+        Assert.Equal(document.Parameters.Overrides, ProjectStore.Load(FilePath).Cabinet.Overrides);
+    }
+
+    /// <summary>A file of format version 3. It must stay readable forever; never edit it.</summary>
+    private const string Version3 = """
+        {
+          "formatVersion": 3,
+          "cabinet": {
+            "width": 800, "height": 720, "depth": 560, "interior": {}, "doors": 0,
+            "changes": [
+              {
+                "part": "00000000-0000-0000-0000-000000000001",
+                "name": "Window side",
+                "material": { "name": "Oak 18", "thickness": 18, "hasGrain": true },
+                "grain": "alongWidth",
+                "front": {},
+                "back": { "band": { "name": "Band 2", "thickness": 2 } }
+              }
+            ]
+          },
+          "standards": {
+            "board": { "name": "Board 18", "thickness": 18, "hasGrain": true },
+            "backPanel": { "name": "Back 3", "thickness": 3, "hasGrain": false },
+            "band": { "name": "Band 1", "thickness": 1 },
+            "backMargin": 2, "shelfWidthClearance": 2, "shelfDepthReduction": 20, "doorMargin": 2, "doorGap": 3,
+            "preMilling": 0, "sizeStep": 0.1, "maxDimension": 5000,
+            "materials": [{ "name": "White 18", "thickness": 18, "hasGrain": false }],
+            "bands": [{ "name": "Band 0.4", "thickness": 0.4 }]
+          },
+          "parts": [
+            { "role": "leftSide", "index": 0, "id": "00000000-0000-0000-0000-000000000001" },
+            { "role": "rightSide", "index": 0, "id": "00000000-0000-0000-0000-000000000002" },
+            { "role": "bottom", "index": 0, "id": "00000000-0000-0000-0000-000000000003" },
+            { "role": "top", "index": 0, "id": "00000000-0000-0000-0000-000000000004" },
+            { "role": "back", "index": 0, "id": "00000000-0000-0000-0000-000000000007" }
+          ]
+        }
+        """;
+
+    [Fact]
+    public void Version_3_files_stay_readable()
+    {
+        WriteRaw(Version3);
+        var project = ProjectStore.Load(FilePath);
+        var side = project.ToDocument().Parts[0];
+        Assert.Equal(("Window side", "Oak 18", GrainDirection.AlongWidth), (side.Name, side.Material.Name, side.Grain));
+        Assert.Equal(new EdgeBanding(Back: new EdgeBand("Band 2", 2m)), side.Banding);
+        Assert.Equal("White 18", Assert.Single(project.Standards.Materials).Name);
+        Assert.Equal("Band 0.4", Assert.Single(project.Standards.Bands).Name);
+    }
+
+    [Theory]
+    [InlineData("\"part\": \"00000000-0000-0000-0000-000000000001\"", "\"part\": \"00000000-0000-0000-0000-000000000009\"")]
+    [InlineData("\"Oak 18\", \"thickness\": 18", "\"Oak 18\", \"thickness\": 16")]
+    [InlineData("\"Band 2\", \"thickness\": 2", "\"Band 2\", \"thickness\": 600")]
+    [InlineData("\"Band 2\", \"thickness\": 2", "\"Band 2\", \"thickness\": -2")]
+    [InlineData("\"Band 0.4\", \"thickness\": 0.4", "\"Band 0.4\", \"thickness\": 0")]
+    [InlineData("\"alongWidth\"", "\"around\"")]
+    [InlineData("\"name\": \"Window side\"", "\"name\": \"\"")]
+    [InlineData("\"name\": \"Window side\"", "\"name\": \" x\"")]
+    [InlineData("[{ \"name\": \"White 18\", \"thickness\": 18, \"hasGrain\": false }]", "[null]")]
+    [InlineData("[{ \"name\": \"White 18\", \"thickness\": 18, \"hasGrain\": false }]", "null")]
+    public void Invalid_changes_are_rejected(string find, string replace)
+    {
+        Assert.Contains(find, Version3);
+        WriteRaw(Version3.Replace(find, replace));
+        Assert.Equal(ProjectFileError.Damaged,
+            Assert.Throws<ProjectFileException>(() => ProjectStore.Load(FilePath)).Error);
+    }
 
     [Fact]
     public void A_bookcase_is_identical()
@@ -356,7 +446,7 @@ public sealed class ProjectStoreTests : IDisposable
     }
 
     [Theory]
-    [InlineData("\"formatVersion\": 1", "\"formatVersion\": 3", ProjectFileError.NewerVersion)]
+    [InlineData("\"formatVersion\": 1", "\"formatVersion\": 4", ProjectFileError.NewerVersion)]
     [InlineData("\"formatVersion\": 1", "\"formatVersion\": 0", ProjectFileError.Damaged)]
     [InlineData("\"width\": 800", "\"width\": 10", ProjectFileError.Damaged)]
     [InlineData("\"width\": 800", "\"width\": 1e28", ProjectFileError.Damaged)]

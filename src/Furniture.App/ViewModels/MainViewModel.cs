@@ -45,8 +45,9 @@ public sealed partial class MainViewModel : ObservableObject
         Shelves = CountField(_ => CountOf(SplitDirection.Rows), v => new SetShelfCount(v, _selectedSection));
         Dividers = CountField(_ => CountOf(SplitDirection.Columns), v => new SetDividerCount(_selectedSection, v));
         SectionSize = CreateSectionSizeField();
+        PartName = CreatePartNameField();
         Doors = CountField(p => p.DoorCount, v => new SetDoorCount(v));
-        _fields = [Width, Height, Depth, Doors, Shelves, Dividers, SectionSize];
+        _fields = [Width, Height, Depth, Doors, Shelves, Dividers, SectionSize, PartName];
 
         _document.Changed += OnDocumentChanged;
         ShowCabinet();
@@ -140,7 +141,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     private static PartRowViewModel ToRow(PartListRow row) => new(
         row.Number,
-        Text.Get("Part" + row.Kind),
+        row.Name ?? Text.Get("Part" + row.Kind),
         row.Quantity,
         Format(row.Finished),
         Format(row.Cut),

@@ -12,7 +12,7 @@ namespace Furniture.Storage;
 /// </summary>
 internal static class ProjectFormat
 {
-    public const int CurrentVersion = 2;
+    public const int CurrentVersion = 3;
 
     /// <summary>Upper limits that keep a damaged file from exhausting memory or time.</summary>
     private const decimal MaxSize = 100_000m;
@@ -32,7 +32,28 @@ internal static class ProjectFormat
 
     private sealed record FileDto(int FormatVersion, CabinetDto Cabinet, StandardsDto Standards, PartDto[] Parts);
 
-    private sealed record CabinetDto(decimal Width, decimal Height, decimal Depth, SectionDto Interior, int Doors);
+    private sealed record CabinetDto(
+        decimal Width, decimal Height, decimal Depth, SectionDto Interior, int Doors, OverrideDto[] Changes);
+
+    /// <summary>What the user changed about one part. Missing values mean the default.</summary>
+    private sealed record OverrideDto(
+        Guid Part, string? Name = null, MaterialDto? Material = null, GrainDto? Grain = null,
+        BandChoiceDto? Start = null, BandChoiceDto? End = null, BandChoiceDto? Front = null, BandChoiceDto? Back = null);
+
+    /// <summary>A missing band is a choice of no band.</summary>
+    private sealed record BandChoiceDto(BandDto? Band = null);
+
+    private enum GrainDto
+    {
+        None,
+        AlongLength,
+        AlongWidth,
+    }
+
+    // Version 2 had no changes of single parts, and no materials and bands to choose from.
+    private sealed record FileDto2(int FormatVersion, CabinetDto2 Cabinet, StandardsDto2 Standards, PartDto[] Parts);
+
+    private sealed record CabinetDto2(decimal Width, decimal Height, decimal Depth, SectionDto Interior, int Doors);
 
     /// <summary>A space has neither children nor separators. Size is null for automatic.</summary>
     private sealed record SectionDto(
@@ -48,7 +69,7 @@ internal static class ProjectFormat
     }
 
     // Version 1 had only equal, loose shelves over the full width. Their IDs were in the part list.
-    private sealed record FileDto1(int FormatVersion, CabinetDto1 Cabinet, StandardsDto Standards, PartDto[] Parts);
+    private sealed record FileDto1(int FormatVersion, CabinetDto1 Cabinet, StandardsDto2 Standards, PartDto[] Parts);
 
     private sealed record CabinetDto1(decimal Width, decimal Height, decimal Depth, int Shelves, int Doors);
 
@@ -57,6 +78,11 @@ internal static class ProjectFormat
     private sealed record BandDto(string Name, decimal Thickness);
 
     private sealed record StandardsDto(
+        MaterialDto Board, MaterialDto BackPanel, BandDto Band, decimal BackMargin, decimal ShelfWidthClearance,
+        decimal ShelfDepthReduction, decimal DoorMargin, decimal DoorGap, decimal PreMilling, decimal SizeStep,
+        decimal MaxDimension, MaterialDto[] Materials, BandDto[] Bands);
+
+    private sealed record StandardsDto2(
         MaterialDto Board, MaterialDto BackPanel, BandDto Band, decimal BackMargin, decimal ShelfWidthClearance,
         decimal ShelfDepthReduction, decimal DoorMargin, decimal DoorGap, decimal PreMilling, decimal SizeStep,
         decimal MaxDimension);
@@ -83,13 +109,13 @@ internal static class ProjectFormat
         var s = project.Standards;
         return JsonSerializer.SerializeToUtf8Bytes(new FileDto(
             CurrentVersion,
-            new CabinetDto(c.Width, c.Height, c.Depth, ToDto(c.Interior, null), c.DoorCount),
+            new CabinetDto(c.Width, c.Height, c.Depth, ToDto(c.Interior, null), c.DoorCount,
+                c.Overrides.OrderBy(o => o.Key.Value).Select(o => ToDto(o.Key, o.Value)).ToArray()),
             new StandardsDto(
-                new MaterialDto(s.Board.Name, s.Board.Thickness, s.Board.HasGrain),
-                new MaterialDto(s.BackPanel.Name, s.BackPanel.Thickness, s.BackPanel.HasGrain),
-                new BandDto(s.Band.Name, s.Band.Thickness),
+                ToDto(s.Board), ToDto(s.BackPanel), ToDto(s.Band),
                 s.BackMargin, s.ShelfWidthClearance, s.ShelfDepthReduction, s.DoorMargin, s.DoorGap,
-                s.PreMilling, s.SizeStep, s.MaxDimension),
+                s.PreMilling, s.SizeStep, s.MaxDimension,
+                s.Materials.Select(ToDto).ToArray(), s.Bands.Select(ToDto).ToArray()),
             project.PartIds
                 .OrderBy(p => p.Key.Role).ThenBy(p => p.Key.Index)
                 .Select(p => new PartDto(ToDto(p.Key.Role), p.Key.Index, p.Value.Value))
@@ -105,21 +131,27 @@ internal static class ProjectFormat
     /// <summary>Throws on anything that does not describe a valid cabinet.</summary>
     public static Project Deserialize(byte[] json)
     {
-        var file = ReadVersion(json) == 1
-            ? Upgrade(JsonSerializer.Deserialize<FileDto1>(json, Options) ?? throw Invalid("empty"))
-            : JsonSerializer.Deserialize<FileDto>(json, Options) ?? throw Invalid("empty");
+        var file = ReadVersion(json) switch
+        {
+            1 => Upgrade(Upgrade(Read<FileDto1>(json))),
+            2 => Upgrade(Read<FileDto2>(json)),
+            _ => Read<FileDto>(json),
+        };
         var s = file.Standards;
         var cabinet = new CabinetParameters(
             file.Cabinet.Width, file.Cabinet.Height, file.Cabinet.Depth, file.Cabinet.Doors)
         {
             Interior = FromDto(file.Cabinet.Interior),
+            Overrides = ReadChanges(file.Cabinet.Changes),
         };
         if (file.Cabinet.Interior.Size is not null) throw Invalid("interior size");
         var standards = new WorkshopStandards
         {
-            Board = new Material(s.Board.Name, s.Board.Thickness, s.Board.HasGrain),
-            BackPanel = new Material(s.BackPanel.Name, s.BackPanel.Thickness, s.BackPanel.HasGrain),
-            Band = new EdgeBand(s.Band.Name, s.Band.Thickness),
+            Board = FromDto(s.Board),
+            BackPanel = FromDto(s.BackPanel),
+            Band = FromDto(s.Band),
+            Materials = new(Limited(s.Materials).Select(FromDto)),
+            Bands = new(Limited(s.Bands).Select(FromDto)),
             BackMargin = s.BackMargin,
             ShelfWidthClearance = s.ShelfWidthClearance,
             ShelfDepthReduction = s.ShelfDepthReduction,
@@ -130,7 +162,7 @@ internal static class ProjectFormat
             MaxDimension = s.MaxDimension,
         };
 
-        decimal[] positive = [s.Board.Thickness, s.BackPanel.Thickness, s.Band.Thickness, s.SizeStep, s.MaxDimension];
+        decimal[] positive = [s.SizeStep, s.MaxDimension];
         decimal[] notNegative =
         [
             s.BackMargin, s.ShelfWidthClearance, s.ShelfDepthReduction, s.DoorMargin, s.DoorGap, s.PreMilling,
@@ -149,10 +181,76 @@ internal static class ProjectFormat
         if (parts.Any(p => p.Id == default) || parts.Select(p => p.Id).Distinct().Count() != parts.Count)
             throw Invalid("part ids");
 
+        if (cabinet.Overrides.Only(parts).Count != file.Cabinet.Changes.Length) throw Invalid("changes");
+
         return new Project(cabinet, standards, ids);
     }
 
-    private static FileDto Upgrade(FileDto1 old)
+    private static T Read<T>(byte[] json) => JsonSerializer.Deserialize<T>(json, Options) ?? throw Invalid("empty");
+
+    private static T[] Limited<T>(T[] items) =>
+        items.Length <= MaxParts && !items.Contains(default) ? items : throw Invalid("list");
+
+    private static PartOverrides ReadChanges(OverrideDto[] changes) =>
+        new(Limited(changes).ToDictionary(c => new PartId(c.Part), FromDto));
+
+    private static FileDto Upgrade(FileDto2 old)
+    {
+        var (c, s, examples) = (old.Cabinet, old.Standards, WorkshopStandards.Default);
+        return new FileDto(
+            CurrentVersion,
+            new CabinetDto(c.Width, c.Height, c.Depth, c.Interior, c.Doors, []),
+            new StandardsDto(
+                s.Board, s.BackPanel, s.Band, s.BackMargin, s.ShelfWidthClearance, s.ShelfDepthReduction, s.DoorMargin,
+                s.DoorGap, s.PreMilling, s.SizeStep, s.MaxDimension,
+                new[] { s.Board, s.BackPanel }.Concat(examples.Materials.Select(ToDto)).Distinct().ToArray(),
+                new[] { s.Band }.Concat(examples.Bands.Select(ToDto)).Distinct().ToArray()),
+            old.Parts);
+    }
+
+    private static MaterialDto ToDto(Material m) => new(m.Name, m.Thickness, m.HasGrain);
+
+    private static BandDto ToDto(EdgeBand b) => new(b.Name, b.Thickness);
+
+    private static Material FromDto(MaterialDto m) => new(m.Name, Thickness(m.Thickness), m.HasGrain);
+
+    private static EdgeBand FromDto(BandDto b) => new(b.Name, Thickness(b.Thickness));
+
+    private static decimal Thickness(decimal value) => value is > 0 and <= MaxSize ? value : throw Invalid("thickness");
+
+    private static OverrideDto ToDto(PartId part, PartOverride o)
+    {
+        return new OverrideDto(
+            part.Value, o.Name, o.Material is null ? null : ToDto(o.Material), o.Grain switch
+            {
+                null => null,
+                GrainDirection.None => GrainDto.None,
+                GrainDirection.AlongLength => GrainDto.AlongLength,
+                _ => GrainDto.AlongWidth,
+            }, Choice(o.Start), Choice(o.End), Choice(o.Front), Choice(o.Back));
+
+        BandChoiceDto? Choice(BandChoice? c) =>
+            c is null ? null : new BandChoiceDto(c.Band is null ? null : ToDto(c.Band));
+    }
+
+    private static PartOverride FromDto(OverrideDto o)
+    {
+        if (o.Name is not null && (o.Name.Trim() != o.Name || o.Name.Length is 0 or > PartOverride.MaxNameLength))
+            throw Invalid("name");
+        return new PartOverride(
+            o.Name, o.Material is null ? null : FromDto(o.Material), o.Grain switch
+            {
+                null => null,
+                GrainDto.None => GrainDirection.None,
+                GrainDto.AlongLength => GrainDirection.AlongLength,
+                _ => GrainDirection.AlongWidth,
+            }, Choice(o.Start), Choice(o.End), Choice(o.Front), Choice(o.Back));
+
+        BandChoice? Choice(BandChoiceDto? c) =>
+            c is null ? null : new BandChoice(c.Band is null ? null : FromDto(c.Band));
+    }
+
+    private static FileDto2 Upgrade(FileDto1 old)
     {
         if (old.Parts.Length > MaxParts || old.Parts.Length != 5L + old.Cabinet.Shelves + old.Cabinet.Doors)
             throw Invalid("part count");
@@ -165,9 +263,9 @@ internal static class ProjectFormat
             ? space
             : new SectionDto(null, DirectionDto.Rows, Enumerable.Repeat(space, shelves.Length + 1).ToArray(),
                 shelves.Select(p => new SeparatorDto(p.Id, false)).ToArray());
-        return new FileDto(
-            CurrentVersion,
-            new CabinetDto(old.Cabinet.Width, old.Cabinet.Height, old.Cabinet.Depth, interior, old.Cabinet.Doors),
+        return new FileDto2(
+            2,
+            new CabinetDto2(old.Cabinet.Width, old.Cabinet.Height, old.Cabinet.Depth, interior, old.Cabinet.Doors),
             old.Standards,
             old.Parts.Where(p => p.Role != RoleDto.Shelf).ToArray());
     }

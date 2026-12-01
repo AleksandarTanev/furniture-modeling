@@ -60,29 +60,36 @@ public sealed class CabinetDocument
     public CabinetError? Execute(ICabinetCommand command)
     {
         CabinetParameters next;
+        IReadOnlyList<Part> parts;
         try
         {
             next = command.Apply((_groupStart ?? _state).Parameters, Standards);
+            if (CabinetValidator.Validate(next, Standards) is { } error) return error;
+
+            if (_groupStart is null) ResetKnownIds();
+            parts = CabinetBuilder.Build(next, Standards, IdFor);
         }
         catch (CabinetCommandException e)
         {
             return e.Error;
         }
 
-        if (CabinetValidator.Validate(next, Standards) is { } error) return error;
+        next = next with { Overrides = next.Overrides.Only(parts) };
         if (next == Parameters) return null;
 
-        if (_groupStart is null)
-        {
-            Record(_state);
-            ResetKnownIds();
-        }
+        if (_groupStart is null) Record(_state);
 
         // Typing back to where the group started is the same state, not an equal new one.
-        MoveTo(next == _groupStart?.Parameters
-            ? _groupStart
-            : new State(next, CabinetBuilder.Build(next, Standards, IdFor)));
+        MoveTo(next == _groupStart?.Parameters ? _groupStart : new State(next, parts));
         return null;
+    }
+
+    /// <summary>The part as it would be if the user had changed nothing about it.</summary>
+    public Part DefaultOf(PartId id)
+    {
+        var ids = Parts.ToDictionary(p => p.Slot, p => p.Id);
+        return CabinetBuilder.Build(Parameters with { Overrides = PartOverrides.Empty }, Standards, slot => ids[slot])
+            .First(p => p.Id == id);
     }
 
     /// <summary>

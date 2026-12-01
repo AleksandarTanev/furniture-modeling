@@ -37,7 +37,7 @@ Cancel: ask again at the next start.</value></data>
   <data name="Height"><value>Height</value></data>
   <data name="Depth"><value>Depth</value></data>
   <data name="SectionsHeading"><value>Inside (front view)</value></data>
-  <data name="SectionsHint"><value>Click a space, shelf or divider.</value></data>
+  <data name="SectionsHint"><value>Click a space or a part.</value></data>
   <data name="Shelves"><value>Shelves</value></data>
   <data name="Dividers"><value>Dividers</value></data>
   <data name="SectionWidth"><value>Width (empty = automatic)</value></data>
@@ -47,9 +47,35 @@ Cancel: ask again at the next start.</value></data>
   <data name="RemoveSeparator"><value>Remove</value></data>
   <data name="SelectedInside"><value>Whole inside: {0} × {1}</value></data>
   <data name="SelectedSection"><value>Section: {0} × {1}</value></data>
-  <data name="SelectedDivider"><value>Divider</value></data>
-  <data name="SelectedShelf"><value>Shelf</value></data>
-  <data name="SelectedForcedShelf"><value>Shelf. Always fixed, because a divider touches it.</value></data>
+  <data name="ForcedShelf"><value>(always fixed, because a divider touches it)</value></data>
+  <data name="TreeHeading"><value>Parts</value></data>
+  <data name="TreeInside"><value>Inside</value></data>
+  <data name="TreeColumns"><value>Columns</value></data>
+  <data name="TreeRows"><value>Rows</value></data>
+  <data name="TreeSpace"><value>Space</value></data>
+  <data name="RoleLeftSide"><value>Left side</value></data>
+  <data name="RoleRightSide"><value>Right side</value></data>
+  <data name="RoleBottom"><value>Bottom</value></data>
+  <data name="RoleTop"><value>Top</value></data>
+  <data name="RoleShelf"><value>Shelf</value></data>
+  <data name="RoleDivider"><value>Divider</value></data>
+  <data name="RoleDoor"><value>Door</value></data>
+  <data name="RoleBack"><value>Back</value></data>
+  <data name="PartNameLabel"><value>Name (empty = default)</value></data>
+  <data name="PartIdLabel"><value>ID</value></data>
+  <data name="PartMaterialLabel"><value>Material</value></data>
+  <data name="PartGrainLabel"><value>Grain</value></data>
+  <data name="GrainAlongLength"><value>Along the length</value></data>
+  <data name="GrainAlongWidth"><value>Along the width</value></data>
+  <data name="GrainNone"><value>Any direction</value></data>
+  <data name="BandNone"><value>None</value></data>
+  <data name="EdgeLeft"><value>Left edge</value></data>
+  <data name="EdgeRight"><value>Right edge</value></data>
+  <data name="EdgeBottom"><value>Bottom edge</value></data>
+  <data name="EdgeTop"><value>Top edge</value></data>
+  <data name="EdgeFront"><value>Front edge</value></data>
+  <data name="EdgeBack"><value>Back edge</value></data>
+  <data name="ResetPart"><value>Reset to default</value></data>
   <data name="PartDivider"><value>Divider</value></data>
   <data name="Doors"><value>Doors</value></data>
   <data name="Undo"><value>Undo</value></data>
@@ -83,6 +109,9 @@ Cancel: ask again at the next start.</value></data>
   <data name="ErrorNoAutomaticSection"><value>One of the sections next to each other must stay automatic.</value></data>
   <data name="ErrorAlreadyDivided"><value>This section is already divided in the other direction.</value></data>
   <data name="ErrorSectionNotFound"><value>This section no longer exists.</value></data>
+  <data name="ErrorNameTooLong"><value>The name is too long.</value></data>
+  <data name="ErrorMaterialThickness"><value>The material must have the same thickness.</value></data>
+  <data name="ErrorPartTooSmall"><value>A part becomes too small for its edge banding.</value></data>
   <data name="ErrorTooDeep"><value>Too many divisions inside one another.</value></data>
   <data name="ErrorTooManyDoors"><value>Too many doors for this width.</value></data>
   <data name="ShowingLastValid"><value>The last valid cabinet is shown.</value></data>

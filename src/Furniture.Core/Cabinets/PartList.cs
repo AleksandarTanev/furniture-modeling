@@ -11,13 +11,14 @@ public sealed record PartListRow(
     PanelSize Cut,
     Material Material,
     EdgeBanding Banding,
-    GrainDirection Grain);
+    GrainDirection Grain,
+    string? Name = null);
 
 public static class PartList
 {
     public static IReadOnlyList<PartListRow> From(IEnumerable<Part> parts, WorkshopStandards standards) =>
         parts
-            .GroupBy(p => (p.Kind, p.Size, p.Material, p.Banding, p.Grain))
+            .GroupBy(p => (p.Kind, p.Size, p.Material, p.Banding, p.Grain, p.Name))
             .Select((g, i) => new PartListRow(
                 i + 1,
                 g.Key.Kind,
@@ -26,6 +27,7 @@ public static class PartList
                 CutSizeCalculator.Calculate(g.Key.Size, g.Key.Banding, standards.PreMilling),
                 g.Key.Material,
                 g.Key.Banding,
-                g.Key.Grain))
+                g.Key.Grain,
+                g.Key.Name))
             .ToList();
 }

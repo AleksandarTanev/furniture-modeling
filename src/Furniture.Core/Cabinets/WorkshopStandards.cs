@@ -1,4 +1,5 @@
 using Furniture.Core.Parts;
+using Furniture.Core.Sections;
 
 namespace Furniture.Core.Cabinets;
 
@@ -32,6 +33,20 @@ public sealed record WorkshopStandards
 
     /// <summary>Largest accepted width, height or depth.</summary>
     public required decimal MaxDimension { get; init; }
+
+    /// <summary>Materials to choose from for single parts. Examples until the libraries of step 1.7.</summary>
+    public ValueList<Material> Materials { get; init; } = new(
+    [
+        new Material("Board 18", 18m, HasGrain: true),
+        new Material("Back 3", 3m, HasGrain: false),
+        new Material("White 18", 18m, HasGrain: false),
+        new Material("Oak 18", 18m, HasGrain: true),
+        new Material("White 3", 3m, HasGrain: false),
+    ]);
+
+    /// <summary>Bands to choose from for single edges. Examples until the libraries of step 1.7.</summary>
+    public ValueList<EdgeBand> Bands { get; init; } = new(
+        [new EdgeBand("Band 1", 1m), new EdgeBand("Band 0.4", 0.4m), new EdgeBand("Band 2", 2m)]);
 
     /// <summary>The rules of section 5.3 of the design document.</summary>
     public static WorkshopStandards Default { get; } = new()

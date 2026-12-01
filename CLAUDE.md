@@ -25,4 +25,5 @@ The design document is `FurnitureProgram_Design.md`, in the parent folder of thi
 - Expected numbers in tests come from the design document, the user or a datasheet, not from the code.
 - Interface text goes in `Strings.resx`.
 - Package versions go in `Directory.Packages.props`. Check the license before adding a package.
+- Use `ChoiceBox`, never `ComboBox`. Test lists and trees with the real control (see `PartTreeTests`).
 - Build and run all tests before calling a step done.

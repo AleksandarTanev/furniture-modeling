@@ -7,6 +7,7 @@ public static class CabinetBuilder
 {
     /// <param name="idFor">Gives the permanent ID of the part in a slot, except shelves and dividers, which have their own. By default it is new.</param>
     /// <exception cref="ArgumentException">The cabinet cannot be built with these parameters.</exception>
+    /// <exception cref="CabinetCommandException">A change of a single part is not possible.</exception>
     public static IReadOnlyList<Part> Build(
         CabinetParameters p, WorkshopStandards s, Func<PartSlot, PartId>? idFor = null)
     {
@@ -24,8 +25,8 @@ public static class CabinetBuilder
 
         void AddPart(PartId id, PartSlot slot, PartKind kind, PanelSize size, Material material, EdgeBanding banding,
             Placement placement) =>
-            parts.Add(new Part(id, slot, parts.Count + 1, kind, size, material, banding,
-                material.HasGrain ? GrainDirection.AlongLength : GrainDirection.None, placement));
+            parts.Add(Finish(new Part(id, slot, parts.Count + 1, kind, size, material, banding,
+                material.HasGrain ? GrainDirection.AlongLength : GrainDirection.None, placement), p, s));
 
         foreach (var (role, x) in new[] { (PartRole.LeftSide, 0m), (PartRole.RightSide, p.Width - t) })
             Add(new(role), PartKind.Side, layout.Side, s.Board, front, new(new(x, 0m, 0m), Axis.Z, Axis.Y));
@@ -64,5 +65,16 @@ public static class CabinetBuilder
             new(new(s.BackMargin, p.Depth, s.BackMargin), Axis.X, Axis.Z));
 
         return parts;
+    }
+
+    private static Part Finish(Part part, CabinetParameters p, WorkshopStandards s)
+    {
+        var change = p.Overrides[part.Id];
+        if (change.Material is { } material && material.Thickness != part.Material.Thickness)
+            throw new CabinetCommandException(CabinetError.MaterialThickness);
+
+        part = change.ApplyTo(part);
+        var cut = CutSizeCalculator.Calculate(part.Size, part.Banding, s.PreMilling);
+        return cut is { Length: > 0, Width: > 0 } ? part : throw new CabinetCommandException(CabinetError.PartTooSmall);
     }
 }

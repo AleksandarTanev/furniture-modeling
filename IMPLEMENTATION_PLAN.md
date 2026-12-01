@@ -2,7 +2,7 @@
 
 This file records the order of work and its progress. What to build, and why, is in the design document, `FurnitureProgram_Design.md`. Section numbers below refer to that document.
 
-**Current step: 1.5**
+**Current step: 1.5.** Implemented, waits for the user to try it.
 
 ## Approach
 
@@ -173,3 +173,7 @@ P2 and P3 features are planned after version 1.0, according to what the workshop
 | 2026-12-01 | Project file format 2 stores the section tree. Version 1 files are upgraded when opened |
 | 2026-12-01 | Step 1.4 accepted by the user |
 | 2026-12-01 | One part can only get a material of the same thickness. The thickness of the whole cabinet changes with the standards (1.7) |
+| 2026-12-01 | Changes of single parts (name, material, grain, bands) are stored by part ID as differences from the default, so unchanged properties still follow the cabinet and the standards. They disappear with the part and return with undo |
+| 2026-12-01 | The materials and bands to choose from are examples until the libraries of step 1.7 |
+| 2026-12-01 | Project file format 3 stores changes of single parts and the materials and bands to choose from |
+| 2026-12-01 | In WPF, lists and trees change their selection by themselves. Use ChoiceBox instead of ComboBox, and test selection with the real control, not only the view model |

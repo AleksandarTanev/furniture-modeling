@@ -128,7 +128,7 @@ public class SectionEditingTests
     {
         Click("Space 2");
         Visit(_vm.Dividers, "1");
-        var board = _vm.FrontItems.Where(i => !i.IsSpace).MaxBy(i => i.Width)!;
+        var board = _vm.FrontItems.Where(i => i.Name.StartsWith("Board")).MaxBy(i => i.Width)!;
         board.Select.Execute(null);
         Assert.Equal((true, true, false), (_vm.IsShelfSelected, _vm.IsShelfFixed, _vm.CanChangeFixed));
         _vm.IsShelfFixed = false;
@@ -203,7 +203,7 @@ public class SectionEditingTests
     public void The_front_view_shows_every_space_and_board_inside_the_body()
     {
         BuildBookcase();
-        Assert.Equal((8, 7), (_vm.FrontItems.Count(i => i.IsSpace), _vm.FrontItems.Count(i => !i.IsSpace)));
+        Assert.Equal((8, 7), (_vm.FrontItems.Count(i => i.IsSpace), _vm.FrontItems.Count(i => i.Name.StartsWith("Board"))));
         Assert.All(_vm.FrontItems.Where(i => i.IsSpace), i =>
         {
             Assert.InRange(i.Left, 18 - 0.001, _vm.FrontWidth);
@@ -212,6 +212,6 @@ public class SectionEditingTests
             Assert.True(i.Top + i.Height <= _vm.FrontHeight - 18 + 0.001);
         });
         // Space 1 is the lowest one on the left.
-        Assert.Equal(_vm.FrontItems.Max(i => i.Top), _vm.FrontItems.First(i => i.IsSpace).Top, 6);
+        Assert.Equal(_vm.FrontItems.Where(i => i.IsSpace).Max(i => i.Top), _vm.FrontItems.First(i => i.IsSpace).Top, 6);
     }
 }

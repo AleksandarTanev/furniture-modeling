@@ -16,7 +16,6 @@ public sealed record FrontItem(
 public sealed partial class MainViewModel
 {
     private SectionId _selectedSection;
-    private PartId? _selectedSeparator;
     private SectionLayout _layout = null!;
 
     [ObservableProperty]
@@ -59,7 +58,7 @@ public sealed partial class MainViewModel
     private Split? SelectedParent => SectionTree.FindParent(Interior, _selectedSection);
 
     private PlacedSeparator? SelectedSeparator =>
-        _layout.Separators.FirstOrDefault(s => s.Separator.Id == _selectedSeparator);
+        _layout.Separators.FirstOrDefault(s => s.Separator.Id == SelectedPartId);
 
     /// <summary>The fixed setting of the selected shelf.</summary>
     public bool IsShelfFixed
@@ -67,28 +66,19 @@ public sealed partial class MainViewModel
         get => SelectedSeparator?.IsFixed ?? false;
         set
         {
-            if (_selectedSeparator is { } id && CanChangeFixed) Do(new SetShelfFixed(id, value));
+            if (SelectedPartId is { } id && CanChangeFixed) Do(new SetShelfFixed(id, value));
         }
     }
 
-    private bool CanSelectParent => _selectedSeparator is not null || SelectedParent is not null;
+    private bool CanSelectParent => SelectedPartId is not null || SelectedParent is not null;
 
-    private bool CanRemoveSeparator => _selectedSeparator is not null;
+    private bool CanRemoveSeparator => SelectedSeparator is not null;
 
     public void SelectSection(SectionId id)
     {
         CommitEdits();
         _selectedSection = id;
-        _selectedSeparator = null;
-        ShowSections();
-        RestoreFields();
-    }
-
-    public void SelectSeparator(PartId id)
-    {
-        CommitEdits();
-        _selectedSeparator = id;
-        _selectedSection = SectionTree.FindOwner(Interior, id)!.Id;
+        SelectedPartId = null;
         ShowSections();
         RestoreFields();
     }
@@ -96,10 +86,10 @@ public sealed partial class MainViewModel
     /// <summary>The section around the selection. The way to select a divided section.</summary>
     [RelayCommand(CanExecute = nameof(CanSelectParent))]
     private void SelectParent() =>
-        SelectSection(_selectedSeparator is not null ? _selectedSection : SelectedParent!.Id);
+        SelectSection(SelectedPartId is not null ? _selectedSection : SelectedParent!.Id);
 
     [RelayCommand(CanExecute = nameof(CanRemoveSeparator))]
-    private void RemoveSeparator() => Do(new RemoveSeparator(_selectedSeparator!.Value));
+    private void RemoveSeparator() => Do(new RemoveSeparator(SelectedPartId!.Value));
 
     /// <summary>Executes a command that is not typed in a field, as an undo step of its own.</summary>
     private void Do(ICabinetCommand command)
@@ -127,12 +117,12 @@ public sealed partial class MainViewModel
         _layout = SectionLayout.For(_document.Parameters, _document.Standards);
 
         // The selection may have disappeared, for example by undo.
-        if (_selectedSeparator is not null && SelectedSeparator is null) _selectedSeparator = null;
+        if (SelectedPart is null) SelectedPartId = null;
         if (SectionTree.Find(Interior, _selectedSection) is null) _selectedSection = Interior.Id;
 
         var section = SelectedSection;
         var separator = SelectedSeparator;
-        IsSectionSelected = separator is null;
+        IsSectionSelected = SelectedPartId is null;
         CanSetShelves = IsSectionSelected && section is not Split { Direction: SplitDirection.Columns };
         CanSetDividers = IsSectionSelected && section is not Split { Direction: SplitDirection.Rows };
         CanSetSize = IsSectionSelected && SelectedParent is not null;
@@ -145,16 +135,13 @@ public sealed partial class MainViewModel
         RemoveSeparatorCommand.NotifyCanExecuteChanged();
 
         var area = _layout.Sections.Single(s => s.Section.Id == section.Id).Area;
-        SelectionText = separator is null
-            ? string.Format(
+        SelectionText = SelectedPart is { } part
+            ? NameOf(part) + (separator is { IsForcedFixed: true } ? " " + Text.Get("ForcedShelf") : "")
+            : string.Format(
                 Text.Get(section.Id == Interior.Id ? "SelectedInside" : "SelectedSection"),
-                Format(area.Width), Format(area.Height))
-            : Text.Get(separator switch
-            {
-                { Direction: SplitDirection.Columns } => "SelectedDivider",
-                { IsForcedFixed: true } => "SelectedForcedShelf",
-                _ => "SelectedShelf",
-            });
+                Format(area.Width), Format(area.Height));
+        ShowPart();
+        ShowTree();
         ShowFront();
     }
 
@@ -170,19 +157,27 @@ public sealed partial class MainViewModel
         var selected = SelectedSection;
         var items = new List<FrontItem>();
 
+        var frame = 0;
+        foreach (var part in Parts.Where(x => x.Kind is PartKind.Side or PartKind.TopBottom))
+        {
+            var (min, max) = (part.Bounds.Min, part.Bounds.Max);
+            items.Add(Item($"Frame {++frame}", new Area(min.X, min.Z, max.X - min.X, max.Z - min.Z), false,
+                part.Id == SelectedPartId, () => SelectPart(part.Id)));
+        }
+
         var spaces = _layout.Sections.Where(s => s.Section is Space).ToList();
         for (var i = 0; i < spaces.Count; i++)
         {
             var id = spaces[i].Section.Id;
             items.Add(Item($"Space {i + 1}", spaces[i].Area, true,
-                _selectedSeparator is null && SectionTree.Find(selected, id) is not null, () => SelectSection(id)));
+                SelectedPartId is null && SectionTree.Find(selected, id) is not null, () => SelectSection(id)));
         }
 
         for (var i = 0; i < _layout.Separators.Count; i++)
         {
             var separator = _layout.Separators[i];
             var id = separator.Separator.Id;
-            items.Add(Item($"Board {i + 1}", separator.Area, false, id == _selectedSeparator, () => SelectSeparator(id)));
+            items.Add(Item($"Board {i + 1}", separator.Area, false, id == SelectedPartId, () => SelectPart(id)));
         }
 
         FrontItems = items;

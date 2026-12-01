@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Media3D;
 using Furniture.Core.Parts;
@@ -20,10 +21,21 @@ public partial class CabinetView : UserControl
         nameof(ShowDoors), typeof(bool), typeof(CabinetView),
         new PropertyMetadata(true, (d, _) => ((CabinetView)d).Rebuild()));
 
+    public static readonly DependencyProperty SelectedPartProperty = DependencyProperty.Register(
+        nameof(SelectedPart), typeof(PartId?), typeof(CabinetView),
+        new PropertyMetadata(null, (d, _) => ((CabinetView)d).ShowSelection()));
+
+    /// <summary>A mouse movement up to this many pixels is still a click.</summary>
+    private const double ClickTolerance = 4;
+
     private readonly DefaultEffectsManager _effects = new();
     private readonly PhongMaterial _board = CreateMaterial(0.80f, 0.66f, 0.48f);
     private readonly PhongMaterial _door = CreateMaterial(0.88f, 0.86f, 0.82f);
     private readonly PhongMaterial _back = CreateMaterial(0.62f, 0.55f, 0.46f);
+
+    private readonly PhongMaterial _selected = CreateMaterial(0.25f, 0.55f, 0.90f);
+    private readonly Dictionary<MeshGeometryModel3D, Part> _models = [];
+    private Point? _pressed;
 
     public CabinetView()
     {
@@ -32,12 +44,23 @@ public partial class CabinetView : UserControl
         Dispatcher.ShutdownStarted += (_, _) => _effects.Dispose();
         Rebuild();
         Loaded += (_, _) => ZoomToFit();
+        Viewport.PreviewMouseLeftButtonDown += (_, e) => _pressed = e.GetPosition(Viewport);
+        Viewport.PreviewMouseLeftButtonUp += OnMouseUp;
     }
 
     public IReadOnlyList<Part>? Parts
     {
         get => (IReadOnlyList<Part>?)GetValue(PartsProperty);
         set => SetValue(PartsProperty, value);
+    }
+
+    /// <summary>Raised when a part was clicked, or null when nothing was hit.</summary>
+    public event Action<PartId?>? PartClicked;
+
+    public PartId? SelectedPart
+    {
+        get => (PartId?)GetValue(SelectedPartProperty);
+        set => SetValue(SelectedPartProperty, value);
     }
 
     public bool ShowDoors
@@ -76,8 +99,31 @@ public partial class CabinetView : UserControl
 
     private bool IsShown(Part part) => ShowDoors || part.Kind != PartKind.Door;
 
+    private void OnMouseUp(object sender, MouseButtonEventArgs e)
+    {
+        var position = e.GetPosition(Viewport);
+        if (_pressed is not { } pressed || (position - pressed).Length > ClickTolerance) return;
+
+        _pressed = null;
+        PartId? hit = null;
+        foreach (var result in Viewport.FindHits(position).OrderBy(h => h.Distance))
+        {
+            if (result.ModelHit is not MeshGeometryModel3D model || !_models.TryGetValue(model, out var part)) continue;
+            hit = part.Id;
+            break;
+        }
+
+        PartClicked?.Invoke(hit);
+    }
+
+    private void ShowSelection()
+    {
+        foreach (var (model, part) in _models) model.Material = MaterialFor(part);
+    }
+
     private void Rebuild()
     {
+        _models.Clear();
         foreach (var model in PartsGroup.Children.ToList())
         {
             PartsGroup.Children.Remove(model);
@@ -88,25 +134,29 @@ public partial class CabinetView : UserControl
         {
             if (!IsShown(part)) continue;
 
-            PartsGroup.Children.Add(new MeshGeometryModel3D
+            var model = new MeshGeometryModel3D
             {
                 Geometry = PartMeshFactory.CreateMesh(part),
-                Material = MaterialFor(part.Kind),
+                Material = MaterialFor(part),
                 // Keeps the outline from flickering against the faces.
                 DepthBias = 100,
                 SlopeScaledDepthBias = 1,
-            });
+            };
+            _models.Add(model, part);
+            PartsGroup.Children.Add(model);
             PartsGroup.Children.Add(new LineGeometryModel3D
             {
                 Geometry = PartMeshFactory.CreateOutline(part),
                 Color = Color.FromRgb(60, 50, 40),
                 Thickness = 1,
+                IsHitTestVisible = false,
             });
         }
     }
 
-    private PhongMaterial MaterialFor(PartKind kind) => kind switch
+    private PhongMaterial MaterialFor(Part part) => part.Kind switch
     {
+        _ when part.Id == SelectedPart => _selected,
         PartKind.Door => _door,
         PartKind.Back => _back,
         _ => _board,

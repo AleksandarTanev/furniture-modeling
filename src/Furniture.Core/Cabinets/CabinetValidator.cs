@@ -21,6 +21,9 @@ public enum CabinetError
     AlreadyDivided,
     SectionNotFound,
     TooDeep,
+    NameTooLong,
+    MaterialThickness,
+    PartTooSmall,
 }
 
 public static class CabinetValidator

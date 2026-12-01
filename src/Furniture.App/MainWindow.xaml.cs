@@ -22,6 +22,7 @@ public partial class MainWindow : Window
         _viewModel = new MainViewModel(new Dialogs(this), _recovery);
         DataContext = _viewModel;
         InitializeComponent();
+        View.PartClicked += _viewModel.SelectPart;
 
         _autosave = new DispatcherTimer(
             AutosaveInterval, DispatcherPriority.Background, (_, _) => _viewModel.Autosave(), Dispatcher);

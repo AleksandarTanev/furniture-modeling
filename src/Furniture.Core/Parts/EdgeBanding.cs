@@ -10,6 +10,14 @@ public sealed record EdgeBanding(
     EdgeBand? Front = null,
     EdgeBand? Back = null)
 {
+    public EdgeBand? this[PartEdge edge] => edge switch
+    {
+        PartEdge.Start => Start,
+        PartEdge.End => End,
+        PartEdge.Front => Front,
+        _ => Back,
+    };
+
     public static EdgeBanding None { get; } = new();
 
     public static EdgeBanding FrontOnly(EdgeBand band) => new(Front: band);

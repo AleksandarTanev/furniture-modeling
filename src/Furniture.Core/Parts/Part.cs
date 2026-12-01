@@ -38,6 +38,21 @@ public sealed record Part(
     GrainDirection Grain,
     Placement Placement)
 {
+    /// <summary>The name the user gave, or null.</summary>
+    public string? Name { get; init; }
+
+    public CabinetSide SideOf(PartEdge edge)
+    {
+        var axis = edge is PartEdge.Start or PartEdge.End ? Placement.LengthAxis : Placement.WidthAxis;
+        var atMinimum = edge is PartEdge.Start or PartEdge.Front;
+        return axis switch
+        {
+            Axis.X => atMinimum ? CabinetSide.Left : CabinetSide.Right,
+            Axis.Y => atMinimum ? CabinetSide.Front : CabinetSide.Back,
+            _ => atMinimum ? CabinetSide.Bottom : CabinetSide.Top,
+        };
+    }
+
     public Box Bounds
     {
         get
