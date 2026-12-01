@@ -10,4 +10,6 @@ dotnet test --solution Furniture.slnx
 dotnet run --project src/Furniture.App
 ```
 
+Designing by prompt: [guide](docs/furn-guide.md) and [instructions for an AI](docs/furn-for-ai.md)
+
 Progress and next steps: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)
