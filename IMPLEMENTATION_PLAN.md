@@ -1,0 +1,148 @@
+# Implementation Plan
+
+This file records the order of work and its progress. What to build, and why, is in the design document, `FurnitureProgram_Design.md`. Section numbers below refer to that document.
+
+**Current step: 0.1**
+
+## Approach
+
+Build in small vertical slices. Each step adds one capability through calculation, tests and, where it applies, the screen. It ends with something that can be run and checked.
+
+## Rules
+
+- All sizes are in millimeters.
+- `Furniture.Core` never references UI or 3D code.
+- The model is the source of truth. 3D views, drawings and lists are generated from it.
+- Construction rules come from workshop standards (section 3.6), never from fixed values in code.
+- From step 1.1, every change to the model is a command that can be undone.
+- From step 1.2, a part that still exists after a recalculation keeps its ID.
+- From step 1.3, new model data must be covered by save and open.
+
+## How to do each step
+
+1. Start a new session and name the step, for example "Implement step 0.2".
+2. Agree on a plan: files, rules, and what is left out.
+3. Collect the expected numbers. They come from the user, the design document or a datasheet, not from the code being tested.
+4. For calculations, write the tests first, then the code.
+5. Build, run all tests, and try the result in the app.
+6. Tick the step, update "Current step", and add any decision to the log below.
+7. Commit. Update the design document if a decision changed it.
+
+A step should fit in one session. If it does not, split it. Do not start the next step while a test is failing.
+
+## Definition of done
+
+- [ ] The "done when" condition of the step is met
+- [ ] The solution builds and all tests pass
+- [ ] The user has tried it in the app, where there is something to see
+- [ ] This file is updated and the work is committed
+
+(This is a checklist to apply to every step. Leave it unticked.)
+
+## Phase 0: Prototype
+
+- [ ] **0.1 Project setup:** solution, libraries, CLAUDE.md, test project.
+  Done when it builds, tests run and an empty window opens.
+- [ ] **0.2 Parts:** part, material, edge banding, finished and cut size.
+  Done when unit tests pass, including the pre-milling allowance (section 5.2).
+- [ ] **0.3 Parametric cabinet:** built from W, H, D and workshop standards, with doors as plain panels.
+  Done when all sizes match section 5.3.
+- [ ] **0.4 3D view:** show the cabinet.
+  Done when it displays correctly and rotates smoothly.
+- [ ] **0.5 Inputs and part list:** W, H and D fields with a live part list.
+  Done when changing the width updates the list and the 3D view.
+
+> **Stop point A.** Does the technology feel right? Changing it is still cheap.
+
+## Phase 1: Core modeler
+
+- [ ] **1.1 Undo and redo:** all model changes go through commands.
+  Done when every existing edit can be undone and redone.
+- [ ] **1.2 Permanent part IDs.**
+  Done when IDs survive a resize.
+- [ ] **1.3 Save and open:** project file with a format version, autosave and crash recovery.
+  Done when a reopened project is identical and work survives a forced close.
+- [ ] **1.4 Sections and shelves:** split a space into columns and rows.
+  Done when a bookcase can be designed.
+- [ ] **1.5 Selection and properties:** click selection, object tree, property panel.
+  Done when a part can be selected and edited.
+- [ ] **1.6 Editing tools:** move, copy, mirror, array, group, snapping, measuring, hiding, 2D views.
+  Done when a free panel can be placed exactly without typing every coordinate.
+- [ ] **1.7 Libraries and standards:** materials, banding and a standards editor.
+  Done when changing a gap recalculates the cabinet, and a library change does not alter a saved project.
+
+## Phase 2: Components and drilling
+
+- [ ] **2.1 Operations:** holes, grooves and rebates on parts.
+  Done when they appear in 3D and their positions are tested.
+- [ ] **2.2 Joints:** screws, dowels and cams between panels.
+  Done when the holes line up on both parts.
+
+> **Stop point B.** Drill a real sample joint and check it before continuing.
+
+- [ ] **2.3 Back panels, shelf pins, plinth and legs.**
+  Done when overlay, rebate and groove backs give correct sizes, and shelf pin rows follow the 32 mm system.
+- [ ] **2.4 Doors and hinges:** overlay and inset.
+  Done when the drilling matches the hinge datasheet.
+- [ ] **2.5 Drawers and slides.**
+  Done when sizes and drilling match the slide datasheet.
+- [ ] **2.6 Templates and warnings:** overlapping parts, oversized parts, conflicting holes.
+  Done when a wardrobe with drawers can be designed and deliberate errors are reported.
+
+## Phase 3: Schemes
+
+- [ ] **3.1 Cut list:** on screen, Excel and CSV, with hardware and banding totals.
+  Done when it matches a hand calculation.
+- [ ] **3.2 Part drawings:** PDF and printing, with drilling, grooves, grain and banded edges.
+  Done when a part can be drilled using only the page.
+- [ ] **3.3 Overall and assembly drawings.**
+  Done when a person who did not design the piece can assemble it.
+- [ ] **3.4 Labels.**
+  Done when every label matches its drawing and cut list entry.
+
+> **Stop point C.** Build a real cabinet using only the program's output. Fix every error found before phase 4.
+
+## Phase 4: Cutting
+
+- [ ] **4.1 Sheet layout:** kerf, edge trim, grain and guillotine cuts.
+  Done when every part is placed, nothing overlaps and grain is correct.
+- [ ] **4.2 Printed plan and material totals** for one piece or the whole project.
+  Done when a real project is cut from the plan.
+- [ ] **4.3 DXF export.** Only if a CNC or cutting service is used.
+  Done when the machine or service accepts the file.
+
+The program can be used for production from here.
+
+## Phase 5: Room
+
+- [ ] **5.1 Room:** walls, openings, obstacles, basic materials.
+  Done when a real measured room can be drawn.
+- [ ] **5.2 Placement:** instances, snapping, distances, collision warning, edit in place, "Make unique".
+  Done when that room is furnished with own designs and editing a design updates its instances.
+
+**Version 1.0.** Before release, check that every P1 feature in the design document is covered.
+
+## Later
+
+P2 and P3 features are planned after version 1.0, according to what the workshop needs most.
+
+## Information needed from the workshop
+
+| Before step | Needed | Status |
+|---|---|---|
+| 0.3 | Real gaps and banding rules (optional, section 5.3 is enough) | Open |
+| 2.2 | Joint types, hole diameters, depths and spacing | Open |
+| 2.3 | Back panel rules, shelf pin and leg types | Open |
+| 2.4 | Hinge datasheets | Open |
+| 2.5 | Drawer slide datasheets | Open |
+| 3.4 | Label size and printer type | Open |
+| 4.1 | Sheet sizes, saw kerf, edge trim | Open |
+| 4.3 | CNC or cutting service, and its file format | Open |
+
+## Decision log
+
+| Date | Decision |
+|---|---|
+| 2026-12-01 | Internal workshop tool, without clients, orders or pricing |
+| 2026-12-01 | C# on .NET 10 with WPF, Windows only |
+| 2026-12-01 | Working assumption, not confirmed: panel furniture first |
