@@ -15,6 +15,8 @@ Type the number of **Doors** on the left. They share the whole front equally.
 
 **Doors of a section replace those of the sections around it and inside it.** A new cabinet has two doors over the whole front; they disappear when you give a space its own doors. Doors of other spaces stay. **Undo** brings back what was replaced.
 
+Doors in front of [drawers](drawers.md) turn them into inner drawers.
+
 If the whole inside is selected, these fields change the doors of the whole front.
 
 **Example, a wardrobe with two columns:** set **Shelves** to 0 and **Dividers** to 1. Click the left space and set its doors to 1, then the same for the right space with hinges at the right.

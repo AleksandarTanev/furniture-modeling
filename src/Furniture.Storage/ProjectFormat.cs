@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Furniture.Core.Cabinets;
 using Furniture.Core.Doors;
+using Furniture.Core.Drawers;
 using Furniture.Core.Fittings;
 using Furniture.Core.Joints;
 using Furniture.Core.Parts;
@@ -15,7 +16,7 @@ namespace Furniture.Storage;
 /// </summary>
 internal static class ProjectFormat
 {
-    public const int CurrentVersion = 8;
+    public const int CurrentVersion = 9;
 
     /// <summary>Upper limits that keep a damaged file from exhausting memory or time.</summary>
     private const decimal MaxSize = 100_000m;
@@ -37,7 +38,18 @@ internal static class ProjectFormat
 
     private sealed record CabinetDto(
         decimal Width, decimal Height, decimal Depth, SectionDto Interior, int Doors, OverrideDto[] Changes,
-        DoorMountDto? DoorMount = null, DoorSideDto? DoorHinges = null, DoorsDto[]? SectionDoors = null);
+        DoorMountDto? DoorMount = null, DoorSideDto? DoorHinges = null, DoorsDto[]? SectionDoors = null,
+        DrawersDto[]? Drawers = null);
+
+    /// <summary>The drawers of a section. Since version 9. A null height is automatic.</summary>
+    private sealed record DrawersDto(Guid Section, int Count, DrawerFrontDto Front, decimal?[] Heights);
+
+    private enum DrawerFrontDto
+    {
+        Overlay,
+        Inset,
+        Inner,
+    }
 
     /// <summary>The doors of a section. Since version 8. Before, all doors shared the whole front.</summary>
     private sealed record DoorsDto(Guid Section, int Count, DoorMountDto Mount, DoorSideDto Hinges);
@@ -127,7 +139,17 @@ internal static class ProjectFormat
         MaterialDto Board, MaterialDto BackPanel, BandDto Band, decimal BackMargin, decimal ShelfWidthClearance,
         decimal ShelfDepthReduction, decimal DoorMargin, decimal DoorGap, decimal PreMilling, decimal SizeStep,
         decimal MaxDimension, MaterialDto[] Materials, BandDto[] Bands, JointsDto? Joints = null,
-        FittingsDto? Fittings = null, HingesDto? Hinges = null);
+        FittingsDto? Fittings = null, HingesDto? Hinges = null,
+        MaterialDto? DrawerBoard = null, MaterialDto? DrawerBottom = null, DrawerRulesDto? Drawers = null);
+
+    /// <summary>Since version 9. The measurements by name; all of them must be there.</summary>
+    private sealed record DrawerRulesDto(SlideTypeDto Slides, Dictionary<string, decimal> Measurements);
+
+    private enum SlideTypeDto
+    {
+        None,
+        Side,
+    }
 
     /// <summary>Since version 8. The measurements by name; all of them must be there.</summary>
     private sealed record HingesDto(HingeTypeDto Type, Dictionary<string, decimal> Measurements);
@@ -182,7 +204,7 @@ internal static class ProjectFormat
         decimal ShelfDepthReduction, decimal DoorMargin, decimal DoorGap, decimal PreMilling, decimal SizeStep,
         decimal MaxDimension);
 
-    /// <summary>The section is that of a door, if it does not belong to the whole front.</summary>
+    /// <summary>The section is that of a drawer, or of a door that does not belong to the whole front.</summary>
     private sealed record PartDto(RoleDto Role, int Index, Guid Id, Guid? Section = null);
 
     /// <summary>Shelf appears only in version 1. Later, shelves and dividers are in the interior.</summary>
@@ -196,6 +218,12 @@ internal static class ProjectFormat
         Door,
         Back,
         Plinth,
+        DrawerFront,
+        DrawerLeft,
+        DrawerRight,
+        DrawerBoxFront,
+        DrawerBoxBack,
+        DrawerBottom,
     }
 
     private sealed record RecoveryDto(DateTimeOffset SavedAt, string? OriginalPath = null);
@@ -210,7 +238,9 @@ internal static class ProjectFormat
                 c.Overrides.OrderBy(o => o.Key.Value).Select(o => ToDto(o.Key, o.Value)).ToArray(),
                 DoorSet.Find(c.Doors, null) is { } w ? ToDto(w.Mount) : null, DoorSet.Find(c.Doors, null) is { } x ? ToDto(x.Hinges) : null,
                 c.Doors.Where(d => d.Section is not null)
-                    .Select(d => new DoorsDto(d.Section!.Value.Value, d.Count, ToDto(d.Mount), ToDto(d.Hinges))).ToArray()),
+                    .Select(d => new DoorsDto(d.Section!.Value.Value, d.Count, ToDto(d.Mount), ToDto(d.Hinges))).ToArray(),
+                c.Drawers.Select(d => new DrawersDto(d.Section.Value, d.Count, Enum.Parse<DrawerFrontDto>(d.Front.ToString()),
+                    d.Heights.ToArray())).ToArray()),
             ToDto(s),
             project.PartIds
                 .OrderBy(p => p.Key.Role).ThenBy(p => p.Key.Section?.Value).ThenBy(p => p.Key.Index)
@@ -238,6 +268,7 @@ internal static class ProjectFormat
             file.Cabinet.Width, file.Cabinet.Height, file.Cabinet.Depth)
         {
             Doors = ReadDoors(file.Cabinet),
+            Drawers = ReadDrawers(file.Cabinet),
             Interior = FromDto(file.Cabinet.Interior, sectionIds),
             Overrides = ReadChanges(file.Cabinet.Changes),
         };
@@ -249,8 +280,13 @@ internal static class ProjectFormat
             || file.Standards.Fittings!.Measurements.Count != FittingStandards.Fields.Count))
             throw Invalid("doors");
 
+        if (ReadVersion(json) >= 9 && (file.Cabinet.Drawers is null || file.Standards.Drawers is null
+            || file.Standards.DrawerBoard is null || file.Standards.DrawerBottom is null))
+            throw Invalid("drawers");
+
         // Checked before the cabinet is built, so that a wrong count cannot create millions of parts.
-        if (file.Parts.Length > MaxParts || file.Parts.Length != 5L + cabinet.Doors.Sum(d => (long)d.Count) + (standards.Fittings.HasPlinth ? 1 : 0))
+        if (file.Parts.Length > MaxParts || file.Parts.Length != 5L + cabinet.Doors.Sum(d => (long)d.Count)
+            + cabinet.Drawers.Sum(d => (long)d.Count * (d.Front == DrawerFront.Inner ? 5 : 6)) + (standards.Fittings.HasPlinth ? 1 : 0))
             throw Invalid("part count");
         if (CabinetValidator.Validate(cabinet, standards) is not null) throw Invalid("cabinet");
 
@@ -275,6 +311,10 @@ internal static class ProjectFormat
         // The whole inside is the whole front, and no doors are not stored.
         return sets.All(d => d.Count != 0 && (d.Section is null || d.Section.Value.Value != c.Interior.Id)) ? new(sets) : throw Invalid("doors");
     }
+
+    private static ValueList<DrawerSet> ReadDrawers(CabinetDto c) => new(Limited(c.Drawers ?? []).Select(d => new DrawerSet(
+        new SectionId(d.Section), d.Count, Enum.Parse<DrawerFront>(d.Front.ToString()),
+        d.Heights.Length <= DrawerSet.MaxCount ? new(d.Heights) : throw Invalid("drawer heights"))));
 
     private static DoorMountDto ToDto(DoorMount mount) => Enum.Parse<DoorMountDto>(mount.ToString());
 
@@ -309,7 +349,20 @@ internal static class ProjectFormat
                 Enum.Parse<BaseTypeDto>(s.Fittings.Base.ToString()),
                 FittingStandards.Fields.ToDictionary(f => f.Name, f => f.Read(s.Fittings))),
             new HingesDto(Enum.Parse<HingeTypeDto>(s.Hinges.Type.ToString()),
-                HingeStandards.Fields.ToDictionary(f => f.Name, f => f.Read(s.Hinges))));
+                HingeStandards.Fields.ToDictionary(f => f.Name, f => f.Read(s.Hinges))),
+            ToDto(s.DrawerBoard), ToDto(s.DrawerBottom),
+            new DrawerRulesDto(Enum.Parse<SlideTypeDto>(s.Drawers.Type.ToString()),
+                DrawerStandards.Fields.ToDictionary(f => f.Name, f => f.Read(s.Drawers))));
+
+    private static DrawerStandards FromDto(DrawerRulesDto? dto)
+    {
+        if (dto is null) return new DrawerStandards();
+        if (dto.Measurements.Count != DrawerStandards.Fields.Count) throw Invalid("drawers");
+
+        return DrawerStandards.Fields.Aggregate(new DrawerStandards { Type = Enum.Parse<SlideType>(dto.Slides.ToString()) },
+            (current, field) => dto.Measurements.TryGetValue(field.Name, out var value)
+                ? field.Write(current, value) : throw Invalid("drawers"));
+    }
 
     private static HingeStandards FromDto(HingesDto? dto)
     {
@@ -377,6 +430,9 @@ internal static class ProjectFormat
             Joints = FromDto(s.Joints),
             Fittings = FromDto(s.Fittings),
             Hinges = FromDto(s.Hinges),
+            Drawers = FromDto(s.Drawers),
+            DrawerBoard = s.DrawerBoard is { } board ? FromDto(board) : WorkshopStandards.Default.DrawerBoard,
+            DrawerBottom = s.DrawerBottom is { } bottom ? FromDto(bottom) : WorkshopStandards.Default.DrawerBottom,
         };
         return StandardsValidator.IsValid(standards) ? standards : throw Invalid("standards");
     }
@@ -552,6 +608,12 @@ internal static class ProjectFormat
         PartRole.Door => RoleDto.Door,
         PartRole.Back => RoleDto.Back,
         PartRole.Plinth => RoleDto.Plinth,
+        PartRole.DrawerFront => RoleDto.DrawerFront,
+        PartRole.DrawerLeft => RoleDto.DrawerLeft,
+        PartRole.DrawerRight => RoleDto.DrawerRight,
+        PartRole.DrawerBoxFront => RoleDto.DrawerBoxFront,
+        PartRole.DrawerBoxBack => RoleDto.DrawerBoxBack,
+        PartRole.DrawerBottom => RoleDto.DrawerBottom,
         _ => throw new ArgumentOutOfRangeException(nameof(role)),
     };
 
@@ -564,6 +626,12 @@ internal static class ProjectFormat
         RoleDto.Door => PartRole.Door,
         RoleDto.Back => PartRole.Back,
         RoleDto.Plinth => PartRole.Plinth,
+        RoleDto.DrawerFront => PartRole.DrawerFront,
+        RoleDto.DrawerLeft => PartRole.DrawerLeft,
+        RoleDto.DrawerRight => PartRole.DrawerRight,
+        RoleDto.DrawerBoxFront => PartRole.DrawerBoxFront,
+        RoleDto.DrawerBoxBack => PartRole.DrawerBoxBack,
+        RoleDto.DrawerBottom => PartRole.DrawerBottom,
         _ => throw Invalid("role"),
     };
 

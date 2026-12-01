@@ -158,7 +158,8 @@ public sealed class StandardsEditingTests : IDisposable
         Visit(Field("DoorGap"), "5");
         _vm.SaveAsDefaultCommand.Execute(null);
         Assert.Equal(5m, _library.Load().Standards.DoorGap);
-        Assert.Equal(WorkshopStandards.Default.Materials, _library.Load().Standards.Materials);
+        Assert.Equal([.. WorkshopStandards.Default.Materials, WorkshopStandards.Default.DrawerBoard, WorkshopStandards.Default.DrawerBottom],
+            _library.Load().Standards.Materials);
         Assert.Equal("5", Start().StandardFields.Single(f => f.Id == "DoorGap").Field.Text);
     }
 

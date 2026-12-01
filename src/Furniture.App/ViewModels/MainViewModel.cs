@@ -53,11 +53,18 @@ public sealed partial class MainViewModel : ObservableObject
         SectionSize = CreateSectionSizeField();
         PartName = CreatePartNameField();
         Doors = CountField(p => p.DoorCount, v => new SetDoorCount(v), () => SectionDoors!.Restore());
-        SectionDoors = CountField(p => SelectedDoors?.Count ?? 0, v => new SetDoorCount(v, _selectedSection), () => Doors.Restore());
+        SectionDoors = CountField(p => SelectedDoors?.Count ?? 0, v => new SetDoorCount(v, _selectedSection), () => Doors!.Restore());
+        SectionDrawers = CountField(p => SelectedDrawers?.Count ?? 0, v => new SetDrawerCount(_selectedSection, v), () =>
+        {
+            Doors!.Restore();
+            SectionDoors.Restore();
+            DrawerHeights!.Restore();
+        });
+        DrawerHeights = CreateDrawerHeightsField();
         CreateStandardFields();
         CreateOperationFields();
         CreateMarks();
-        _fields = [Width, Height, Depth, Doors, Shelves, Dividers, SectionSize, SectionDoors, PartName, .. StandardFields.Concat(JointFields).Concat(FittingFields).Concat(HingeFields).Concat(HoleFields).Concat(GrooveFields).Select(f => f.Field)];
+        _fields = [Width, Height, Depth, Doors, Shelves, Dividers, SectionSize, SectionDoors, SectionDrawers, DrawerHeights, PartName, .. StandardFields.Concat(JointFields).Concat(FittingFields).Concat(HingeFields).Concat(DrawerFields).Concat(HoleFields).Concat(GrooveFields).Select(f => f.Field)];
 
         _document.Changed += OnDocumentChanged;
         ShowCabinet();

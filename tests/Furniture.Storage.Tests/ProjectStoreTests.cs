@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Furniture.Core.Cabinets;
 using Furniture.Core.Doors;
+using Furniture.Core.Drawers;
 using Furniture.Core.Editing;
 using Furniture.Core.Fittings;
 using Furniture.Core.Joints;
@@ -56,6 +57,10 @@ public sealed class ProjectStoreTests : IDisposable
                 (s, x) => x.f.Write(s, x.f.Read(s) + 0.01m * (x.i + 1))),
             Hinges = HingeStandards.Fields.Select((f, i) => (f, i)).Aggregate(
                 new HingeStandards { Type = HingeType.Cup }, (s, x) => x.f.Write(s, x.f.Read(s) + 0.01m * (x.i + 1))),
+            DrawerBoard = new Material("Бреза", 15.5m, HasGrain: true),
+            DrawerBottom = new Material("Фазер", 5.5m, HasGrain: true),
+            Drawers = DrawerStandards.Fields.Select((f, i) => (f, i)).Aggregate(
+                new DrawerStandards { Type = SlideType.Side }, (s, x) => x.f.Write(s, x.f.Read(s) + 0.01m * (x.i + 1))),
         });
 
     /// <summary>A file of format version 8. It must stay readable forever; never edit it.</summary>
@@ -123,6 +128,103 @@ public sealed class ProjectStoreTests : IDisposable
           ]
         }
         """;
+
+    /// <summary>A file of format version 9. It must stay readable forever; never edit it.</summary>
+    private static readonly string Version9 = Version8
+        .Replace("\"formatVersion\": 8", "\"formatVersion\": 9")
+        .Replace("{ \"section\": \"00000000-0000-0000-0000-0000000000a2\", \"count\": 2, \"mount\": \"overlay\", \"hinges\": \"left\" }", "")
+        .Replace("\"hinges\": \"right\" },", "\"hinges\": \"right\" }")
+        .Replace("\"changes\": [],", """
+            "changes": [],
+            "drawers": [
+              { "section": "00000000-0000-0000-0000-0000000000a2", "count": 2, "front": "overlay", "heights": [null, 200] },
+              { "section": "00000000-0000-0000-0000-0000000000a1", "count": 1, "front": "inner", "heights": [] }
+            ],
+            """)
+        .Replace("\"hinges\": {", """
+            "drawerBoard": { "name": "D", "thickness": 15, "hasGrain": true },
+            "drawerBottom": { "name": "U", "thickness": 6, "hasGrain": false },
+            "drawers": {
+              "slides": "side",
+              "measurements": {
+                "drawerBelow": 16, "drawerAbove": 26, "drawerInnerSetback": 31, "drawerGrooveDistance": 11, "drawerGrooveDepth": 7,
+                "drawerGrooveExtra": 0.3, "drawerBottomClearance": 1.5, "slideWidth": 12.7, "slideHeight": 38, "slideFront": 2,
+                "slideBackGap": 6, "slideMinLength": 300, "slideLengthStep": 25, "slideMaxLength": 500, "slideFirstHole": 35,
+                "slideBoxFirstHole": 46, "slideHoleSpacing": 192, "slideHoleDiameter": 3.5, "slideHoleDepth": 7,
+                "frontScrewDistance": 51, "frontScrewDiameter": 4.5, "frontPilotDiameter": 2, "frontPilotDepth": 9
+              }
+            },
+            "hinges": {
+            """)
+        .Replace("{ \"role\": \"door\", \"index\": 0, \"id\": \"00000000-0000-0000-0000-000000000006\", \"section\": \"00000000-0000-0000-0000-0000000000a2\" },", DrawerParts("a2", 0, 6) + DrawerParts("a2", 1, 6) + DrawerParts("a1", 0, 5))
+        .Replace("{ \"role\": \"door\", \"index\": 1, \"id\": \"00000000-0000-0000-0000-000000000007\", \"section\": \"00000000-0000-0000-0000-0000000000a2\" },", "");
+
+    private static string DrawerParts(string section, int index, int count) => string.Concat(
+        new[] { "drawerLeft", "drawerRight", "drawerBoxFront", "drawerBoxBack", "drawerBottom", "drawerFront" }.Take(count).Select((role, i) =>
+            $"{{ \"role\": \"{role}\", \"index\": {index}, \"id\": \"00000000-0000-0000-0000-0000000{section}{index}d{i}\", \"section\": \"00000000-0000-0000-0000-0000000000{section}\" }},\n"));
+
+    [Fact]
+    public void Version_9_files_stay_readable()
+    {
+        WriteRaw(Version9);
+        var project = ProjectStore.Load(FilePath);
+        var sections = ((Split)project.Cabinet.Interior).Children.Select(c => c.Section.Id).ToList();
+        Assert.Equal([new DrawerSet(sections[1], 2, DrawerFront.Overlay, new([null, 200m])),
+            new DrawerSet(sections[0], 1, DrawerFront.Inner, ValueList<decimal?>.Empty)], project.Cabinet.Drawers);
+        Assert.Equal((new Material("D", 15m, true), new Material("U", 6m, false)), (project.Standards.DrawerBoard, project.Standards.DrawerBottom));
+        Assert.Equal(new DrawerStandards
+        {
+            Type = SlideType.Side, Below = 16m, Above = 26m, InnerSetback = 31m, GrooveDistance = 11m, GrooveDepth = 7m, GrooveExtra = 0.3m,
+            BottomClearance = 1.5m, SlideWidth = 12.7m, SlideHeight = 38m, SlideFront = 2m, SlideBackGap = 6m, SlideMinLength = 300m,
+            SlideLengthStep = 25m, SlideMaxLength = 500m, SlideFirstHole = 35m, SlideBoxFirstHole = 46m, SlideHoleSpacing = 192m,
+            SlideHoleDiameter = 3.5m, SlideHoleDepth = 7m, FrontScrewDistance = 51m, FrontScrewDiameter = 4.5m, FrontPilotDiameter = 2m,
+            FrontPilotDepth = 9m,
+        }, project.Standards.Drawers);
+        Assert.Equal("00000000-0000-0000-0000-0000000a21d5", project.ToDocument().Parts
+            .Single(p => p.Slot == new PartSlot(PartRole.DrawerFront, 1, sections[1])).Id.Value.ToString());
+        SaveAndCheckIdentical(project.ToDocument());
+        Assert.Equal(project.Cabinet.Drawers, ProjectStore.Load(FilePath).Cabinet.Drawers);
+    }
+
+    [Theory]
+    [InlineData("\"front\": \"overlay\"", "\"front\": \"none\"")]
+    [InlineData("\"front\": \"inner\"", "\"front\": \"overlay\"")]
+    [InlineData("\"count\": 2", "\"count\": 0")]
+    [InlineData("\"count\": 2", "\"count\": 3")]
+    [InlineData("\"count\": 2", "\"count\": -2")]
+    [InlineData("[null, 200]", "[200, 200]")]
+    [InlineData("[null, 200]", "[null, null]")]
+    [InlineData("[null, 200]", "[null]")]
+    [InlineData("[null, 200]", "null")]
+    [InlineData("\"section\": \"00000000-0000-0000-0000-0000000000a2\", \"count\"", "\"section\": \"00000000-0000-0000-0000-0000000000a0\", \"count\"")]
+    [InlineData("\"section\": \"00000000-0000-0000-0000-0000000000a2\", \"count\"", "\"section\": \"00000000-0000-0000-0000-0000000000a9\", \"count\"")]
+    [InlineData("\"slides\": \"side\"", "\"slides\": \"magnet\"")]
+    [InlineData("\"frontPilotDepth\": 9", "\"frontPilotDepth2\": 9")]
+    [InlineData("\"slideWidth\": 12.7, ", "")]
+    [InlineData("\"drawerBoard\"", "\"other\"")]
+    [InlineData("\"drawerBottom\": {", "\"other\": {")]
+    [InlineData("\"drawers\": {", "\"other\": {")]
+    [InlineData("\"drawers\": [", "\"other\": [")]
+    [InlineData("\"role\": \"drawerLeft\"", "\"role\": \"drawerSide\"")]
+    public void Invalid_drawers_are_rejected(string find, string replace)
+    {
+        Assert.Contains(find, Version9);
+        WriteRaw(Version9.Replace(find, replace));
+        Assert.Equal(ProjectFileError.Damaged, Assert.Throws<ProjectFileException>(() => ProjectStore.Load(FilePath)).Error);
+    }
+
+    [Fact]
+    public void Older_files_have_no_drawers()
+    {
+        foreach (var file in new[] { Version1, Version2, Version3, Version4, Version5, Version6, Version7, Version8 })
+        {
+            WriteRaw(file);
+            var project = ProjectStore.Load(FilePath);
+            Assert.Equal(new DrawerStandards(), project.Standards.Drawers);
+            Assert.Empty(project.Cabinet.Drawers);
+            Assert.Equal((16m, 8m), (project.Standards.DrawerBoard.Thickness, project.Standards.DrawerBottom.Thickness));
+        }
+    }
 
     [Fact]
     public void Version_8_files_stay_readable()
@@ -817,7 +919,7 @@ public sealed class ProjectStoreTests : IDisposable
     }
 
     [Theory]
-    [InlineData("\"formatVersion\": 1", "\"formatVersion\": 9", ProjectFileError.NewerVersion)]
+    [InlineData("\"formatVersion\": 1", "\"formatVersion\": 10", ProjectFileError.NewerVersion)]
     [InlineData("\"formatVersion\": 1", "\"formatVersion\": 0", ProjectFileError.Damaged)]
     [InlineData("\"width\": 800", "\"width\": 10", ProjectFileError.Damaged)]
     [InlineData("\"width\": 800", "\"width\": 1e28", ProjectFileError.Damaged)]

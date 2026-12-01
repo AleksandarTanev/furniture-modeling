@@ -2,7 +2,7 @@
 
 This file records the order of work and its progress. What to build, and why, is in the design document, `FurnitureProgram_Design.md`. Section numbers below refer to that document.
 
-**Current step: 2.5**
+**Current step: 2.5 (built with example measurements, waiting for the user to try it)**
 
 ## Approach
 
@@ -271,3 +271,9 @@ P2 and P3 features are planned after version 1.0, according to what the workshop
 | 2026-12-02 | Project file format 8, library schema 4 |
 | 2026-12-02 | Background builds of an editor have their own folder (Directory.Build.props). They could break a normal build at the same time |
 | 2026-12-02 | Step 2.4 accepted by the user, before its last checks were finished. The hinge measurements are not compared with a datasheet yet. It must be done before stop point C |
+| 2026-12-02 | Drawers belong to an undivided space. Fronts: overlay, inset, or none (inner drawers behind doors) |
+| 2026-12-02 | Drawers with fronts replace doors in front of them. Doors that are set later turn drawers into inner ones |
+| 2026-12-02 | Box: ends between the sides, bottom in grooves on all four sides, own materials. It is as long as the longest slide that fits |
+| 2026-12-02 | Slides at the sides of the box only, off until chosen. The measurements are examples. Undermount slides and the corners of the box are open |
+| 2026-12-02 | Project file format 9, library schema 5 |
+| 2026-12-02 | 2.4: deliberate-break checks stopped early, after one of them used up the memory of the PC. 2.5: none, by decision of the user. Such checks need a memory limit and a timeout |

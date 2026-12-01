@@ -11,6 +11,7 @@ In the **Inside** tab, click a space or a part in the front view.
 | Give a row or column an exact size | Select it and type its height or width. Empty means automatic |
 | Select a space that is already divided | Click a part of it, then **Select around** |
 | Give a space its own doors | Select it and type **Doors of this section**. See [Doors](doors.md) |
+| Give a space drawers | Select it and type **Drawers of this space**. See [Drawers](drawers.md) |
 | Make a shelf fixed | Click the shelf and tick **Fixed shelf** |
 | Remove one shelf or divider | Click it, then **Remove** |
 

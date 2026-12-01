@@ -23,7 +23,7 @@ In the **Standards** tab. Every change recalculates the whole cabinet and can be
 
 Values are from 0 to 1000, with up to two decimals. A value that the cabinet cannot be built with is refused.
 
-[Joints](joints.md), and [back, shelf pins and base](back-pins-base.md), have their own pages.
+[Joints](joints.md), [back, shelf pins and base](back-pins-base.md), [hinges](doors.md) and [drawers](drawers.md) have their own pages.
 
 ## Library
 

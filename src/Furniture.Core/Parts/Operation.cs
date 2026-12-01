@@ -42,6 +42,7 @@ public enum HolePurpose
     Cam,
     ShelfPin,
     Hinge,
+    Slide,
 }
 
 /// <param name="Id">The permanent ID.</param>

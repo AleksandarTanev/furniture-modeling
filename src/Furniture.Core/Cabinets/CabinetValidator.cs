@@ -1,4 +1,5 @@
 using Furniture.Core.Doors;
+using Furniture.Core.Drawers;
 using Furniture.Core.Fittings;
 using Furniture.Core.Parts;
 using Furniture.Core.Sections;
@@ -39,6 +40,11 @@ public enum CabinetError
     DoorsOverlap,
     DoorsDoNotFit,
     HingesDoNotFit,
+    NoDrawers,
+    TooManyDrawers,
+    DrawersNeedSpace,
+    DrawersDoNotFit,
+    DrawerHeights,
 }
 
 public static class CabinetValidator
@@ -98,9 +104,46 @@ public static class CabinetValidator
             if (cut.Width <= 0) return CabinetError.DepthTooSmall;
         }
 
-        if (CheckDoors(p, s) is { } doorError) return doorError;
+        if ((CheckDoors(p, s) ?? CheckDrawers(p, s)) is { } doorError) return doorError;
 
         return SectionTree.CountSeparators(p.Interior) > SectionTree.MaxSeparators ? CabinetError.TooManyShelves : null;
+    }
+
+    private static CabinetError? CheckDrawers(CabinetParameters p, WorkshopStandards s)
+    {
+        foreach (var set in p.Drawers)
+        {
+            if (SectionTree.Find(p.Interior, set.Section) is not { } section) return CabinetError.SectionNotFound;
+            if (section is not Space) return CabinetError.DrawersNeedSpace;
+            if (set.Count <= 0) return CabinetError.InvalidCount;
+            if (set.Count > DrawerSet.MaxCount) return CabinetError.TooManyDrawers;
+            if (p.Drawers.Count(d => d.Section == set.Section) > 1) return CabinetError.DoorsOverlap;
+            if (set.Front != DrawerFront.Inner && p.Doors.Any(d => DoorSet.Overlap(p.Interior, d.Section, set.Section)))
+                return CabinetError.DoorsOverlap;
+            if (set.Heights.Count == 0) continue;
+
+            if (set.Heights.Count != set.Count || set.Heights.All(h => h is null) || set.Heights.All(h => h is not null)
+                || set.Heights.Any(h => h is <= 0m || h > s.MaxDimension || h % s.SizeStep > 0m))
+                return CabinetError.DrawerHeights;
+        }
+
+        try
+        {
+            foreach (var panel in DrawerLayout.For(p, s).SelectMany(d => DrawerBuilder.Panels(d, s)))
+            {
+                var cut = Cut(panel.Size, panel.Banding, s);
+                if (cut.Length <= 0 || cut.Width <= 0) return CabinetError.DrawersDoNotFit;
+            }
+        }
+        catch (CabinetCommandException e)
+        {
+            return e.Error;
+        }
+
+        return null;
+
+        static PanelSize Cut(PanelSize size, EdgeBanding banding, WorkshopStandards s) =>
+            CutSizeCalculator.Calculate(size, banding, s.PreMilling);
     }
 
     private static CabinetError? CheckDoors(CabinetParameters p, WorkshopStandards s)

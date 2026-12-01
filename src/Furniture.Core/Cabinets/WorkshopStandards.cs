@@ -1,4 +1,5 @@
 using Furniture.Core.Doors;
+using Furniture.Core.Drawers;
 using Furniture.Core.Fittings;
 using Furniture.Core.Joints;
 using Furniture.Core.Parts;
@@ -59,6 +60,15 @@ public sealed record WorkshopStandards
 
     /// <summary>Inset doors and hinges. No hinges unless the workshop has chosen them.</summary>
     public HingeStandards Hinges { get; init; } = new();
+
+    /// <summary>The boxes of drawers.</summary>
+    public Material DrawerBoard { get; init; } = new("Drawer 16", 16m, HasGrain: false);
+
+    /// <summary>The bottoms of drawers.</summary>
+    public Material DrawerBottom { get; init; } = new("Drawer bottom 8", 8m, HasGrain: false);
+
+    /// <summary>Drawers and slides. No slides unless the workshop has chosen them.</summary>
+    public DrawerStandards Drawers { get; init; } = new();
 
     /// <summary>The rules of section 5.3 of the design document.</summary>
     public static WorkshopStandards Default { get; } = new()

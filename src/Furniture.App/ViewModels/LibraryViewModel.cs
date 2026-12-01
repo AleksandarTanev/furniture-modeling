@@ -58,6 +58,8 @@ public sealed partial class LibraryViewModel : ObservableObject
             Bands = new(bands),
             Board = Follow(Materials, materials, _standards.Board),
             BackPanel = Follow(Materials, materials, _standards.BackPanel),
+            DrawerBoard = Follow(Materials, materials, _standards.DrawerBoard),
+            DrawerBottom = Follow(Materials, materials, _standards.DrawerBottom),
             Band = Follow(Bands, bands, _standards.Band),
         };
     }

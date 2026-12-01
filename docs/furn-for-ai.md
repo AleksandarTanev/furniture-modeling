@@ -46,7 +46,8 @@ In PowerShell, run `[Console]::OutputEncoding = [Text.Encoding]::UTF8` before yo
 - **`shelf:3` counts through the whole cabinet.** Use `inside/1#2` for the second board of a section. It also works for a board created earlier in the same list.
 - **A shelf that a divider touches is always fixed.** Other shelves are loose, unless `setShelfFixed` is used.
 - **Doors share the whole front equally, unless `setDoors` names a section.** Doors of a section replace those around it and inside it, also the two of a new project. If there are dividers, doors per section fit better; tell the user if a door joint does not meet a divider.
-- **Never choose hinges (`setHinges`) unless the user asks.** Their measurements are examples. Pass on "fittingNotices".
+- **Drawers (`setDrawers`) need an undivided section** and replace the doors in front of them. For drawers behind doors, set the drawers first and then the doors. Their boxes are sized for example slides: say so. `setDrawerHeights` goes from the bottom.
+- **Never choose hinges (`setHinges`) or slides (`setSlides`) unless the user asks.** Their measurements are examples. Pass on "fittingNotices".
 - **One part only gets a material of the same thickness.** `setBoard` changes the whole cabinet.
 - **`grain` "alongLength" means along the length of the part,** which is vertical for sides, dividers and doors.
 

@@ -80,7 +80,7 @@ public sealed partial class MainViewModel
     {
         _hidden.Clear();
         _hidden.UnionWith(Parts.Select(p => p.Id).Where(id => id != SelectedPartId));
-        if (SelectedPart is { Kind: PartKind.Door }) ShowDoors = true;
+        if (SelectedPart is { Kind: PartKind.Door or PartKind.DrawerFront }) ShowDoors = true;
         ShowHidden();
         IsIsolated = true;
         FitRequested?.Invoke();
@@ -106,7 +106,7 @@ public sealed partial class MainViewModel
 
     private void ShowHidden()
     {
-        var hidden = Parts.Where(p => _hidden.Contains(p.Id) || (!ShowDoors && p.Kind == PartKind.Door))
+        var hidden = Parts.Where(p => _hidden.Contains(p.Id) || (!ShowDoors && p.Kind is PartKind.Door or PartKind.DrawerFront))
             .Select(p => p.Id).ToHashSet();
         if (!hidden.SetEquals(HiddenParts)) HiddenParts = hidden;
 

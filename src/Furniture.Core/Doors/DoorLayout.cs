@@ -53,7 +53,7 @@ public static class DoorLayout
         : door.Index == door.Set.Count - 1 ? DoorSide.Right : DoorSide.Left;
 
     /// <summary>From where to where the doors of an opening go, in one direction.</summary>
-    private static (decimal Low, decimal High) Range(decimal low, decimal high, decimal body, DoorMount mount, WorkshopStandards s)
+    internal static (decimal Low, decimal High) Range(decimal low, decimal high, decimal body, DoorMount mount, WorkshopStandards s)
     {
         if (mount == DoorMount.Inset) return (low + s.Hinges.InsetGap, high - s.Hinges.InsetGap);
 
@@ -64,5 +64,5 @@ public static class DoorLayout
             high == body - t ? body - s.DoorMargin : Math.Floor((high + half) * 100) / 100);
     }
 
-    private static decimal RoundDown(decimal value, WorkshopStandards s) => Math.Floor(value / s.SizeStep) * s.SizeStep;
+    internal static decimal RoundDown(decimal value, WorkshopStandards s) => Math.Floor(value / s.SizeStep) * s.SizeStep;
 }

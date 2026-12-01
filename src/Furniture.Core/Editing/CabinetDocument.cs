@@ -102,6 +102,9 @@ public sealed class CabinetDocument
             (next, standards) = change();
 
             // Doors disappear together with their section.
+            // Drawers as well.
+            if (next.Drawers.Any(d => SectionTree.Find(next.Interior, d.Section) is null))
+                next = next with { Drawers = new(next.Drawers.Where(d => SectionTree.Find(next.Interior, d.Section) is not null)) };
             if (next.Doors.Any(d => d.Section is { } id && SectionTree.Find(next.Interior, id) is null))
                 next = next with { Doors = new(next.Doors.Where(d => d.Section is not { } id || SectionTree.Find(next.Interior, id) is not null)) };
             if (CabinetValidator.Validate(next, standards) is { } error) return error;

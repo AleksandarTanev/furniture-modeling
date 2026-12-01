@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Furniture.Core.Cabinets;
 using Furniture.Core.Doors;
+using Furniture.Core.Drawers;
 using Furniture.Core.Editing;
 using Furniture.Core.Fittings;
 using Furniture.Core.Joints;
@@ -32,7 +33,7 @@ public static class ProjectView
                 .Select(n => JsonValue.Create(Messages.Of(n)))),
             ["hardware"] = Array(FittingBuilder.Hardware(document.Parts, p, s).Select(h => new JsonObject
             {
-                ["item"] = CommandReader.Camel(h.Kind.ToString()), ["quantity"] = h.Quantity,
+                ["item"] = CommandReader.Camel(h.Kind.ToString()), ["quantity"] = h.Quantity, ["length"] = h.Length is { } length ? N(length) : null,
             })),
             ["legs"] = Array(FittingBuilder.Legs(p, s).Select(l => new JsonObject { ["x"] = N(l.X), ["y"] = N(l.Y) })),
         };
@@ -43,13 +44,15 @@ public static class ProjectView
             ["parts"] = Array(document.Parts.Select(x => Part(x, document))),
             ["standards"] = new JsonObject
             {
-                ["board"] = Material(s.Board), ["backPanel"] = Material(s.BackPanel), ["band"] = Band(s.Band),
+                ["board"] = Material(s.Board), ["backPanel"] = Material(s.BackPanel),
+                ["drawerBoard"] = Material(s.DrawerBoard), ["drawerBottom"] = Material(s.DrawerBottom), ["band"] = Band(s.Band),
                 ["doorGap"] = N(s.DoorGap), ["doorMargin"] = N(s.DoorMargin),
                 ["shelfWidthClearance"] = N(s.ShelfWidthClearance), ["shelfDepthReduction"] = N(s.ShelfDepthReduction),
                 ["backMargin"] = N(s.BackMargin), ["preMilling"] = N(s.PreMilling),
                 ["joints"] = Joints(s.Joints),
                 ["fittings"] = Fittings(s.Fittings),
                 ["hinges"] = Hinges(s.Hinges),
+                ["drawers"] = DrawerRules(s.Drawers),
             },
             ["materials"] = Array(Materials(s, library).Select(Material)),
             ["bands"] = Array(Bands(s, library).Select(Band)),
@@ -94,6 +97,20 @@ public static class ProjectView
         return result;
     }
 
+    private static JsonObject DrawerRules(DrawerStandards drawers)
+    {
+        var result = new JsonObject { ["slides"] = CommandReader.Camel(drawers.Type.ToString()) };
+        foreach (var field in DrawerStandards.Fields) result[field.Name] = N(field.Read(drawers));
+        return result;
+    }
+
+    private static JsonObject? Drawers(CabinetParameters p, SectionId section) =>
+        DrawerSet.Find(p.Drawers, section) is { } drawers ? new JsonObject
+        {
+            ["count"] = drawers.Count, ["front"] = CommandReader.Camel(drawers.Front.ToString()),
+            ["heights"] = Array(drawers.Heights.Select(h => h is { } height ? N(height) : null)),
+        } : null;
+
     private static JsonObject? Doors(CabinetParameters p, SectionId? section) =>
         DoorSet.Find(p.Doors, section) is { } doors ? new JsonObject
         {
@@ -113,7 +130,7 @@ public static class ProjectView
     }
 
     public static IEnumerable<Material> Materials(WorkshopStandards s, WorkshopStandards library) =>
-        s.Materials.Concat(library.Materials).Concat([s.Board, s.BackPanel]).Distinct();
+        s.Materials.Concat(library.Materials).Concat([s.Board, s.BackPanel, s.DrawerBoard, s.DrawerBottom]).Distinct();
 
     public static IEnumerable<EdgeBand> Bands(WorkshopStandards s, WorkshopStandards library) =>
         s.Bands.Concat(library.Bands).Append(s.Band).Distinct();
@@ -121,6 +138,9 @@ public static class ProjectView
     /// <summary>The short name of a part, such as leftSide, door:1 or shelf:2.</summary>
     public static string RefOf(Part part)
     {
+        if (part.Drawer is { } drawer)
+            return $"drawer:{drawer.Number}:{CommandReader.Camel(part.Slot.Role.ToString()["Drawer".Length..])}";
+
         var role = char.ToLowerInvariant(part.Slot.Role.ToString()[0]) + part.Slot.Role.ToString()[1..];
         return part.Slot.Role is PartRole.Shelf or PartRole.Divider or PartRole.Door
             ? $"{role}:{part.Door?.Number ?? part.Slot.Index + 1}" : role;
@@ -180,6 +200,7 @@ public static class ProjectView
             ["fixedSize"] = fixedSize is { } size ? N(size) : null,
         };
         if (section.Id != document.Parameters.Interior.Id) result["doors"] = Doors(document.Parameters, section.Id);
+        if (section is Space) result["drawers"] = Drawers(document.Parameters, section.Id);
         if (section is not Split split) return result;
 
         result["children"] = Array(split.Children.Select((c, i) =>
@@ -295,6 +316,10 @@ public static class ProjectView
     public static string KindName(PartKind kind) => kind switch
     {
         PartKind.TopBottom => "Top / bottom",
+        PartKind.DrawerFront => "Drawer front",
+        PartKind.DrawerSide => "Drawer box side",
+        PartKind.DrawerEnd => "Drawer box front / back",
+        PartKind.DrawerBottom => "Drawer bottom",
         _ => kind.ToString(),
     };
 

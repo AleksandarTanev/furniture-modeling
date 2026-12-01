@@ -1,5 +1,6 @@
 using Furniture.Core.Cabinets;
 using Furniture.Core.Doors;
+using Furniture.Core.Drawers;
 using Furniture.Core.Joints;
 using Furniture.Core.Parts;
 using Furniture.Core.Sections;
@@ -34,11 +35,42 @@ public static partial class FittingBuilder
             shapes.Add(new(hinge.Kind, new([hinge.Door.Id, hinge.Board!.Id]),
                 new(HingeBuilder.HolesOf(hinge, s.Hinges).Select(x => Filling(x.Part, x.Hole)))));
 
+        if (s.Drawers.Type != SlideType.None)
+        {
+            var bySlot = parts.ToDictionary(x => x.Slot);
+            foreach (var drawer in DrawerLayout.For(p, s)) AddDrawer(shapes, drawer, parts, bySlot, s);
+        }
+
         var bottom = parts.First(x => x.Slot.Role == PartRole.Bottom);
         foreach (var (x, y) in Legs(p, s))
             shapes.Add(new(HardwareKind.Leg, new([bottom.Id]),
                 new([new Cylinder(new(x, y, -s.Fittings.BaseHeight), Axis.Z, s.Fittings.BaseHeight, s.Fittings.LegDiameter)])));
         return shapes;
+    }
+
+    /// <summary>A pair of slides is drawn as two bars between box and boards.</summary>
+    private static void AddDrawer(List<FittingShape> shapes, PlacedDrawer drawer, IReadOnlyList<Part> parts,
+        Dictionary<PartSlot, Part> bySlot, WorkshopStandards s)
+    {
+        var (d, box) = (s.Drawers, drawer.Outside);
+        var z = DrawerBuilder.SlideZ(drawer, s);
+        var y = box.Min.Y + d.SlideFront;
+        PartId Of(PartRole role) => bySlot[drawer.Slot(role)].Id;
+
+        // Without room for slides there is nothing to draw.
+        if (d.SlideWidth > 0m)
+            shapes.Add(new(HardwareKind.Slides, new([Of(PartRole.DrawerLeft), Of(PartRole.DrawerRight)]), new(
+            [
+                new Cylinder(new(box.Min.X - d.SlideWidth / 2, y, z), Axis.Y, drawer.SlideLength, d.SlideWidth),
+                new Cylinder(new(box.Max.X + d.SlideWidth / 2, y, z), Axis.Y, drawer.SlideLength, d.SlideWidth),
+            ])));
+
+        foreach (var at in DrawerBuilder.FrontScrews(drawer, s))
+            shapes.Add(new(HardwareKind.FrontScrew, new([Of(PartRole.DrawerFront), Of(PartRole.DrawerBoxFront)]), new(
+            [
+                new Cylinder(at, Axis.Y, s.DrawerBoard.Thickness, d.FrontScrewDiameter),
+                new Cylinder(at with { Y = at.Y - d.FrontPilotDepth }, Axis.Y, d.FrontPilotDepth, d.FrontPilotDiameter),
+            ])));
     }
 
     private static Cylinder Filling(Part part, Hole hole)

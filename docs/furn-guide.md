@@ -176,7 +176,7 @@ The bookcase from the examples:
 
 ## 6. What it cannot do yet
 
-- Unequal doors in one section, drawers and hardware (later in phase 2).
+- Unequal doors in one section, handles and hardware (later in phase 2).
 - A cabinet without a back panel.
 - Free panels, and several pieces of furniture in one project.
 - Change the library. Use the program for that.

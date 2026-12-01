@@ -1,4 +1,5 @@
 using Furniture.Core.Doors;
+using Furniture.Core.Drawers;
 using Furniture.Core.Parts;
 using Furniture.Core.Sections;
 
@@ -14,6 +15,9 @@ public sealed record CabinetParameters(
     /// <summary>All doors. The doors of one section never overlap those of another.</summary>
     public ValueList<DoorSet> Doors { get; init; } =
         DoorCount == 0 ? ValueList<DoorSet>.Empty : new([new DoorSet(null, DoorCount)]);
+
+    /// <summary>All drawers. Those with fronts are never behind doors.</summary>
+    public ValueList<DrawerSet> Drawers { get; init; } = ValueList<DrawerSet>.Empty;
 
     /// <summary>Number of doors that share the whole front.</summary>
     public int DoorCount

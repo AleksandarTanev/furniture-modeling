@@ -494,7 +494,7 @@ public partial class CabinetView : UserControl
 
         var (solid, clear) = part.Kind switch
         {
-            PartKind.Door => (_door, _clearDoor),
+            PartKind.Door or PartKind.DrawerFront => (_door, _clearDoor),
             PartKind.Back => (_back, _clearBack),
             _ => (_board, _clearBoard),
         };

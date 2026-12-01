@@ -4,6 +4,7 @@ using Furniture.App.Resources;
 using Furniture.Core.Cabinets;
 using Furniture.Core.Editing;
 using Furniture.Core.Doors;
+using Furniture.Core.Drawers;
 using Furniture.Core.Fittings;
 using Furniture.Core.Joints;
 using Furniture.Core.Parts;
@@ -105,7 +106,7 @@ public sealed partial class MainViewModel
         var (board, back, band) = (_document.Standards.Board, _document.Standards.BackPanel, _document.Standards.Band);
         if (SaveLibrary(_document.Standards with
         {
-            Materials = new(lists.Materials.Concat([board, back]).DistinctBy(m => m.Name)),
+            Materials = new(lists.Materials.Concat([board, back, _document.Standards.DrawerBoard, _document.Standards.DrawerBottom]).DistinctBy(m => m.Name)),
             Bands = new(lists.Bands.Append(band).DistinctBy(b => b.Name)),
         }))
             Notice = Text.Get("DefaultsSaved");
@@ -231,13 +232,14 @@ public sealed partial class MainViewModel
             NameOf(n.Part), n.Other is { } other ? NameOf(other) : Format(Math.Abs(n.Difference)))));
         var legs = FittingBuilder.Legs(p, s);
         Hardware = string.Join(", ", FittingBuilder.Hardware(Parts, p, s)
-            .Select(h => $"{h.Quantity} × {Text.Get("Hardware" + h.Kind)}"))
+            .Select(h => $"{h.Quantity} × {Text.Get("Hardware" + h.Kind)}" + (h.Length is { } length ? " " + Format(length) : "")))
             + (legs.Count == 0 ? "" : " " + string.Format(Text.Get("LegPositions"),
                 string.Join(" / ", legs.Select(l => Format(l.X)).Distinct()), string.Join(" / ", legs.Select(l => Format(l.Y)).Distinct())));
         OnPropertyChanged(nameof(BackChoice));
         OnPropertyChanged(nameof(PinChoice));
         OnPropertyChanged(nameof(BaseChoice));
         OnPropertyChanged(nameof(HingeChoice));
+        OnPropertyChanged(nameof(SlideChoice));
     }
 
     /// <summary>The measurements of joints.</summary>
@@ -295,6 +297,9 @@ public sealed partial class MainViewModel
         FittingFields = FittingStandards.Fields
             .Select(f => Create(f.Name, s => f.Read(s.Fittings), (s, v) => s with { Fittings = f.Write(s.Fittings, v) }))
             .ToList();
+        DrawerFields = DrawerStandards.Fields
+            .Select(f => Create(f.Name, s => f.Read(s.Drawers), (s, v) => s with { Drawers = f.Write(s.Drawers, v) }))
+            .ToList();
         HingeFields = HingeStandards.Fields
             .Select(f => Create(f.Name, s => f.Read(s.Hinges), (s, v) => s with { Hinges = f.Write(s.Hinges, v) }))
             .ToList();
@@ -324,7 +329,7 @@ public sealed partial class MainViewModel
     private void ShowStandards()
     {
         var s = _document.Standards;
-        var materials = s.Materials.Concat(_library.Standards.Materials).Concat([s.Board, s.BackPanel]).Distinct().ToList();
+        var materials = s.Materials.Concat(_library.Standards.Materials).Concat([s.Board, s.BackPanel, s.DrawerBoard, s.DrawerBottom]).Distinct().ToList();
         if (!materials.SequenceEqual(BoardOptions)) BoardOptions = materials;
 
         var bands = s.Bands.Concat(_library.Standards.Bands).Append(s.Band).Distinct().ToList();
@@ -332,6 +337,8 @@ public sealed partial class MainViewModel
 
         OnPropertyChanged(nameof(Board));
         OnPropertyChanged(nameof(BackPanel));
+        OnPropertyChanged(nameof(DrawerBoard));
+        OnPropertyChanged(nameof(DrawerBottom));
         OnPropertyChanged(nameof(Band));
         ShowJoints();
         ShowFittings();

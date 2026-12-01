@@ -1,4 +1,5 @@
 using Furniture.Core.Doors;
+using Furniture.Core.Drawers;
 using Furniture.Core.Fittings;
 using Furniture.Core.Joints;
 using Furniture.Core.Parts;
@@ -27,9 +28,9 @@ public static class CabinetBuilder
             AddPart(idFor(slot), slot, kind, size, material, banding, placement);
 
         void AddPart(PartId id, PartSlot slot, PartKind kind, PanelSize size, Material material, EdgeBanding banding,
-            Placement placement, DoorInfo? door = null) =>
+            Placement placement, DoorInfo? door = null, DrawerInfo? drawer = null) =>
             parts.Add(Finish(new Part(id, slot, parts.Count + 1, kind, size, material, banding,
-                material.HasGrain ? GrainDirection.AlongLength : GrainDirection.None, placement) { Door = door }, p, s));
+                material.HasGrain ? GrainDirection.AlongLength : GrainDirection.None, placement) { Door = door, Drawer = drawer }, p, s));
 
         foreach (var (role, x) in new[] { (PartRole.LeftSide, 0m), (PartRole.RightSide, p.Width - t) })
             Add(new(role), PartKind.Side, layout.Side, s.Board, front,
@@ -62,6 +63,11 @@ public static class CabinetBuilder
             AddPart(idFor(door.Slot), door.Slot, PartKind.Door, door.Size, s.Board, EdgeBanding.All(s.Band),
                 new(door.Origin, Axis.Z, Axis.X), new DoorInfo(door.Number, door.Set.Mount, DoorLayout.HingesOf(door)));
 
+        foreach (var drawer in DrawerLayout.For(p, s))
+            foreach (var panel in DrawerBuilder.Panels(drawer, s))
+                AddPart(idFor(drawer.Slot(panel.Role)), drawer.Slot(panel.Role), panel.Kind, panel.Size, panel.Material, panel.Banding,
+                    panel.Placement, drawer: new DrawerInfo(drawer.Number, drawer.Set.Front));
+
         Add(new(PartRole.Back), PartKind.Back, layout.Back, s.BackPanel, EdgeBanding.None,
             new(layout.BackOrigin, Axis.X, Axis.Z));
 
@@ -79,8 +85,13 @@ public static class CabinetBuilder
             if (parts.Any(x => x.Id != door.Id && x.Bounds.Overlaps(door.Bounds)))
                 throw new CabinetCommandException(CabinetError.DoorsDoNotFit);
 
+        // Not within a drawer: its bottom is in the grooves of its sides.
+        foreach (var part in parts.Where(x => x.Drawer is not null))
+            if (parts.Any(x => x.Drawer?.Number != part.Drawer!.Number && x.Bounds.Overlaps(part.Bounds)))
+                throw new CabinetCommandException(CabinetError.DrawersDoNotFit);
+
         var joined = JointBuilder.Attach(parts, LooseShelves(p, s), s.Joints);
-        return FittingBuilder.Attach(HingeBuilder.Attach(joined, s), p, s);
+        return FittingBuilder.Attach(DrawerBuilder.Attach(HingeBuilder.Attach(joined, s), p, s), p, s);
     }
 
     public static IReadOnlySet<PartId> LooseShelves(CabinetParameters p, WorkshopStandards s) =>

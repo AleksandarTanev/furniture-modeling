@@ -54,6 +54,14 @@ public static class Messages
             "The doors do not fit: one is too small, or an inset door meets a fixed shelf or a divider behind it.",
         CabinetError.HingesDoNotFit =>
             "The hinges do not fit: a hole would be outside its part, or would meet another hole. Change their measurements, or the doors.",
+        CabinetError.NoDrawers => "This section has no drawers. Use setDrawers first.",
+        CabinetError.TooManyDrawers => "A section can have at most 50 drawers.",
+        CabinetError.DrawersNeedSpace =>
+            "Drawers need a section that is not divided. Divide it and use one of its children, or set its drawers to 0 before dividing it.",
+        CabinetError.DrawersDoNotFit =>
+            "The drawers do not fit: there are too many, the space is too narrow or not deep enough for the shortest slide, or a hole or groove does not fit.",
+        CabinetError.DrawerHeights =>
+            "Give one height for every drawer, more than 0 and in steps of the cabinet, and leave at least one automatic (null).",
         _ => throw new ArgumentOutOfRangeException(nameof(error)),
     };
 
@@ -151,6 +159,15 @@ public static class Messages
           setDoorMount                    value: overlay (in front of the body) or inset (inside the opening, which
                                           needs loose shelves behind it); section (optional) as in setDoors
           setDoorHinges                   value: left or right, for a single door; section (optional)
+          setDrawers                      section, value: number of drawers of an undivided section, 0 for none. They replace
+                                          the doors in front of them, also the 2 of a new project. Doors that are set
+                                          later turn them into inner drawers.
+          setDrawerFront                  section, value: overlay, inset (inside the opening) or inner (no front, behind
+                                          doors)
+          setDrawerHeights                section, value: heights of the fronts from the bottom, null for automatic, such as
+                                          [null, null, 140]. At least one must be null. [] makes all automatic.
+          setSlides                       value: none or side. Drills boards and boxes.
+          setDrawerBoard, setDrawerBottom value: name of a material, for the boxes and for their bottoms
           setHinges                       value: none or cup. Drills doors and boards.
           setShelves                      section, value: number of shelves in this section. Keeps the content of the
                                           rows that remain, counted from the bottom.
@@ -198,7 +215,13 @@ public static class Messages
                                           standards.hinges: doorInsetGap, hingeCupDiameter, hingeCupDepth,
                                           hingeCupDistance, hingeScrewDiameter, hingeScrewDepth, hingeScrewSpacing,
                                           hingeScrewOffset, hingePlateDiameter, hingePlateDepth, hingePlateFront,
-                                          hingePlateSpacing, hingeEnd, hingeMaxSpacing, hingeClearance
+                                          hingePlateSpacing, hingeEnd, hingeMaxSpacing, hingeClearance. Those of drawers are
+                                          under standards.drawers: drawerBelow, drawerAbove, drawerInnerSetback,
+                                          drawerGrooveDistance, drawerGrooveDepth, drawerGrooveExtra,
+                                          drawerBottomClearance, slideWidth, slideHeight, slideFront, slideBackGap,
+                                          slideMinLength, slideLengthStep, slideMaxLength, slideFirstHole,
+                                          slideBoxFirstHole, slideHoleSpacing, slideHoleDiameter, slideHoleDepth,
+                                          frontScrewDistance, frontScrewDiameter, frontPilotDiameter, frontPilotDepth
 
           JOINTS
           Joints drill matching holes into both parts. They follow every change. Loose shelves, doors and the back have
@@ -217,6 +240,12 @@ public static class Messages
           An overlay door covers the outer boards up to doorMargin, and an inner board up to its middle, less half of the
           doorGap. The kinds in "hardware": hingeFull covers a side, hingeHalf half of a divider, hingeInset is for inset
           doors. "fittingNotices" names doors without a board to hang on, and shelves in the way of a hinge: pass it on.
+
+          DRAWERS
+          The measurements of drawers and slides are EXAMPLES: never choose slides unless the user asks, and say that the
+          boxes are sized for these examples. A box is as long as the longest slide that fits. The corners of the box are
+          not drilled. "hardware" lists pairs of slides with their length. Their parts are drawer:1:front, drawer:1:left,
+          drawer:1:right, drawer:1:boxFront, drawer:1:boxBack and drawer:1:bottom, numbered from the bottom of each section.
 
           HOLES AND GROOVES
           Measured on the finished part. A face is named by where it is in the cabinet. The faces of a part are its two

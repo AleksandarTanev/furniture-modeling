@@ -584,7 +584,7 @@ public sealed class FurnToolTests : IDisposable
         var help = Run("", "help").Text;
         var message = (string)ApplyUnknown()["message"]!;
         foreach (var name in message[(message.IndexOf(": ") + 2)..].TrimEnd('.').Split(", ")) Assert.Contains(name, help);
-        foreach (var name in Show()["standards"]!.AsObject().Select(s => s.Key).Where(k => k is not ("board" or "backPanel" or "band" or "joints" or "fittings" or "hinges")).Concat(Furniture.Core.Doors.HingeStandards.Fields.Select(f => f.Name)).Concat(JointStandards.Fields.Select(f => f.Name)).Concat(FittingStandards.Fields.Select(f => f.Name)))
+        foreach (var name in Show()["standards"]!.AsObject().Select(s => s.Key).Where(k => k is not ("board" or "backPanel" or "band" or "joints" or "fittings" or "hinges" or "drawers" or "drawerBoard" or "drawerBottom")).Concat(Furniture.Core.Drawers.DrawerStandards.Fields.Select(f => f.Name)).Concat(Furniture.Core.Doors.HingeStandards.Fields.Select(f => f.Name)).Concat(JointStandards.Fields.Select(f => f.Name)).Concat(FittingStandards.Fields.Select(f => f.Name)))
             Assert.Contains(name, help);
 
         JsonNode ApplyUnknown()
@@ -592,6 +592,47 @@ public sealed class FurnToolTests : IDisposable
             New();
             return Fails("""[{"do": "x"}]""", "apply", FilePath, "-");
         }
+    }
+
+    [Fact]
+    public void Drawers_and_slides()
+    {
+        New();
+        Apply("""
+            [
+              {"do": "setShelves", "section": "inside", "value": 0},
+              {"do": "setDrawers", "section": "inside", "value": 3},
+              {"do": "setDrawerHeights", "section": "inside", "value": [null, null, 140]},
+              {"do": "setDrawerBoard", "value": "White 18"},
+              {"do": "setSlides", "value": "side"},
+              {"do": "setStandard", "name": "slideHeight", "value": 40}
+            ]
+            """);
+        var project = Show();
+        var drawers = project["inside"]!["drawers"]!;
+        Assert.Equal((3, "overlay", "[null,null,140]"), ((int)drawers["count"]!, (string)drawers["front"]!, drawers["heights"]!.ToJsonString()));
+        Assert.Equal(("side", 40m, "White 18"), ((string)project["standards"]!["drawers"]!["slides"]!,
+            (decimal)project["standards"]!["drawers"]!["slideHeight"]!, (string)project["standards"]!["drawerBoard"]!["name"]!));
+        Assert.Contains("\"item\":\"slides\",\"quantity\":3,\"length\":550", project["hardware"]!.ToJsonString());
+        foreach (var part in new[] { "drawer:1:front", "drawer:3:boxBack", "drawer:2:left", "drawer:2:right", "drawer:2:boxFront", "drawer:1:bottom" })
+            Assert.Contains($"\"{part}\"", project["parts"]!.ToJsonString());
+        Apply("""[{"do": "setPartName", "part": "drawer:1:front", "value": "Cutlery"}, {"do": "setDrawerFront", "section": "inside", "value": "inset"}]""");
+        Assert.Contains("Cutlery", Show()["partList"]!.ToJsonString());
+        Assert.Contains("Drawer box front / back", Show()["partList"]!.ToJsonString());
+    }
+
+    [Theory]
+    [InlineData("""[{"do": "setDrawers", "section": "inside", "value": 1}]""", "drawersNeedSpace")]
+    [InlineData("""[{"do": "setDrawers", "value": 1}]""", "missingField")]
+    [InlineData("""[{"do": "setDrawerFront", "section": "inside/1", "value": "inner"}]""", "noDrawers")]
+    [InlineData("""[{"do": "setDrawers", "section": "inside/1", "value": 2}, {"do": "setDrawerHeights", "section": "inside/1", "value": [100, 100]}]""", "drawerHeights")]
+    [InlineData("""[{"do": "setDrawerHeights", "section": "inside/1", "value": ["100"]}]""", "badValue")]
+    [InlineData("""[{"do": "setDrawerHeights", "section": "inside/1", "value": 100}]""", "badValue")]
+    [InlineData("""[{"do": "setDrawers", "section": "inside/1", "value": 9}]""", "drawersDoNotFit")]
+    public void Wrong_drawers_are_explained(string commands, string code)
+    {
+        New();
+        Assert.Equal(code, (string)Fails(commands, "apply", FilePath, "-")["code"]!);
     }
 
     [Fact]

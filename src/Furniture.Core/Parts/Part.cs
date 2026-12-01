@@ -1,4 +1,5 @@
 using Furniture.Core.Doors;
+using Furniture.Core.Drawers;
 using Furniture.Core.Sections;
 
 namespace Furniture.Core.Parts;
@@ -12,6 +13,12 @@ public enum PartKind
     Door,
     Back,
     Plinth,
+    DrawerFront,
+    DrawerSide,
+
+    /// <summary>The front or back of the box.</summary>
+    DrawerEnd,
+    DrawerBottom,
 }
 
 /// <summary>Axis of the cabinet: X width, Y depth, Z height.</summary>
@@ -45,6 +52,9 @@ public sealed record Part(
     /// <summary>Only doors have it.</summary>
     public DoorInfo? Door { get; init; }
 
+    /// <summary>Only the parts of drawers have it.</summary>
+    public DrawerInfo? Drawer { get; init; }
+
     /// <summary>The name the user gave, or null.</summary>
     public string? Name { get; init; }
 
@@ -54,7 +64,7 @@ public sealed record Part(
     /// <summary>The holes of joints with other parts. Calculated, so they cannot be changed.</summary>
     public ValueList<Hole> JointHoles { get; init; } = ValueList<Hole>.Empty;
 
-    /// <summary>Grooves for the back, and holes for shelf pins and hinges. Calculated, so they cannot be changed.</summary>
+    /// <summary>Grooves for back and drawer bottoms, and holes for shelf pins, hinges and slides. Calculated, so they cannot be changed.</summary>
     public ValueList<Operation> Calculated { get; init; } = ValueList<Operation>.Empty;
 
     /// <summary>Everything that is drilled or milled into the part.</summary>

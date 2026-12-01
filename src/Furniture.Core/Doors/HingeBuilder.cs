@@ -112,11 +112,12 @@ public static class HingeBuilder
 
         var reported = new HashSet<(PartId, PartId)>();
         foreach (var hinge in found.Where(h => h.Board is not null))
-            foreach (var shelf in parts.Where(p => p.Kind == PartKind.Shelf))
+            foreach (var shelf in parts.Where(p => p.Kind is PartKind.Shelf or PartKind.DrawerSide))
             {
                 var b = shelf.Bounds;
                 var beside = hinge.Face == PartFace.High ? b.Min.X - hinge.Plane : hinge.Plane - b.Max.X;
-                if (beside >= 0m && beside <= s.ShelfWidthClearance
+                var room = shelf.Kind == PartKind.Shelf ? s.ShelfWidthClearance : s.Drawers.SlideWidth + s.SizeStep;
+                if (beside >= 0m && beside <= room
                     && b.Min.Z < hinge.Z + s.Hinges.Clearance && b.Max.Z > hinge.Z - s.Hinges.Clearance
                     && reported.Add((hinge.Door.Id, shelf.Id)))
                     yield return new FittingNotice(FittingNoticeKind.HingeMeetsShelf, hinge.Door) { Other = shelf };

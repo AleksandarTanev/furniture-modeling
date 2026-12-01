@@ -1,5 +1,6 @@
 using Furniture.Core.Cabinets;
 using Furniture.Core.Doors;
+using Furniture.Core.Drawers;
 using Furniture.Core.Sections;
 
 namespace Furniture.Core.Editing;
@@ -39,7 +40,11 @@ public sealed record SetDoorCount(int Count, SectionId? Section = null) : ICabin
         var key = KeyOf(current, Section);
         var others = Count == 0 ? current.Doors : new(current.Doors.Where(d =>
             d.Section == key || !DoorSet.Overlap(current.Interior, d.Section, key)));
-        return current with { Doors = DoorSet.With(others, key, Count) };
+
+        // Drawers behind doors have no fronts.
+        var drawers = Count == 0 ? current.Drawers : new(current.Drawers.Select(d =>
+            DoorSet.Overlap(current.Interior, d.Section, key) ? d with { Front = DrawerFront.Inner } : d));
+        return current with { Doors = DoorSet.With(others, key, Count), Drawers = drawers };
     }
 
     /// <summary>The whole inside is the whole front.</summary>

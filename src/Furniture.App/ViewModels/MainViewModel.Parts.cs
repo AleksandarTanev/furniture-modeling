@@ -208,7 +208,7 @@ public sealed partial class MainViewModel
     {
         var spaces = 0;
         var root = Inside(Interior);
-        var parts = Parts.Where(p => p.Kind is not (PartKind.Shelf or PartKind.Divider))
+        var parts = Parts.Where(p => p.Kind is not (PartKind.Shelf or PartKind.Divider) && p.Drawer is null)
             .Select(p => Item(NameOf(p), p.Id, null, []));
         IReadOnlyList<TreeItem> tree = [.. parts, root];
         // WPF selects the first line by itself when the lines are replaced. That is not a selection by the user.
@@ -221,9 +221,13 @@ public sealed partial class MainViewModel
         TreeItem Inside(Section section)
         {
             if (section is not Split split)
+            {
+                var drawers = Parts.Where(p => p.Drawer is not null && p.Slot.Section == section.Id)
+                    .Select(p => Item(NameOf(p), p.Id, null, [])).ToList();
                 return section.Id == Interior.Id
-                    ? Item(Text.Get("TreeInside"), null, section.Id, [])
-                    : Item($"{Text.Get("TreeSpace")} {++spaces}", null, section.Id, []);
+                    ? Item(Text.Get("TreeInside"), null, section.Id, drawers)
+                    : Item($"{Text.Get("TreeSpace")} {++spaces}", null, section.Id, drawers);
+            }
 
             var children = new List<TreeItem>();
             for (var i = 0; i < split.Children.Count; i++)
@@ -260,7 +264,8 @@ public sealed partial class MainViewModel
     }
 
     /// <summary>The name the user gave, or the role with a number where there can be several.</summary>
-    private static string NameOf(Part part) => part.Name ?? (part.Kind is PartKind.Shelf or PartKind.Divider or PartKind.Door
+    private static string NameOf(Part part) => part.Name ?? (part.Drawer is { } drawer
+        ? string.Format(Text.Get("DrawerPart"), drawer.Number, Text.Get("Role" + part.Slot.Role)) : part.Kind is PartKind.Shelf or PartKind.Divider or PartKind.Door
         ? $"{Text.Get("Role" + part.Slot.Role)} {part.Door?.Number ?? part.Slot.Index + 1}"
         : Text.Get("Role" + part.Slot.Role));
 }

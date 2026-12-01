@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Furniture.Core.Cabinets;
 using Furniture.Core.Doors;
+using Furniture.Core.Drawers;
 using Furniture.Core.Joints;
 using Furniture.Core.Parts;
 using Furniture.Core.Sections;
@@ -33,7 +34,7 @@ public sealed record FittingNotice(FittingNoticeKind Kind, Part Part, decimal Di
 }
 
 /// <summary>Something to buy. Not a part that is cut.</summary>
-public sealed record HardwareItem(HardwareKind Kind, int Quantity);
+public sealed record HardwareItem(HardwareKind Kind, int Quantity, decimal? Length = null);
 
 public enum HardwareKind
 {
@@ -51,6 +52,12 @@ public enum HardwareKind
 
     /// <summary>For an inset door.</summary>
     HingeInset,
+
+    /// <summary>A pair of slides, with a length.</summary>
+    Slides,
+
+    /// <summary>Holds the front of a drawer.</summary>
+    FrontScrew,
 }
 
 /// <summary>Grooves for the back and holes for shelf pins, and the list of hardware.</summary>
@@ -111,7 +118,11 @@ public static partial class FittingBuilder
         if (s.Fittings.Pins != PinMode.None) count[HardwareKind.ShelfPin] = 4 * loose.Count;
         foreach (var hinge in HingeBuilder.Find(parts, s).Where(h => h.Board is not null)) count[hinge.Kind]++;
         count[HardwareKind.Leg] = Legs(p, s).Count;
-        return count.Where(c => c.Value > 0).Select(c => new HardwareItem(c.Key, c.Value)).ToList();
+        var drawers = s.Drawers.Type == SlideType.None ? [] : DrawerLayout.For(p, s);
+        count[HardwareKind.FrontScrew] = drawers.Sum(d => DrawerBuilder.FrontScrews(d, s).Count());
+        return count.Where(c => c.Value > 0).Select(c => new HardwareItem(c.Key, c.Value))
+            .Concat(drawers.GroupBy(d => d.SlideLength).OrderBy(g => g.Key)
+                .Select(g => new HardwareItem(HardwareKind.Slides, g.Count(), g.Key))).ToList();
     }
 
     /// <summary>The centers of the legs, seen from above: distance from the left and from the front of the body.</summary>
@@ -274,7 +285,7 @@ public static partial class FittingBuilder
 
     private static string PinName(PartFace face, decimal y, decimal z) => $"pin|{face}|{y}|{z}";
 
-    private static Box BoundsOf(Part part, Operation operation) => operation switch
+    internal static Box BoundsOf(Part part, Operation operation) => operation switch
     {
         Hole h => OperationGeometry.BoundsOf(OperationGeometry.Place(part, h)),
         Groove g => OperationGeometry.Place(part, g),

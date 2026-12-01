@@ -11,11 +11,11 @@ public static class StandardsValidator
     public const int MaxNameLength = 60;
 
     public static bool IsValid(WorkshopStandards s) =>
-        IsValid(s.Board) && IsValid(s.BackPanel) && IsValid(s.Band)
+        IsValid(s.Board) && IsValid(s.BackPanel) && IsValid(s.DrawerBoard) && IsValid(s.DrawerBottom) && IsValid(s.Band)
         && s.Materials.All(IsValid) && s.Bands.All(IsValid)
         && IsGap(s.BackMargin) && IsGap(s.ShelfWidthClearance) && IsGap(s.ShelfDepthReduction)
         && IsGap(s.DoorMargin) && IsGap(s.DoorGap) && IsGap(s.PreMilling)
-        && s.Joints.IsValid && s.Fittings.IsValid && s.Hinges.IsValid
+        && s.Joints.IsValid && s.Fittings.IsValid && s.Hinges.IsValid && s.Drawers.IsValid
         && s.SizeStep is >= 0.01m and <= 10m && s.MaxDimension is > 0m and <= MaxCabinet;
 
     public static bool IsValid(Material m) => IsName(m.Name) && IsThickness(m.Thickness);

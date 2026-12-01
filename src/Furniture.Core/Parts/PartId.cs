@@ -22,6 +22,12 @@ public enum PartRole
     Door,
     Back,
     Plinth,
+    DrawerFront,
+    DrawerLeft,
+    DrawerRight,
+    DrawerBoxFront,
+    DrawerBoxBack,
+    DrawerBottom,
 }
 
 /// <summary>

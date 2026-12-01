@@ -195,6 +195,21 @@ public class DoorTests
         Assert.True(Doors[1].Bounds.Min.X - Doors[0].Bounds.Max.X >= 3.3m);
     }
 
+    [Fact]
+    public void Doors_have_at_most_two_decimals_and_whole_heights()
+    {
+        // Board 18.25, gap 3.3: half 9.125 - 1.65 = 7.475, so 0.005 is lost at each inner edge.
+        Assert.Null(_document.Execute(new SetStandards(_document.Standards with { Board = new("B", 18.25m, true), DoorGap = 3.3m })));
+        TwoColumns();
+        Do(new SetShelfCount(1, Child(0)));
+        foreach (var row in ((Split)Root.Children[0].Section).Children.Select(c => c.Section.Id).ToList()) Do(new SetDoorCount(1, row));
+        Assert.All(Doors, d => Assert.Equal(0m, d.Size.Length % 0.1m));
+        Assert.All(Doors, d => Assert.Equal(0m, d.Bounds.Min.Z % 0.01m));
+
+        // The lower one goes up to 360 - 1.65 = 358.35: from 2, rounded down, 356.3 high.
+        Assert.Equal(356.3m, Doors[0].Size.Length);
+    }
+
     // --- Inset
 
     [Fact]

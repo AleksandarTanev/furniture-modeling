@@ -6,10 +6,11 @@ The row above the 3D view is both the legend and the switches. Nothing here chan
 |---|---|---|
 | **Own holes** | Black | Holes you drilled yourself |
 | **Dowels** | Green | Dowel holes and dowels |
-| **Screws** | Red | Holes for confirmat screws, and the screws |
+| **Screws** | Red | Holes for confirmat screws and for the screws of drawer fronts, and the screws |
 | **Cams** | Purple | Holes for cams and bolts, and the fittings |
 | **Shelf pins** | Teal | Pin holes and pins |
 | **Hinges** | Olive | Holes for cups and plates, and what is in them |
+| **Slides** | Dark blue | Holes for slides, and the slides |
 | **Fittings** | Gray (legs) | Dowels, screws, cams, pins, hinges and legs. They have a lighter shade of the color of their holes |
 | **Edge bands** | Orange | The banded edges |
 | **Grain** | Brown | An arrow with two heads on both large faces, along the grain. Off at the start |
