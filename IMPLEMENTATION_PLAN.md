@@ -2,7 +2,7 @@
 
 This file records the order of work and its progress. What to build, and why, is in the design document, `FurnitureProgram_Design.md`. Section numbers below refer to that document.
 
-**Current step: 1.7.** Implemented (together with 1.8), waits for the user to try it.
+**Current step: 1.9**
 
 ## Approach
 
@@ -68,7 +68,7 @@ A step should fit in one session. If it does not, split it. Do not start the nex
   Done when a part can be selected and edited.
 - [x] **1.6c View tools:** front, top and side views, dimensions, measuring, hiding, isolating, transparent display.
   Done when a distance in the cabinet can be measured exactly, and every inner part can be seen and clicked.
-- [ ] **1.7 Libraries and standards:** materials, banding and a standards editor.
+- [x] **1.7 Libraries and standards:** materials, banding and a standards editor.
   Done when changing a gap recalculates the cabinet, and a library change does not alter a saved project.
 
 ### Design by prompt
@@ -220,3 +220,5 @@ P2 and P3 features are planned after version 1.0, according to what the workshop
 | 2026-12-01 | Two windows can use one library. A save fails if another window has changed it since, so nothing is overwritten |
 | 2026-12-01 | Project file format 4 stores section IDs (step 1.8). It has nothing to see in the app, so it was ticked on tests alone |
 | 2026-12-01 | Microsoft.Data.Sqlite 10.0.15 (MIT) |
+| 2026-12-01 | Step 1.7 accepted by the user |
+| 2026-12-01 | The command-line tool refuses to change a project that is open in the app. The app asks before it overwrites a file that was changed outside |
