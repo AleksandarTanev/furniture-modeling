@@ -117,7 +117,7 @@
             </WrapPanel>
             <Grid>
                 <views:CabinetView x:Name="View" Parts="{Binding Parts}" SelectedPart="{Binding SelectedPartId}"
-                                   HiddenParts="{Binding HiddenParts}" IsTransparent="{Binding IsTransparent}"
+                                   HiddenParts="{Binding HiddenParts}" IsIsolated="{Binding IsIsolated}" IsTransparent="{Binding IsTransparent}"
                                    Dimensions="{Binding Dimensions}" IsMeasuring="{Binding IsMeasuring}"
                                    MeasuredPoints="{Binding MeasuredPoints}" Kind="{Binding View}" />
                 <TextBlock AutomationProperties.AutomationId="Measure" Text="{Binding MeasureText}" IsHitTestVisible="False"

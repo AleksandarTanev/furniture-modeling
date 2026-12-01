@@ -15,8 +15,8 @@ Nothing on this page changes the project, the part list or the undo history.
 | **Show doors** | Shows or hides all doors |
 | **Transparent** | Makes everything transparent except the selected part |
 | **Hide** | Hides the selected part |
-| **Isolate** | Hides everything except the selected part |
-| **Show all** | Shows everything again, doors included |
+| **Isolate** | Hides everything except the selected part, and moves the camera to it. Rotating then turns around this part, and **Zoom to fit** and the flat views show only it |
+| **Show all** | Shows everything again, doors included. After **Isolate**, the camera returns to the whole cabinet |
 
 Hidden parts are gray in the **Parts** list. They stay in the part list and are cut like the others.
 
@@ -39,5 +39,7 @@ The result shows the width, depth and height between the points, and the straigh
 
 ## Limits
 
+- If an isolated part changes its size or place, the camera does not follow. Use **Zoom to fit**.
+- **Hide** does not move the camera.
 - Measuring finds corners and edge centers of parts, not holes or grooves.
 - While measuring, a click does not select a part.

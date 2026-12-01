@@ -40,6 +40,13 @@ public sealed partial class MainViewModel
     [ObservableProperty]
     private IReadOnlyList<Point3> _measuredPoints = [];
 
+    /// <summary>Whether only one part is shown. The camera then looks at that part, and turns around it.</summary>
+    [ObservableProperty]
+    private bool _isIsolated;
+
+    /// <summary>The camera should show everything that is visible.</summary>
+    public event Action? FitRequested;
+
     private bool CanShowAll => HiddenParts.Count > 0 || !ShowDoors;
 
     /// <summary>Takes a clicked point. Null means that there is no point there.</summary>
@@ -75,6 +82,8 @@ public sealed partial class MainViewModel
         _hidden.UnionWith(Parts.Select(p => p.Id).Where(id => id != SelectedPartId));
         if (SelectedPart is { Kind: PartKind.Door }) ShowDoors = true;
         ShowHidden();
+        IsIsolated = true;
+        FitRequested?.Invoke();
     }
 
     [RelayCommand(CanExecute = nameof(CanShowAll))]
@@ -83,6 +92,16 @@ public sealed partial class MainViewModel
         _hidden.Clear();
         ShowDoors = true;
         ShowHidden();
+        EndIsolation();
+    }
+
+    /// <summary>The camera was close to one part, so it returns to the whole cabinet.</summary>
+    private void EndIsolation()
+    {
+        if (!IsIsolated) return;
+
+        IsIsolated = false;
+        FitRequested?.Invoke();
     }
 
     private void ShowHidden()

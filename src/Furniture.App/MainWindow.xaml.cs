@@ -24,6 +24,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         View.PartClicked += _viewModel.SelectPart;
         View.PointClicked += _viewModel.Measure;
+        _viewModel.FitRequested += View.ZoomToFit;
 
         _autosave = new DispatcherTimer(
             AutosaveInterval, DispatcherPriority.Background, (_, _) => _viewModel.Autosave(), Dispatcher);

@@ -276,6 +276,7 @@ public sealed partial class MainViewModel
         ClearRecovery();
         ShowCabinet();
         RestoreFields();
+        EndIsolation();
     }
 
     private void ClearRecovery()

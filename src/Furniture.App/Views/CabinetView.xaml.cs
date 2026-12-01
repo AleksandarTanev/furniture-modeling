@@ -23,6 +23,10 @@ public partial class CabinetView : UserControl
         nameof(HiddenParts), typeof(IReadOnlySet<PartId>), typeof(CabinetView),
         new PropertyMetadata(null, (d, _) => ((CabinetView)d).Rebuild()));
 
+    /// <summary>The dimensions of the body are not around a single part, so they must not move it out of the middle.</summary>
+    public static readonly DependencyProperty IsIsolatedProperty = DependencyProperty.Register(
+        nameof(IsIsolated), typeof(bool), typeof(CabinetView), new PropertyMetadata(false));
+
     public static readonly DependencyProperty IsTransparentProperty = DependencyProperty.Register(
         nameof(IsTransparent), typeof(bool), typeof(CabinetView),
         new PropertyMetadata(false, (d, _) => ((CabinetView)d).Rebuild()));
@@ -106,6 +110,12 @@ public partial class CabinetView : UserControl
         set => SetValue(HiddenPartsProperty, value);
     }
 
+    public bool IsIsolated
+    {
+        get => (bool)GetValue(IsIsolatedProperty);
+        set => SetValue(IsIsolatedProperty, value);
+    }
+
     public bool IsTransparent
     {
         get => (bool)GetValue(IsTransparentProperty);
@@ -168,7 +178,7 @@ public partial class CabinetView : UserControl
         if (!CanShow) return;
 
         var points = ShownParts.SelectMany(Measurement.SnapPoints)
-            .Concat((Dimensions ?? []).SelectMany(d => new[] { d.From, d.To }))
+            .Concat((IsIsolated ? [] : Dimensions ?? []).SelectMany(d => new[] { d.From, d.To }))
             .Select(ViewProjection.ToPoint).ToList();
         if (points.Count == 0) return;
 

@@ -50,6 +50,35 @@ public class ViewToolsTests
     }
 
     [Fact]
+    public void Isolating_and_showing_all_move_the_camera_and_hiding_does_not()
+    {
+        var shown = new List<int>();
+        _vm.FitRequested += () => shown.Add(Shown.Count());
+        _vm.SelectPart(Of(PartRole.LeftSide).Id);
+        _vm.HidePartCommand.Execute(null);
+        _vm.ShowAllCommand.Execute(null);
+        Assert.Empty(shown);
+
+        _vm.SelectPart(Of(PartRole.Shelf).Id);
+        _vm.IsolatePartCommand.Execute(null);
+        Assert.Equal((1, true), (Assert.Single(shown), _vm.IsIsolated));
+        _vm.ShowAllCommand.Execute(null);
+        Assert.Equal([1, 8], shown);
+        Assert.False(_vm.IsIsolated);
+    }
+
+    [Fact]
+    public void A_new_project_is_not_isolated_and_is_shown_completely()
+    {
+        _vm.SelectPart(Of(PartRole.Shelf).Id);
+        _vm.IsolatePartCommand.Execute(null);
+        var requests = 0;
+        _vm.FitRequested += () => requests++;
+        _vm.NewCommand.Execute(null);
+        Assert.Equal((false, 1), (_vm.IsIsolated, requests));
+    }
+
+    [Fact]
     public void Isolating_a_hidden_part_shows_it()
     {
         var id = Of(PartRole.LeftSide).Id;
