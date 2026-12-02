@@ -14,6 +14,7 @@
     <Project Path="tests/Furniture.Core.Tests/Furniture.Core.Tests.csproj" />
     <Project Path="tests/Furniture.Cutting.Tests/Furniture.Cutting.Tests.csproj" />
     <Project Path="tests/Furniture.Output.Tests/Furniture.Output.Tests.csproj" />
+    <Project Path="tests/Furniture.Rendering.Tests/Furniture.Rendering.Tests.csproj" />
     <Project Path="tests/Furniture.Storage.Tests/Furniture.Storage.Tests.csproj" />
   </Folder>
 </Solution>

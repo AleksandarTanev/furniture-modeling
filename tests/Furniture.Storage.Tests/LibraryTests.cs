@@ -131,7 +131,7 @@ public sealed class LibraryTests : IDisposable
     }
 
     [Theory]
-    [InlineData("PRAGMA user_version = 9", LibraryError.NewerVersion)]
+    [InlineData("PRAGMA user_version = 10", LibraryError.NewerVersion)]
     [InlineData("UPDATE materials SET thickness = '-1'", LibraryError.Unavailable)]
     [InlineData("UPDATE materials SET thickness = 'abc'", LibraryError.Unavailable)]
     [InlineData("UPDATE materials SET name = ''", LibraryError.Unavailable)]
@@ -173,7 +173,56 @@ public sealed class LibraryTests : IDisposable
         connection.Open();
         using var command = connection.CreateCommand();
         command.CommandText = "PRAGMA user_version";
-        Assert.Equal(8L, command.ExecuteScalar());
+        Assert.Equal(9L, command.ExecuteScalar());
+    }
+
+    private static FittingModel Hinge => new(HardwareKind.HingeFull, "hinge.stl", ModelFormat.Stl, new ModelData([1, 2, 3]))
+    {
+        Unit = ModelUnit.Meter, TurnX = 1, TurnY = 2, TurnZ = 3, Offset = new(1.5m, -2m, 0.25m),
+    };
+
+    [Fact]
+    public void Models_of_fittings_are_kept_with_their_settings()
+    {
+        var store = Open();
+        var version = store.Load().Version;
+        var saved = store.SaveModels([Hinge], version);
+        Assert.Equal(version + 1, saved.Version);
+        Assert.Equal([Hinge], Open().Load().Models);
+
+        // Saving the standards keeps the models, and the models keep the standards.
+        Open().Save(saved.Standards with { DoorGap = 4m }, saved.Version);
+        Assert.Equal([Hinge], Open().Load().Models);
+        var leg = Hinge with { Kind = HardwareKind.Leg, Name = "leg.obj", Format = ModelFormat.Obj };
+        Open().SaveModels([leg], Open().Load().Version);
+        Assert.Equal(4m, Open().Load().Standards.DoorGap);
+        Assert.Equal([leg], Open().Load().Models);
+
+        Assert.Equal(LibraryError.Conflict, Assert.Throws<LibraryException>(() => Open().SaveModels([], version)).Error);
+        Assert.Throws<ArgumentException>(() => Open().SaveModels([Hinge, Hinge], Open().Load().Version));
+        Assert.Throws<ArgumentException>(() => Open().SaveModels([Hinge with { TurnX = 4 }], Open().Load().Version));
+        Assert.Equal([leg], Open().Load().Models);
+    }
+
+    [Theory]
+    [InlineData("UPDATE models SET kind = 'Spoon'")]
+    [InlineData("UPDATE models SET kind = '7'")]
+    [InlineData("UPDATE models SET settings = '{}'")]
+    [InlineData("UPDATE models SET settings = 'x'")]
+    [InlineData("UPDATE models SET data = x''")]
+    public void A_damaged_model_makes_the_library_unavailable(string sql)
+    {
+        Open().SaveModels([Hinge], Open().Load().Version);
+        Sql(sql);
+        Assert.Equal(LibraryError.Unavailable, Assert.Throws<LibraryException>(() => Open().Load()).Error);
+    }
+
+    [Fact]
+    public void The_memory_library_keeps_models_too()
+    {
+        var store = new MemoryLibraryStore();
+        var saved = store.SaveModels([Hinge], 0);
+        Assert.Equal([Hinge], store.Save(saved.Standards, saved.Version).Models);
     }
 
     [Fact]

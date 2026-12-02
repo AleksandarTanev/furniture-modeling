@@ -32,7 +32,7 @@ Calculated holes (joints, pins, grooves of the back) can be selected and read, b
 
 ## Rules
 
-- **The fittings are simple shapes, not models of a manufacturer.** Their diameters and lengths are those of their holes, so they change with your measurements. Models of manufacturers come in a later step.
+- **The fittings are simple shapes,** unless the library has a model of the manufacturer for their kind (see [Models of fittings](fitting-models.md)). Their diameters and lengths are those of their holes, so they change with your measurements.
 - A cabinet has as many shapes as the **Hardware** line counts, except for the limits below.
 - With full rows of shelf pins, the pins are in the hole the shelf really rests on. The shelf is drawn where you placed it, so there can be a gap. The blue message in the **Standards** tab says how large it is.
 - **Zoom to fit** includes the legs.

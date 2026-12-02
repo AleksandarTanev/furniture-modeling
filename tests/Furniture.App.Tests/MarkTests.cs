@@ -123,7 +123,7 @@ public class MarkTests
         Axis axis, double x1, double y1, double z1, double x2, double y2, double z2)
     {
         var mesh = PartMeshFactory.CreateFittings(
-            [new(HardwareKind.Dowel, new([]), new([new Cylinder(new(10m, 20m, 30m), axis, 30m, 8m)]))])!;
+            [new(HardwareKind.Dowel, new([]), new([new Cylinder(new(10m, 20m, 30m), axis, 30m, 8m)]), new([]))])!;
         Assert.Equal((x1, y1, z1, x2, y2, z2), Extent(mesh));
         Assert.Equal(12 / 2.0 * 4.3 * 4.3 * Math.Sin(2 * Math.PI / 12) * 30.6, Volume(mesh), 0.5);
     }

@@ -53,6 +53,8 @@ A project that already uses a material keeps the old one. To use the changed one
 
 ## Limits
 
+- The library also keeps the [models of fittings](fitting-models.md). They are not in its export.
+
 - After a newer program has opened the library, older programs refuse it, because they would lose the newer standards (joints since 2.2, back, pins and base since 2.3, kerf and trim since 4.1).
 - The first start has **example** materials and gaps. Replace them with your own.
 - Any material can be chosen as the board, even a 3 mm one, without a warning.

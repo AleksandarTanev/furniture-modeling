@@ -49,4 +49,7 @@ public interface IDialogs
 
     /// <summary>Shows the cutting plan in a window of its own.</summary>
     void ShowCutting(CuttingViewModel cutting);
+
+    /// <summary>Shows the models of fittings in a window beside the cabinet.</summary>
+    void ShowModels(FittingModelsViewModel models);
 }

@@ -41,6 +41,7 @@
         </MenuItem>
         <MenuItem Header="{r:Loc MenuLibrary}" AutomationProperties.AutomationId="MenuLibrary">
             <MenuItem Header="{r:Loc MenuEditLibrary}" AutomationProperties.AutomationId="EditLibrary" Command="{Binding EditLibraryCommand}" />
+            <MenuItem Header="{r:Loc MenuFittingModels}" AutomationProperties.AutomationId="EditModels" Command="{Binding EditModelsCommand}" />
         </MenuItem>
     </Menu>
     <Grid>
@@ -177,7 +178,7 @@
                                    HiddenParts="{Binding HiddenParts}" IsIsolated="{Binding IsIsolated}" IsTransparent="{Binding IsTransparent}"
                                    Dimensions="{Binding Dimensions}" IsMeasuring="{Binding IsMeasuring}"
                                    MeasuredPoints="{Binding MeasuredPoints}" Kind="{Binding View}"
-                                   Fittings="{Binding FittingShapes}" Marks="{Binding Marks}" SelectedOperation="{Binding SelectedOperationId}" />
+                                   Fittings="{Binding FittingShapes}" Models="{Binding FittingModels}" Marks="{Binding Marks}" SelectedOperation="{Binding SelectedOperationId}" />
                 <TextBlock AutomationProperties.AutomationId="Measure" Text="{Binding MeasureText}" IsHitTestVisible="False"
                            FontWeight="SemiBold" FontSize="14" Margin="12" VerticalAlignment="Top" />
             </Grid>

@@ -2,7 +2,7 @@
 
 This file records the order of work and its progress. What to build, and why, is in the design document, `FurnitureProgram_Design.md`. Section numbers below refer to that document.
 
-**Current step: 4.3 (not started; only if a CNC or cutting service is used). Stop point C is still open: build a real cabinet using only the output; drill the samples of joint, hinge and slide first**
+**Current step: 2.5a (built, waiting for the user to try it). Then 4.3 only if a CNC or cutting service is used. Stop point C is still open: build a real cabinet using only the output; drill the samples of joint, hinge and slide first**
 
 ## Approach
 
@@ -337,3 +337,8 @@ P2 and P3 features are planned after version 1.0, according to what the workshop
 | 2026-12-02 | A project file still holds one cabinet. "The whole project" is done by adding other project files to the plan: all share the sheets, the same file twice is two cabinets. Sheet, kerf and trim are those of the open project (first file); others are named if theirs differ. Part numbers get the piece first (2-3a) when there are several |
 | 2026-12-02 | furn cutting takes several project files, then an optional PDF file. notPlaced lists objects with piece and part. Cuts have "size" |
 | 2026-12-02 | Step 4.2 accepted by the user. The program can be used for production; a real project cut from the plan is still to be done |
+| 2026-12-02 | Step 2.5a started by the user. Recommendation of 3.1 applied: STL (binary or text) and OBJ, read without a package. STEP is not read |
+| 2026-12-02 | Every fitting has a frame: a point and three directions (docs/fitting-models.md). A model is scaled from its unit, turned in quarter turns about X, then Y, then Z, moved, and drawn in the frame. Right slides are mirrored; everything else is turned, not mirrored |
+| 2026-12-02 | Models are kept in the library only (schema 9, table models), at most one for each kind of fitting. Not in projects, because they only change the look, and not in the library export, because of their size |
+| 2026-12-02 | Library > Fitting models... is a window beside the cabinet: Apply saves to the library and shows the models at once. The view draws a model once for each frame on the graphics card (instancing); a model that cannot be read keeps the simple shape |
+| 2026-12-02 | Limits: 32 MB and 200 000 triangles for each model |

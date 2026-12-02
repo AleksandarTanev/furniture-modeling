@@ -243,6 +243,9 @@ public sealed class StandardsEditingTests : IDisposable
         public Library Load() => throw new LibraryException(error);
 
         public Library Save(WorkshopStandards standards, long expectedVersion) => throw new InvalidOperationException();
+
+        public Library SaveModels(IReadOnlyList<Furniture.Core.Fittings.FittingModel> models, long expectedVersion) =>
+            throw new InvalidOperationException();
     }
 
     [Theory]

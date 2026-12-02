@@ -34,6 +34,10 @@ public partial class CabinetView : UserControl
         nameof(Fittings), typeof(IReadOnlyList<FittingShape>), typeof(CabinetView),
         new PropertyMetadata(null, (d, _) => ((CabinetView)d).RebuildFittings()));
 
+    public static readonly DependencyProperty ModelsProperty = DependencyProperty.Register(
+        nameof(Models), typeof(IReadOnlyList<FittingModel>), typeof(CabinetView),
+        new PropertyMetadata(null, (d, _) => ((CabinetView)d).RebuildFittings()));
+
     public static readonly DependencyProperty MarksProperty = DependencyProperty.Register(
         nameof(Marks), typeof(ViewMarks), typeof(CabinetView),
         new PropertyMetadata(ViewMarks.Default, (d, _) => ((CabinetView)d).Rebuild()));
@@ -143,6 +147,13 @@ public partial class CabinetView : UserControl
     {
         get => (IReadOnlyList<FittingShape>?)GetValue(FittingsProperty);
         set => SetValue(FittingsProperty, value);
+    }
+
+    /// <summary>Models of manufacturers, drawn instead of the simple shapes of their kind of fitting.</summary>
+    public IReadOnlyList<FittingModel>? Models
+    {
+        get => (IReadOnlyList<FittingModel>?)GetValue(ModelsProperty);
+        set => SetValue(ModelsProperty, value);
     }
 
     public ViewMarks Marks
@@ -510,8 +521,38 @@ public partial class CabinetView : UserControl
     {
         Clear(FittingsGroup);
         foreach (var kind in ShownFittings.GroupBy(f => f.Kind))
-            if (PartMeshFactory.CreateFittings(kind) is { } mesh)
+        {
+            // A model is drawn once for each frame, by the graphics card. A model that cannot be read keeps the simple shape.
+            if (Models?.FirstOrDefault(m => m.Kind == kind.Key) is { } model && GeometryOf(model) is { } geometry)
+                FittingsGroup.Children.Add(new InstancingMeshGeometryModel3D
+                {
+                    Geometry = geometry,
+                    Material = _fittings[kind.Key],
+                    Instances = kind.SelectMany(f => f.Frames).Select(f => ModelMeshes.Placement(model, f)).ToList(),
+                    CullMode = SharpDX.Direct3D11.CullMode.None,
+                    IsHitTestVisible = false,
+                });
+            else if (PartMeshFactory.CreateFittings(kind) is { } mesh)
                 FittingsGroup.Children.Add(Mesh(mesh, _fittings[kind.Key]));
+        }
+    }
+
+    /// <summary>Read models, by the hash of their file. Null for a file that cannot be read.</summary>
+    private readonly Dictionary<string, HelixToolkit.SharpDX.MeshGeometry3D?> _modelGeometry = [];
+
+    private HelixToolkit.SharpDX.MeshGeometry3D? GeometryOf(FittingModel model)
+    {
+        if (_modelGeometry.TryGetValue(model.Data.Hash, out var geometry)) return geometry;
+        try
+        {
+            geometry = ModelMeshes.ToGeometry(ModelMeshes.Read(model.Data, model.Format));
+        }
+        catch (System.IO.InvalidDataException)
+        {
+            geometry = null;
+        }
+
+        return _modelGeometry[model.Data.Hash] = geometry;
     }
 
     private static MeshGeometryModel3D Mesh(HelixToolkit.SharpDX.MeshGeometry3D geometry, PhongMaterial material) =>

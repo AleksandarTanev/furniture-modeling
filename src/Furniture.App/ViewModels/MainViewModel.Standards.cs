@@ -74,6 +74,7 @@ public sealed partial class MainViewModel
         {
             _library = _libraryStore.Load();
             _isLibraryUsable = true;
+            FittingModels = _library.Models;
         }
         catch (LibraryException e)
         {
@@ -93,6 +94,35 @@ public sealed partial class MainViewModel
         if (_dialogs.EditLibrary(_library.Standards) is { } edited && edited != _library.Standards) SaveLibrary(edited);
         ShowStandards();
         ShowPart();
+    }
+
+    /// <summary>Models of manufacturers that are drawn instead of the simple shapes of fittings. Only for display.</summary>
+    [ObservableProperty]
+    private IReadOnlyList<FittingModel> _fittingModels = [];
+
+    /// <summary>Opens the window of the models of fittings, beside the cabinet.</summary>
+    [RelayCommand(CanExecute = nameof(IsLibraryUsable))]
+    private void EditModels()
+    {
+        CommitEdits();
+        if (!ReloadLibrary()) return;
+        FittingModels = _library.Models;
+        _dialogs.ShowModels(new FittingModelsViewModel(_library.Models, ApplyModels));
+    }
+
+    /// <summary>Saves the models in the library and shows them. Returns an error message, or null.</summary>
+    private string? ApplyModels(IReadOnlyList<FittingModel> models)
+    {
+        try
+        {
+            _library = _libraryStore.SaveModels(models, _library.Version);
+            FittingModels = _library.Models;
+            return null;
+        }
+        catch (LibraryException e)
+        {
+            return Text.Get("Library" + e.Error);
+        }
     }
 
     /// <summary>The rules of this project become the rules for new projects.</summary>

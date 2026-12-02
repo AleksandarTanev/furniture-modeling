@@ -1,6 +1,9 @@
 using System.Globalization;
+using System.Text.Json;
 using Furniture.Core.Cabinets;
+using Furniture.Core.Fittings;
 using Furniture.Core.Parts;
+using Furniture.Core.Sections;
 using Microsoft.Data.Sqlite;
 
 namespace Furniture.Storage;
@@ -11,7 +14,16 @@ namespace Furniture.Storage;
 /// </summary>
 /// <param name="Standards">Standards for new projects, with all materials and bands.</param>
 /// <param name="Version">Counts the changes, to notice a change by another program.</param>
-public sealed record Library(WorkshopStandards Standards, long Version);
+public sealed record Library(WorkshopStandards Standards, long Version)
+{
+    /// <summary>
+    /// Models of manufacturers, at most one for each kind of fitting. Only for display, so projects do not keep a copy.
+    /// </summary>
+    public ValueList<FittingModel> Models { get; init; } = ValueList<FittingModel>.Empty;
+
+    public static bool AreValid(IReadOnlyList<FittingModel> models) =>
+        models.All(m => m.IsValid) && models.Select(m => m.Kind).Distinct().Count() == models.Count;
+}
 
 public enum LibraryError
 {
@@ -35,6 +47,11 @@ public interface ILibraryStore
     /// <summary>Replaces the library. Fails with a conflict if it was changed since the given version.</summary>
     /// <exception cref="LibraryException">The library was not changed.</exception>
     Library Save(WorkshopStandards standards, long expectedVersion);
+
+    /// <summary>Replaces the models of fittings, and keeps the standards. Fails with a conflict like <see cref="Save"/>.</summary>
+    /// <exception cref="LibraryException">The library was not changed.</exception>
+    /// <exception cref="ArgumentException">A model is not valid, or two are for the same kind.</exception>
+    Library SaveModels(IReadOnlyList<FittingModel> models, long expectedVersion);
 }
 
 /// <summary>A library that is not kept, for tests and for when the file cannot be used.</summary>
@@ -46,8 +63,16 @@ public sealed class MemoryLibraryStore : ILibraryStore
 
     public Library Save(WorkshopStandards standards, long expectedVersion) =>
         expectedVersion == _library.Version
-            ? _library = new Library(standards, expectedVersion + 1)
+            ? _library = new Library(standards, expectedVersion + 1) { Models = _library.Models }
             : throw new LibraryException(LibraryError.Conflict);
+
+    public Library SaveModels(IReadOnlyList<FittingModel> models, long expectedVersion)
+    {
+        if (!Library.AreValid(models)) throw new ArgumentException("Invalid models", nameof(models));
+        return expectedVersion == _library.Version
+            ? _library = new Library(_library.Standards, expectedVersion + 1) { Models = new(models) }
+            : throw new LibraryException(LibraryError.Conflict);
+    }
 }
 
 /// <summary>The library in a SQLite file. Created with examples the first time.</summary>
@@ -57,7 +82,8 @@ public sealed class SqliteLibraryStore(string path) : ILibraryStore
     /// 2: the standards contain joints. 3: they contain fittings. The tables are the same, but an older program would lose them when it
     /// saves, so it must refuse the library.
     /// </summary>
-    private const int SchemaVersion = 8;
+    /// 9: models of fittings, in a table of their own.
+    private const int SchemaVersion = 9;
 
     public Library Load() => Run(connection => Read(connection, null));
 
@@ -73,6 +99,30 @@ public sealed class SqliteLibraryStore(string path) : ILibraryStore
         transaction.Commit();
         return written;
     });
+
+    public Library SaveModels(IReadOnlyList<FittingModel> models, long expectedVersion)
+    {
+        if (!Library.AreValid(models)) throw new ArgumentException("Invalid models", nameof(models));
+
+        return Run(connection =>
+        {
+            using var transaction = connection.BeginTransaction(deferred: false);
+            if (Read(connection, transaction).Version != expectedVersion) throw new LibraryException(LibraryError.Conflict);
+
+            Execute(connection, transaction, "DELETE FROM models");
+            foreach (var m in models)
+                Execute(connection, transaction, "INSERT INTO models (kind, name, format, data, settings) VALUES ($a, $b, $c, $d, $e)",
+                    m.Kind.ToString(), m.Name, m.Format.ToString(), m.Data.ToArray(), JsonSerializer.Serialize(new ModelSettings(
+                        m.Unit.ToString(), m.TurnX, m.TurnY, m.TurnZ, m.Offset.X, m.Offset.Y, m.Offset.Z)));
+            Execute(connection, transaction, "UPDATE settings SET value = $a WHERE name = 'version'",
+                (expectedVersion + 1).ToString(CultureInfo.InvariantCulture));
+            var written = Read(connection, transaction);
+            transaction.Commit();
+            return written;
+        });
+    }
+
+    private sealed record ModelSettings(string Unit, int TurnX, int TurnY, int TurnZ, decimal X, decimal Y, decimal Z);
 
     private Library Run(Func<SqliteConnection, Library> action)
     {
@@ -112,6 +162,12 @@ public sealed class SqliteLibraryStore(string path) : ILibraryStore
             Write(connection, transaction, WorkshopStandards.Default, 1);
         }
 
+        if (version < 9)
+            Execute(connection, transaction, """
+                CREATE TABLE models (
+                    kind TEXT PRIMARY KEY, name TEXT NOT NULL, format TEXT NOT NULL, data BLOB NOT NULL, settings TEXT NOT NULL);
+                """);
+
         if (version < SchemaVersion) Execute(connection, transaction, $"PRAGMA user_version = {SchemaVersion}");
 
         transaction.Commit();
@@ -140,14 +196,29 @@ public sealed class SqliteLibraryStore(string path) : ILibraryStore
         {
             Materials = new(materials), Bands = new(bands),
         };
-        return StandardsValidator.IsValid(standards)
-            ? new Library(standards, version)
+        var models = Query(c, t, "SELECT kind, name, format, data, settings FROM models ORDER BY kind", r =>
+        {
+            var settings = JsonSerializer.Deserialize<ModelSettings>(r.GetString(4)) ?? throw new InvalidDataException("Model");
+            return new FittingModel(
+                EnumOf<HardwareKind>(r.GetString(0)), r.GetString(1), EnumOf<ModelFormat>(r.GetString(2)),
+                new ModelData((byte[])r.GetValue(3)))
+            {
+                Unit = EnumOf<ModelUnit>(settings.Unit), TurnX = settings.TurnX, TurnY = settings.TurnY, TurnZ = settings.TurnZ,
+                Offset = new Point3(settings.X, settings.Y, settings.Z),
+            };
+        });
+        return StandardsValidator.IsValid(standards) && Library.AreValid(models)
+            ? new Library(standards, version) { Models = new(models) }
             : throw new InvalidDataException("Invalid library");
 
         string Setting(string name) =>
             Scalar(c, t, $"SELECT value FROM settings WHERE name = '{name}'") as string
             ?? throw new InvalidDataException("Missing setting");
     }
+
+    private static T EnumOf<T>(string name) where T : struct, Enum =>
+        Enum.TryParse<T>(name, out var value) && Enum.IsDefined(value) && !char.IsDigit(name[0])
+            ? value : throw new InvalidDataException($"Unknown {typeof(T).Name}: {name}");
 
     private static string Format(decimal value) => value.ToString(CultureInfo.InvariantCulture);
 

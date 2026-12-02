@@ -481,6 +481,9 @@ public sealed class FurnToolTests : IDisposable
         }
 
         public Library Save(WorkshopStandards standards, long expectedVersion) => throw new InvalidOperationException();
+
+        public Library SaveModels(IReadOnlyList<Furniture.Core.Fittings.FittingModel> models, long expectedVersion) =>
+            throw new InvalidOperationException();
     }
 
     [Fact]

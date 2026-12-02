@@ -21,6 +21,7 @@ For the people in the workshop who use the program. All sizes are in millimeters
 | [Overall and assembly drawing](overall-and-assembly.md) | Outside sizes, how the parts go together, clear sizes, parts and hardware | 3.3 |
 | [Labels](labels.md) | A sticky label for every part, on A4 label sheets | 3.4 |
 | [Cutting plan](cutting.md) | Parts on sheets for a panel saw: kerf, trim, grain, cut order, totals of sheets, bands and hardware, several cabinets together | 4.1, 4.2 |
+| [Models of fittings](fitting-models.md) | 3D models of manufacturers (STL, OBJ) instead of the simple shapes of fittings | 2.5a |
 | [Standards and library](standards-and-library.md) | Gaps, boards, materials, bands, your defaults | 1.7 |
 | [Files](files.md) | Saving, autosave, recovery, locks, versions | 1.3, 1.9 |
 | [Designing by prompt](furn-guide.md) | The `furn` tool | 1.9 |
