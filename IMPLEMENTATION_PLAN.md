@@ -2,7 +2,7 @@
 
 This file records the order of work and its progress. What to build, and why, is in the design document, `FurnitureProgram_Design.md`. Section numbers below refer to that document.
 
-**Current step: 1.6a (built, waiting for the user to try it). Stop point C is still open: build a real cabinet using only the output; drill the samples of joint, hinge and slide first**
+**Current step: 1.6b (not started). Stop point C is still open: build a real cabinet using only the output; drill the samples of joint, hinge and slide first**
 
 ## Approach
 
@@ -125,7 +125,7 @@ A command that is added in a later step (drilling, joints, doors, drawers, room)
 
 ### Editing tools, moved here from phase 1
 
-- [ ] **1.6a Free panels:** add a panel of any size, move it by typing or dragging, snap to faces, edges and centers. A panel stays attached to the part it was snapped to when the cabinet is resized.
+- [x] **1.6a Free panels:** add a panel of any size, move it by typing or dragging, snap to faces, edges and centers. A panel stays attached to the part it was snapped to when the cabinet is resized.
   Done when a free panel can be placed exactly without typing every coordinate.
 - [ ] **1.6b Copy, mirror, array and group** for free panels.
   Done when copies have their own permanent IDs and stay exact.
@@ -318,3 +318,4 @@ P2 and P3 features are planned after version 1.0, according to what the workshop
 | 2026-12-02 | Dragging moves a panel in the plane that faces the camera most. A side or the middle snaps to a side or middle of a part within 14 pixels; of equal choices the part nearest to the panel wins. Without a snap the position is rounded to whole mm from the body. One drag is one undo step |
 | 2026-12-02 | Free panels may overlap other parts (a warning, never refused) and get no joints or fittings. They are parts in the cut list, drawings and labels |
 | 2026-12-02 | Project file format 12 stores free panels. furn has addPanel, setPanel and removePanel, and "panels" in show |
+| 2026-12-02 | Step 1.6a accepted by the user |
