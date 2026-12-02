@@ -7,6 +7,9 @@
         WindowStartupLocation="CenterOwner">
     <DockPanel>
         <DockPanel DockPanel.Dock="Top" Margin="12,8">
+            <TextBlock Text="{r:Loc DrawingsShow}" VerticalAlignment="Center" Margin="0,0,6,0" />
+            <v:ChoiceBox AutomationProperties.AutomationId="DrawingsContent" Width="190" ItemsSource="{Binding ContentOptions}"
+                         DisplayMemberPath="Name" Choice="{Binding Content}" VerticalAlignment="Center" Margin="0,0,16,0" />
             <TextBlock Text="{r:Loc DrawingsPaper}" VerticalAlignment="Center" Margin="0,0,6,0" />
             <v:ChoiceBox AutomationProperties.AutomationId="DrawingsPaper" Width="140" ItemsSource="{Binding PaperOptions}"
                          DisplayMemberPath="Name" Choice="{Binding Paper}" VerticalAlignment="Center" />

@@ -31,14 +31,30 @@ public sealed class DrawingsTests : IDisposable
         return _dialogs.Drawings!;
     }
 
+    private static List<string> Texts(DrawingPage page) => page.Shapes.OfType<TextShape>().Select(t => t.Text).ToList();
+
     [Fact]
-    public void The_menu_opens_a_page_for_every_row_of_the_part_list()
+    public void The_menu_opens_the_overall_and_assembly_drawing_and_a_page_for_every_row_of_the_part_list()
     {
         var drawings = Open();
-        Assert.Equal(_vm.Rows.Count, drawings.Pages.Count);
-        Assert.Equal("5 drawings on 5 pages", drawings.Summary);
-        Assert.Equal("Untitled - Part drawings", drawings.Title);
+        Assert.Equal(2 + _vm.Rows.Count, drawings.Pages.Count);
+        Assert.Equal("7 pages", drawings.Summary);
+        Assert.Equal("Untitled - Drawings", drawings.Title);
         Assert.All(drawings.Pages, p => Assert.Equal((297m, 210m), (p.Width, p.Height)));
+        Assert.Contains("Overall drawing", Texts(drawings.Pages[0]));
+        Assert.Contains("Assembly drawing", Texts(drawings.Pages[1]));
+        Assert.Contains("Part 1 Side", Texts(drawings.Pages[2]));
+    }
+
+    [Fact]
+    public void Either_kind_of_drawing_can_be_shown_alone()
+    {
+        var drawings = Open();
+        drawings.Content = drawings.ContentOptions.Single(c => c.Content == DrawingContent.Cabinet);
+        Assert.Equal(2, drawings.Pages.Count);
+        drawings.Content = drawings.ContentOptions.Single(c => c.Content == DrawingContent.Parts);
+        Assert.Equal(_vm.Rows.Count, drawings.Pages.Count);
+        Assert.Contains("Page 1 of 5", Texts(drawings.Pages[0]));
     }
 
     [Fact]
@@ -59,8 +75,8 @@ public sealed class DrawingsTests : IDisposable
         Assert.True(drawings.HasSelection);
         drawings.OnlySelected = true;
         var page = Assert.Single(drawings.Pages);
-        Assert.Contains("Part 3 Shelf", page.Shapes.OfType<TextShape>().Select(t => t.Text));
-        Assert.Contains("Page 1 of 1", page.Shapes.OfType<TextShape>().Select(t => t.Text));
+        Assert.Contains("Part 3 Shelf", Texts(page));
+        Assert.Contains("Page 1 of 1", Texts(page));
     }
 
     [Fact]
@@ -116,7 +132,7 @@ public sealed class DrawingsTests : IDisposable
     public void The_window_shows_the_pages_and_follows_the_paper() => Ui.Run(vm =>
     {
         var dialogs = new FakeDialogs();
-        var drawings = new DrawingsViewModel(vm.Parts, WorkshopDefaults, "Test", null, dialogs, Furniture.Output.Pdf.DrawingFonts.Windows);
+        var drawings = new DrawingsViewModel(Cabinet(vm), "Test", null, dialogs, Furniture.Output.Pdf.DrawingFonts.Windows);
         var window = new DrawingsWindow(drawings)
         {
             Left = -5000, Top = -5000, ShowInTaskbar = false, ShowActivated = false,
@@ -127,7 +143,7 @@ public sealed class DrawingsTests : IDisposable
         try
         {
             var viewer = (System.Windows.Controls.DocumentViewer)window.FindName("Viewer");
-            Assert.Equal(5, viewer.PageCount);
+            Assert.Equal(7, viewer.PageCount);
             drawings.Paper = drawings.PaperOptions[1];
             Ui.Pump();
             Assert.Equal(DrawingPageElement.Dip(420m), ((System.Windows.Documents.FixedDocument)viewer.Document).Pages[0].Child.Width,
@@ -142,8 +158,8 @@ public sealed class DrawingsTests : IDisposable
     [Fact]
     public void A_page_is_drawn_on_the_screen() => Ui.Run(vm =>
     {
-        var page = new DrawingsViewModel(vm.Parts, WorkshopDefaults, "Test", null, new FakeDialogs(),
-            Furniture.Output.Pdf.DrawingFonts.Windows).Pages[0];
+        var page = new DrawingsViewModel(Cabinet(vm), "Test", null, new FakeDialogs(),
+            Furniture.Output.Pdf.DrawingFonts.Windows).Pages[1];
         var element = new DrawingPageElement(page);
         element.Measure(new Size(element.Width, element.Height));
         element.Arrange(new Rect(0, 0, element.Width, element.Height));
@@ -164,5 +180,7 @@ public sealed class DrawingsTests : IDisposable
         }
     });
 
-    private static Furniture.Core.Cabinets.WorkshopStandards WorkshopDefaults => Furniture.Core.Cabinets.WorkshopStandards.Default;
+    private static CabinetDrawing Cabinet(MainViewModel vm) =>
+        CabinetDrawing.From(vm.Parts, new Furniture.Core.Cabinets.CabinetParameters(800m, 720m, 560m),
+            Furniture.Core.Cabinets.WorkshopStandards.Default);
 }

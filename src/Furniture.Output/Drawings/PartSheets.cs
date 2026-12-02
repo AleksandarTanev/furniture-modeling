@@ -1,10 +1,12 @@
+using System.Globalization;
 using Furniture.Core.Drawings;
 using Furniture.Core.Parts;
 using Furniture.Output.Pdf;
+using static Furniture.Output.Drawings.SheetKit;
 
 namespace Furniture.Output.Drawings;
 
-/// <summary>What every page shows besides the part.</summary>
+/// <summary>What every page shows besides the drawing.</summary>
 /// <param name="Date">As it is printed.</param>
 public sealed record SheetInfo(string Project, PaperSize Paper, string Date);
 
@@ -16,13 +18,6 @@ public static class PartSheets
 {
     /// <summary>Scales that fit are tried from large to small.</summary>
     public static IReadOnlyList<int> Scales { get; } = [1, 2, 5, 10, 20, 25, 50, 100, 200];
-
-    private const decimal Margin = 10m;
-    private const decimal Gap = 5m;
-    private const decimal Text = 2.5m;
-    private const decimal Small = 2.2m;
-    private const decimal Title = 4.5m;
-    private const decimal Line = 1.4m;
 
     // Room around a view: dimensions and the names of the edges.
     private const decimal PadLeft = 22m;
@@ -44,17 +39,17 @@ public static class PartSheets
 
     public static Rgb BandColor { get; } = new(230, 140, 20);
 
+    /// <summary>The pages of the drawings, numbered.</summary>
     public static IReadOnlyList<DrawingPage> Layout(
+        IReadOnlyList<PartDrawing> drawings, SheetInfo info, DrawingWords words, DrawingFonts fonts) =>
+        Number(Pages(drawings, info, words, fonts).ToList(), info, words);
+
+    /// <summary>The pages without numbers, to be put together with others.</summary>
+    internal static IEnumerable<List<Shape>> Pages(
         IReadOnlyList<PartDrawing> drawings, SheetInfo info, DrawingWords words, DrawingFonts fonts)
     {
-        var pages = drawings.SelectMany(d => new Sheet(d, info, words, fonts).Pages()).ToList();
-        return pages.Select((shapes, i) =>
-        {
-            var (w, h) = Paper.Of(info.Paper);
-            shapes.Add(new TextShape(w - Margin - 2m, h - Margin - 2m, words.Format("DrawingPage", i + 1, pages.Count), Text,
-                Align: TextAlign.Right));
-            return new DrawingPage(w, h, shapes);
-        }).ToList();
+        var kit = new SheetKit(info, words, fonts);
+        return drawings.SelectMany(d => new Sheet(d, kit).Pages());
     }
 
     /// <summary>The largest standard scale at which the views fit, as 1:n, and whether they are side by side.</summary>
@@ -81,17 +76,9 @@ public static class PartSheets
         return string.Join(", ", values.Select(words.Number));
     }
 
-    /// <summary>A row of the table: a colored mark, what it is, and its positions.</summary>
-    private sealed record TableRow(Rgb? Mark, string What, string X, string Y, bool Heading = false);
-
-    private sealed class Sheet(PartDrawing drawing, SheetInfo info, DrawingWords words, DrawingFonts fonts)
+    private sealed class Sheet(PartDrawing drawing, SheetKit kit)
     {
-        private readonly decimal _pageWidth = Paper.Of(info.Paper).Width;
-        private readonly decimal _pageHeight = Paper.Of(info.Paper).Height;
-
-        private decimal ColumnWidth => info.Paper == PaperSize.A3 ? 125m : 105m;
-
-        private decimal ColumnLeft => _pageWidth - Margin - ColumnWidth;
+        private DrawingWords Words => kit.Words;
 
         public IEnumerable<List<Shape>> Pages()
         {
@@ -101,20 +88,14 @@ public static class PartSheets
             do
             {
                 var shapes = new List<Shape>();
-                Frame(shapes);
+                kit.Frame(shapes);
                 var scale = Views(shapes);
                 var y = TitleBlock(shapes, scale, continued: !first);
-                index = Table(shapes, rows, index, y);
+                index = kit.Table(shapes, rows, index, y, [0.44m, 0.25m, 0.31m]);
                 first = false;
                 yield return shapes;
             }
             while (index < rows.Count);
-        }
-
-        private void Frame(List<Shape> shapes)
-        {
-            shapes.Add(new RectShape(Margin, Margin, _pageWidth - 2 * Margin, _pageHeight - 2 * Margin, Pen.Normal));
-            shapes.Add(new LineShape(ColumnLeft - Gap / 2, Margin, ColumnLeft - Gap / 2, _pageHeight - Margin, Pen.Thin));
         }
 
         private static string Letter(int view) => ((char)('A' + view)).ToString();
@@ -123,8 +104,7 @@ public static class PartSheets
 
         private int Views(List<Shape> shapes)
         {
-            var (left, top) = (Margin + 3m, Margin + 3m);
-            var (width, height) = (ColumnLeft - Gap - left, _pageHeight - Margin - 3m - top);
+            var (left, top, width, height) = kit.DrawingArea;
             var views = drawing.Views;
             var (scale, sideBySide) = ScaleFor(views, width, height);
             var (x, y) = (left, top);
@@ -148,7 +128,7 @@ public static class PartSheets
             decimal Px(decimal x) => left + x / scale;
             decimal Py(decimal y) => bottom - y / scale;
 
-            shapes.Add(new TextShape(left, top - 8.5m, words.Format("DrawingView", letter, words.Side(view.SeenFrom)), Text, Bold: true));
+            shapes.Add(new TextShape(left, top - 8.5m, Words.Format("DrawingView", letter, Words.Side(view.SeenFrom)), Text, Bold: true));
 
             foreach (var groove in view.Grooves)
                 shapes.Add(new RectShape(Px(groove.X), Py(groove.Y + groove.Height), groove.Width / scale, groove.Height / scale,
@@ -158,10 +138,11 @@ public static class PartSheets
 
             // Bands: a thick line just inside the edge.
             const decimal band = 0.8m;
-            if (view.Bands.Left is not null) shapes.Add(new LineShape(left + band / 2, top, left + band / 2, bottom, new(band, BandColor)));
-            if (view.Bands.Right is not null) shapes.Add(new LineShape(right - band / 2, top, right - band / 2, bottom, new(band, BandColor)));
-            if (view.Bands.Bottom is not null) shapes.Add(new LineShape(left, bottom - band / 2, right, bottom - band / 2, new(band, BandColor)));
-            if (view.Bands.Top is not null) shapes.Add(new LineShape(left, top + band / 2, right, top + band / 2, new(band, BandColor)));
+            var bandPen = new Pen(band, BandColor);
+            if (view.Bands.Left is not null) shapes.Add(new LineShape(left + band / 2, top, left + band / 2, bottom, bandPen));
+            if (view.Bands.Right is not null) shapes.Add(new LineShape(right - band / 2, top, right - band / 2, bottom, bandPen));
+            if (view.Bands.Bottom is not null) shapes.Add(new LineShape(left, bottom - band / 2, right, bottom - band / 2, bandPen));
+            if (view.Bands.Top is not null) shapes.Add(new LineShape(left, top + band / 2, right, top + band / 2, bandPen));
 
             Grain(shapes, view, left, top, w, h);
 
@@ -215,7 +196,7 @@ public static class PartSheets
                     shapes.Add(new LineShape(tip, cy, tip + dir * head, cy + head * 0.6m, pen));
                 }
 
-                shapes.Add(new TextShape(cx, cy - 1m, words.Word("DrawingGrainArrow"), Small, Align: TextAlign.Center, Color: Rgb.Gray(120)));
+                shapes.Add(new TextShape(cx, cy - 1m, Words.Word("DrawingGrainArrow"), Small, Align: TextAlign.Center, Color: Rgb.Gray(120)));
             }
             else
             {
@@ -226,7 +207,7 @@ public static class PartSheets
                     shapes.Add(new LineShape(cx, tip, cx + head * 0.6m, tip + dir * head, pen));
                 }
 
-                shapes.Add(new TextShape(cx - 1m, cy, words.Word("DrawingGrainArrow"), Small, Align: TextAlign.Center, Upward: true,
+                shapes.Add(new TextShape(cx - 1m, cy, Words.Word("DrawingGrainArrow"), Small, Align: TextAlign.Center, Upward: true,
                     Color: Rgb.Gray(120)));
             }
         }
@@ -238,8 +219,7 @@ public static class PartSheets
         private void Ordinates(List<Shape> shapes, FaceView view, decimal left, decimal bottom, int scale)
         {
             var xs = view.Holes.Select(h => h.X)
-                .Concat(view.Grooves.Where(g => !g.Horizontal).SelectMany(g => new[] { g.X, g.X + g.Width }))
-                .Concat(view.Grooves.Where(g => g.Horizontal).SelectMany(g => new[] { g.X, g.X + g.Width }))
+                .Concat(view.Grooves.SelectMany(g => new[] { g.X, g.X + g.Width }))
                 .Concat(view.EdgeHoles.Where(e => e.Edge is ViewEdge.Bottom or ViewEdge.Top).Select(e => e.Along))
                 .Where(x => x > 0m && x < view.Width).Distinct().Order().ToList();
             var ys = view.Holes.Select(h => h.Y)
@@ -255,7 +235,7 @@ public static class PartSheets
                 if (px - last < room) continue;
                 last = px;
                 shapes.Add(new LineShape(px, bottom, px, bottom + 1.2m, Pen.Thin));
-                shapes.Add(new TextShape(px + Small * 0.35m, bottom + 1.6m, words.Number(x), Small, Align: TextAlign.Right, Upward: true));
+                shapes.Add(new TextShape(px + Small * 0.35m, bottom + 1.6m, Words.Number(x), Small, Align: TextAlign.Right, Upward: true));
             }
 
             last = null;
@@ -265,7 +245,7 @@ public static class PartSheets
                 if (last - py < room) continue;
                 last = py;
                 shapes.Add(new LineShape(left - 1.2m, py, left, py, Pen.Thin));
-                shapes.Add(new TextShape(left - 1.6m, py + Small * 0.35m, words.Number(y), Small, Align: TextAlign.Right));
+                shapes.Add(new TextShape(left - 1.6m, py + Small * 0.35m, Words.Number(y), Small, Align: TextAlign.Right));
             }
         }
 
@@ -273,33 +253,20 @@ public static class PartSheets
         private void Overall(List<Shape> shapes, FaceView view, decimal left, decimal top, decimal right, decimal bottom)
         {
             var below = bottom + 12m;
-            shapes.Add(new LineShape(left, below, right, below, Pen.Thin));
             shapes.Add(new LineShape(left, bottom + 1.5m, left, below + 1.5m, Pen.Thin));
             shapes.Add(new LineShape(right, bottom + 1.5m, right, below + 1.5m, Pen.Thin));
-            Ticks(shapes, left, below, right, below);
-            shapes.Add(new TextShape((left + right) / 2, below - 0.7m, words.Number(view.Width), Text, Bold: true, Align: TextAlign.Center));
+            kit.Dimension(shapes, left, below, right, below, view.Width, bold: true);
 
             var beside = left - 12m;
-            shapes.Add(new LineShape(beside, top, beside, bottom, Pen.Thin));
             shapes.Add(new LineShape(left - 1.5m, top, beside - 1.5m, top, Pen.Thin));
             shapes.Add(new LineShape(left - 1.5m, bottom, beside - 1.5m, bottom, Pen.Thin));
-            Ticks(shapes, beside, top, beside, bottom);
-            shapes.Add(new TextShape(beside - 0.7m, (top + bottom) / 2, words.Number(view.Height), Text, Bold: true,
-                Align: TextAlign.Center, Upward: true));
-        }
-
-        /// <summary>Oblique ticks at both ends of a dimension line.</summary>
-        private static void Ticks(List<Shape> shapes, decimal x1, decimal y1, decimal x2, decimal y2)
-        {
-            const decimal t = 0.9m;
-            var pen = new Pen(0.3m, Rgb.Black);
-            foreach (var (x, y) in new[] { (x1, y1), (x2, y2) }) shapes.Add(new LineShape(x - t, y + t, x + t, y - t, pen));
+            kit.Dimension(shapes, beside, top, beside, bottom, view.Height, bold: true);
         }
 
         /// <summary>The side of the cabinet at each edge, with its band.</summary>
         private void EdgeNames(List<Shape> shapes, FaceView view, decimal left, decimal top, decimal right, decimal bottom)
         {
-            string Name(ViewEdge edge) => words.Side(view.Sides[edge]).ToUpperInvariant()
+            string Name(ViewEdge edge) => Words.Side(view.Sides[edge]).ToUpperInvariant()
                 + (view.Bands[edge] is { } band ? " — " + band.Name : "");
             var center = (left + right) / 2;
             var middle = (top + bottom) / 2;
@@ -315,115 +282,40 @@ public static class PartSheets
         /// <summary>Returns where the table begins.</summary>
         private decimal TitleBlock(List<Shape> shapes, int scale, bool continued)
         {
-            var (x, width) = (ColumnLeft, ColumnWidth);
-            var y = Margin + 3m + Title;
-            var heading = words.Format("DrawingPart", drawing.Label) + " " + words.PartName(drawing)
-                + (continued ? " " + words.Word("DrawingContinued") : "");
-            foreach (var line in Wrap(heading, width, Title, bold: true))
-            {
-                shapes.Add(new TextShape(x, y, line, Title, Bold: true));
-                y += Title * Line;
-            }
+            var y = kit.Heading(shapes, Words.Format("DrawingPart", drawing.Label) + " " + Words.PartName(drawing)
+                + (continued ? " " + Words.Word("DrawingContinued") : ""));
 
             var view = drawing.Views[0];
             var bands = Enum.GetValues<ViewEdge>().Where(e => view.Bands[e] is not null)
-                .Select(e => $"{words.Side(view.Sides[e])}: {view.Bands[e]!.Name} ({words.Number(view.Bands[e]!.Thickness)})")
+                .Select(e => $"{Words.Side(view.Sides[e])}: {view.Bands[e]!.Name} ({Words.Number(view.Bands[e]!.Thickness)})")
                 .ToList();
-            var fields = new (string Key, string Value)[]
-            {
-                ("DrawingProject", info.Project),
-                ("DrawingQuantity", drawing.Quantity.ToString(System.Globalization.CultureInfo.CurrentCulture)),
-                ("DrawingIds", string.Join(", ", drawing.Parts.Select(p => p.Value.ToString("N")[..8]))),
-                ("DrawingMaterial", $"{drawing.Material.Name}, {words.Number(drawing.Material.Thickness)}"),
-                ("DrawingFinished", Size(drawing.Finished)),
-                ("DrawingCut", Size(drawing.Cut)),
-                ("DrawingGrain", words.Grain(drawing.Grain)),
-                ("DrawingBands", bands.Count == 0 ? words.Word("DrawingNoBands") : string.Join("; ", bands)),
-                ("DrawingScale", "1:" + scale.ToString(System.Globalization.CultureInfo.InvariantCulture) + "   " + info.Paper),
-                ("DrawingDate", info.Date),
-            };
-
-            y += 1m;
-            const decimal label = 27m;
-            foreach (var (key, value) in fields)
-            {
-                shapes.Add(new TextShape(x, y, words.Word(key), Text, Color: Rgb.Gray(90)));
-                var bold = key is "DrawingFinished" or "DrawingCut" or "DrawingQuantity";
-                foreach (var line in Wrap(value, width - label, Text, bold))
-                {
-                    shapes.Add(new TextShape(x + label, y, line, Text, Bold: bold));
-                    y += Text * Line;
-                }
-            }
-
-            y += 0.5m;
-            foreach (var line in Wrap(words.Word("DrawingNote"), width, Small, bold: false))
-            {
-                shapes.Add(new TextShape(x, y, line, Small, Color: Rgb.Gray(60)));
-                y += Small * Line;
-            }
-
-            shapes.Add(new LineShape(x, y, x + width, y, Pen.Thin));
-            return y + 2m + Text;
+            y = kit.Fields(shapes, y,
+            [
+                (Words.Word("DrawingProject"), kit.Info.Project, false),
+                (Words.Word("DrawingQuantity"), drawing.Quantity.ToString(CultureInfo.CurrentCulture), true),
+                (Words.Word("DrawingIds"), string.Join(", ", drawing.Parts.Select(p => p.Value.ToString("N")[..8])), false),
+                (Words.Word("DrawingMaterial"), $"{drawing.Material.Name}, {Words.Number(drawing.Material.Thickness)}", false),
+                (Words.Word("DrawingFinished"), Size(drawing.Finished), true),
+                (Words.Word("DrawingCut"), Size(drawing.Cut), true),
+                (Words.Word("DrawingGrain"), Words.Grain(drawing.Grain), false),
+                (Words.Word("DrawingBands"), bands.Count == 0 ? Words.Word("DrawingNoBands") : string.Join("; ", bands), false),
+                (Words.Word("DrawingScale"), "1:" + scale.ToString(CultureInfo.InvariantCulture) + "   " + kit.Info.Paper, false),
+                (Words.Word("DrawingDate"), kit.Info.Date, false),
+            ]);
+            return kit.Note(shapes, y, Words.Word("DrawingNote"));
         }
 
-        private string Size(PanelSize size) => words.Format("DrawingSize", words.Number(size.Length), words.Number(size.Width));
-
-        /// <summary>Writes rows from index until the page is full; returns the first row that did not fit.</summary>
-        private int Table(List<Shape> shapes, IReadOnlyList<TableRow> rows, int index, decimal y)
-        {
-            var (x, width) = (ColumnLeft, ColumnWidth);
-            var bottom = _pageHeight - Margin - 6m;
-            var (what, along) = (width * 0.44m, width * 0.25m);
-            var start = index;
-            for (; index < rows.Count; index++)
-            {
-                var row = rows[index];
-                var lines = row.Heading
-                    ? Wrap(row.What, width, Text, bold: true).Select(l => (l, "", "")).ToList()
-                    : Columns(Wrap(row.What, what - 3m, Small, false), Wrap(row.X, along - 1m, Small, false),
-                        Wrap(row.Y, width - what - along, Small, false));
-                var size = row.Heading ? Text : Small;
-                var height = lines.Count * size * Line + (row.Heading ? 1.5m : 0.4m);
-
-                // A heading needs a row after it on the same page.
-                var needed = height + (row.Heading ? Small * Line : 0m);
-                if (y + needed > bottom && index > start) break;
-
-                if (row.Heading) y += 1m;
-                if (row.Mark is { } mark) shapes.Add(new CircleShape(x + 0.9m, y - size * 0.35m, 0.9m, null, mark));
-                foreach (var (a, b, c) in lines)
-                {
-                    if (row.Heading) shapes.Add(new TextShape(x, y, a, Text, Bold: true));
-                    else
-                    {
-                        shapes.Add(new TextShape(x + 3m, y, a, Small));
-                        shapes.Add(new TextShape(x + what, y, b, Small));
-                        shapes.Add(new TextShape(x + what + along, y, c, Small));
-                    }
-
-                    y += size * Line;
-                }
-
-                y += row.Heading ? 0.5m : 0.4m;
-            }
-
-            return index;
-        }
-
-        private static List<(string, string, string)> Columns(List<string> a, List<string> b, List<string> c) =>
-            Enumerable.Range(0, Math.Max(a.Count, Math.Max(b.Count, c.Count)))
-                .Select(i => (i < a.Count ? a[i] : "", i < b.Count ? b[i] : "", i < c.Count ? c[i] : "")).ToList();
+        private string Size(PanelSize size) => Words.Format("DrawingSize", Words.Number(size.Length), Words.Number(size.Width));
 
         /// <summary>The table: for each view its holes, grooves and the holes in the edges.</summary>
-        private List<TableRow> Rows()
+        private List<TableLine> Rows()
         {
-            var rows = new List<TableRow>();
+            var rows = new List<TableLine>();
             for (var i = 0; i < drawing.Views.Count; i++)
             {
                 var view = drawing.Views[i];
-                rows.Add(new TableRow(null, words.Format("DrawingMeasured", Letter(i), words.Side(view.Sides.Left),
-                    words.Side(view.Sides.Bottom)), "", "", Heading: true));
+                rows.Add(new TableLine([Words.Format("DrawingMeasured", Letter(i), Words.Side(view.Sides.Left),
+                    Words.Side(view.Sides.Bottom))], Heading: true));
 
                 foreach (var group in view.Holes.GroupBy(h => (h.Purpose, h.Diameter, h.Depth)).OrderBy(g => g.Key.Purpose))
                 {
@@ -432,68 +324,45 @@ public static class PartSheets
                         .GroupBy(c => string.Join(";", c.Ys), c => c)
                         .Select(g => (Xs: g.Select(c => c.X).Order().ToList(), g.First().Ys));
                     foreach (var (xs, ys) in columns)
-                        rows.Add(new TableRow(ColorOf(group.Key.Purpose),
-                            $"{xs.Count * ys.Count}× {HoleText(group.Key.Diameter, group.Key.Depth)} {words.Purpose(group.Key.Purpose)}",
-                            "x " + ListOf(xs, words), "y " + ListOf(ys, words)));
+                        rows.Add(new TableLine(
+                        [
+                            $"{xs.Count * ys.Count}× {HoleText(group.Key.Diameter, group.Key.Depth)} {Words.Purpose(group.Key.Purpose)}",
+                            "x " + ListOf(xs, Words), "y " + ListOf(ys, Words),
+                        ], ColorOf(group.Key.Purpose)));
                 }
 
                 foreach (var g in view.Grooves)
-                    rows.Add(new TableRow(Rgb.Gray(150),
-                        words.Format(g.IsRebate ? "DrawingRebate" : "DrawingGroove", words.Number(g.Horizontal ? g.Height : g.Width),
-                            words.Number(g.Depth)),
-                        "x " + words.Format("DrawingRange", words.Number(g.X), words.Number(g.X + g.Width)),
-                        "y " + words.Format("DrawingRange", words.Number(g.Y), words.Number(g.Y + g.Height))));
+                    rows.Add(new TableLine(
+                    [
+                        Words.Format(g.IsRebate ? "DrawingRebate" : "DrawingGroove", Words.Number(g.Horizontal ? g.Height : g.Width),
+                            Words.Number(g.Depth)),
+                        "x " + Words.Format("DrawingRange", Words.Number(g.X), Words.Number(g.X + g.Width)),
+                        "y " + Words.Format("DrawingRange", Words.Number(g.Y), Words.Number(g.Y + g.Height)),
+                    ], Rgb.Gray(150)));
 
                 foreach (var group in view.EdgeHoles.GroupBy(h => (h.Edge, h.FromFace, h.Purpose, h.Diameter, h.Depth))
                     .OrderBy(g => g.Key.Edge).ThenBy(g => g.Key.Purpose))
                 {
-                    var along = ListOf(group.Select(h => h.Along).Order().ToList(), words);
-                    var across = words.Format("DrawingFromFace", words.Number(group.Key.FromFace));
+                    var along = ListOf(group.Select(h => h.Along).Order().ToList(), Words);
+                    var across = Words.Format("DrawingFromFace", Words.Number(group.Key.FromFace));
                     var horizontal = group.Key.Edge is ViewEdge.Bottom or ViewEdge.Top;
-                    rows.Add(new TableRow(ColorOf(group.Key.Purpose),
-                        $"{group.Count()}× {HoleText(group.Key.Diameter, group.Key.Depth)} {words.Purpose(group.Key.Purpose)}, "
-                        + words.Format("DrawingInEdge", words.Side(view.Sides[group.Key.Edge])),
-                        horizontal ? "x " + along : across, horizontal ? across : "y " + along));
+                    rows.Add(new TableLine(
+                    [
+                        $"{group.Count()}× {HoleText(group.Key.Diameter, group.Key.Depth)} {Words.Purpose(group.Key.Purpose)}, "
+                            + Words.Format("DrawingInEdge", Words.Side(view.Sides[group.Key.Edge])),
+                        horizontal ? "x " + along : across, horizontal ? across : "y " + along,
+                    ], ColorOf(group.Key.Purpose)));
                 }
 
                 if (view.Holes.Count == 0 && view.Grooves.Count == 0 && view.EdgeHoles.Count == 0)
-                    rows.Add(new TableRow(null, words.Word("DrawingNothing"), "", ""));
+                    rows.Add(new TableLine([Words.Word("DrawingNothing"), "", ""]));
             }
 
             return rows;
         }
 
         private string HoleText(decimal diameter, decimal? depth) => depth is { } d
-            ? words.Format("DrawingHole", words.Number(diameter), words.Number(d))
-            : words.Format("DrawingHoleThrough", words.Number(diameter));
-
-        /// <summary>Breaks a text into lines at spaces; a word longer than a line is broken anywhere.</summary>
-        private List<string> Wrap(string text, decimal width, decimal size, bool bold)
-        {
-            var lines = new List<string>();
-            var line = "";
-            foreach (var word in text.Split(' ', StringSplitOptions.RemoveEmptyEntries))
-            {
-                var candidate = line.Length == 0 ? word : line + " " + word;
-                if (fonts.Width(candidate, size, bold) <= width)
-                {
-                    line = candidate;
-                    continue;
-                }
-
-                if (line.Length > 0) lines.Add(line);
-                line = word;
-                while (line.Length > 1 && fonts.Width(line, size, bold) > width)
-                {
-                    var fit = line.Length - 1;
-                    while (fit > 1 && fonts.Width(line[..fit], size, bold) > width) fit--;
-                    lines.Add(line[..fit]);
-                    line = line[fit..];
-                }
-            }
-
-            if (line.Length > 0 || lines.Count == 0) lines.Add(line);
-            return lines;
-        }
+            ? Words.Format("DrawingHole", Words.Number(diameter), Words.Number(d))
+            : Words.Format("DrawingHoleThrough", Words.Number(diameter));
     }
 }

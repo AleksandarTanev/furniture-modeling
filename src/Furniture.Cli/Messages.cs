@@ -116,11 +116,13 @@ public static class Messages
           furn export <file.furn> --format xlsx <out.xlsx>
                                                       Writes the cut list as an Excel file, with a sheet for each table.
                                                       An existing file is never replaced.
-          furn drawings <file.furn> <out.pdf> [--paper a4|a3]
-                                                      Writes a drawing of every part as PDF, landscape, A4 if not given:
-                                                      sizes, grain, bands, and every hole and groove with its position.
-                                                      Parts of one row of the part list that are drilled differently get
-                                                      a drawing each (3a, 3b). An existing file is never replaced.
+          furn drawings <file.furn> <out.pdf> [--paper a4|a3] [--only cabinet|parts]
+                                                      Writes drawings as PDF, landscape, A4 if not given: the overall
+                                                      drawing (outside sizes), the assembly drawing (part numbers, clear
+                                                      sizes, parts and hardware), then a drawing of every part (sizes,
+                                                      grain, bands, every hole and groove). Parts of one row of the part
+                                                      list that are drilled differently get a drawing each (3a, 3b).
+                                                      --only writes one kind. An existing file is never replaced.
 
         RESULT
           JSON on standard output, except help and CSV. {"ok": true, ...} and exit code 0, or

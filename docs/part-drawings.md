@@ -4,7 +4,7 @@ A page for every part: its sizes, grain, edge bands, and every hole and groove w
 
 ## Use
 
-1. **File > Part drawings...** opens a window with all pages. The project does not change.
+1. **File > Drawings...** opens a window with all pages: first the [overall and assembly drawing](overall-and-assembly.md), then the part drawings. **Show** chooses one kind. The project does not change.
 2. Choose the **Paper**: A4 or A3, always landscape. A3 gives a larger scale.
 3. **Only the selected part** shows the drawing of the part that is selected in the program, for example to make it again.
 4. **Save as PDF...** or **Print...** (or the print button of the viewer).
@@ -69,6 +69,6 @@ A table that does not fit continues on the next page, marked **(continued)**.
 - Tall parts on A4 come out small (a 2200 mm side at 1:20). Use A3 for them.
 - The views are not turned to fill the page: up is always up in the cabinet.
 - The grain arrow may lie over a hole in the middle of a part.
-- Overall and assembly drawings come with step 3.3, labels with step 3.4.
+- Labels come with step 3.4.
 
-By prompt: `furn drawings <file.furn> <out.pdf> [--paper a4|a3]`, see [Designing by prompt](furn-guide.md).
+By prompt: `furn drawings <file.furn> <out.pdf> [--paper a4|a3] [--only parts]`, see [Designing by prompt](furn-guide.md).

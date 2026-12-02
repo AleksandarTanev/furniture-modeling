@@ -3,8 +3,6 @@ using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Furniture.App.Resources;
-using Furniture.Core.Cabinets;
-using Furniture.Core.Drawings;
 using Furniture.Core.Parts;
 using Furniture.Output.Drawings;
 using Furniture.Output.Pdf;
@@ -13,13 +11,15 @@ namespace Furniture.App.ViewModels;
 
 public sealed record PaperOption(string Name, PaperSize Size);
 
+public sealed record ContentOption(string Name, DrawingContent Content);
+
 /// <summary>
 /// The part drawings of the cabinet as it was when the window opened: pages to look at, print and save as PDF.
 /// Nothing here changes the project.
 /// </summary>
 public sealed partial class DrawingsViewModel : ObservableObject
 {
-    private readonly IReadOnlyList<PartDrawing> _drawings;
+    private readonly CabinetDrawing _cabinet;
     private readonly PartId? _selected;
     private readonly IDialogs _dialogs;
     private readonly DrawingFonts _fonts;
@@ -34,18 +34,36 @@ public sealed partial class DrawingsViewModel : ObservableObject
     [ObservableProperty]
     private string _notice = "";
 
-    public DrawingsViewModel(
-        IReadOnlyList<Part> parts, WorkshopStandards standards, string projectName, PartId? selected, IDialogs dialogs,
-        DrawingFonts fonts)
+    public DrawingsViewModel(CabinetDrawing cabinet, string projectName, PartId? selected, IDialogs dialogs, DrawingFonts fonts)
     {
-        _drawings = PartDrawings.From(parts, standards);
+        _cabinet = cabinet;
         ProjectName = projectName;
-        _selected = selected is { } id && parts.Any(p => p.Id == id) ? id : null;
+        _selected = selected is { } id && cabinet.Parts.Any(p => p.Id == id) ? id : null;
         _dialogs = dialogs;
         _fonts = fonts;
         _paper = PaperOptions[0];
+        _content = ContentOptions[0];
         Update();
     }
+
+    public IReadOnlyList<ContentOption> ContentOptions { get; } =
+    [
+        new(Text.Get("DrawingsAll"), DrawingContent.All), new(Text.Get("DrawingsCabinet"), DrawingContent.Cabinet),
+        new(Text.Get("DrawingsParts"), DrawingContent.Parts),
+    ];
+
+    /// <summary>Which drawings are shown. Only the selected part shows its part drawing alone.</summary>
+    public ContentOption Content
+    {
+        get => _content;
+        set
+        {
+            if (value is null || !SetProperty(ref _content, value)) return;
+            Update();
+        }
+    }
+
+    private ContentOption _content;
 
     public string ProjectName { get; }
 
@@ -87,14 +105,17 @@ public sealed partial class DrawingsViewModel : ObservableObject
         s => Text.Get("Side" + s).ToLower(CultureInfo.CurrentCulture),
         p => Text.Get("Purpose" + p),
         g => Text.Get("Grain" + g),
-        MainViewModel.Format);
+        MainViewModel.Format,
+        h => Text.Get("Hardware" + h.Kind) + (h.Length is { } length ? " " + MainViewModel.Format(length) : ""));
 
     private void Update()
     {
-        var drawings = _onlySelected ? _drawings.Where(d => d.Parts.Contains(_selected!.Value)).ToList() : _drawings;
-        var date = _created.LocalDateTime.ToString("d", CultureInfo.CurrentCulture);
-        Pages = PartSheets.Layout(drawings, new SheetInfo(ProjectName, _paper.Size, date), Words, _fonts);
-        Summary = string.Format(CultureInfo.CurrentCulture, Text.Get("DrawingsCount"), drawings.Count, Pages.Count);
+        var info = new SheetInfo(ProjectName, _paper.Size, _created.LocalDateTime.ToString("d", CultureInfo.CurrentCulture));
+        Pages = _onlySelected
+            ? DrawingSet.Layout(_cabinet, DrawingContent.Parts, info, Words, _fonts,
+                _cabinet.Drawings.Where(d => d.Parts.Contains(_selected!.Value)).ToList())
+            : DrawingSet.Layout(_cabinet, _content.Content, info, Words, _fonts);
+        Summary = string.Format(CultureInfo.CurrentCulture, Text.Get("DrawingsCount"), Pages.Count);
     }
 
     [RelayCommand]

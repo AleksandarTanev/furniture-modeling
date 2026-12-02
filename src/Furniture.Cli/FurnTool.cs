@@ -55,12 +55,8 @@ public sealed class FurnTool(TextWriter output, TextReader input, ILibraryStore 
                     return ExportCsv(file);
                 case ["export", var file, "--format", "xlsx", var target]:
                     return ExportXlsx(file, target);
-                case ["drawings", var file, var target]:
-                    return Drawings(file, target, PaperSize.A4);
-                case ["drawings", var file, var target, "--paper", "a4"]:
-                    return Drawings(file, target, PaperSize.A4);
-                case ["drawings", var file, var target, "--paper", "a3"]:
-                    return Drawings(file, target, PaperSize.A3);
+                case ["drawings", var file, var target, .. var options] when DrawingOptions(options) is { } o:
+                    return Drawings(file, target, o.Paper, o.Content);
                 default:
                     return Fail(2, "usage", "Wrong usage. Run \"furn help\".", null);
             }
@@ -158,7 +154,28 @@ public sealed class FurnTool(TextWriter output, TextReader input, ILibraryStore 
         return Write(new JsonObject { ["ok"] = true, ["file"] = Path.GetFullPath(target) });
     }
 
-    private int Drawings(string file, string target, PaperSize paper)
+    /// <summary>--paper a4|a3 and --only cabinet|parts, each at most once, or null.</summary>
+    private static (PaperSize Paper, DrawingContent Content)? DrawingOptions(string[] options)
+    {
+        var (paper, content) = (PaperSize.A4, DrawingContent.All);
+        var seen = new HashSet<string>();
+        for (var i = 0; i < options.Length; i += 2)
+        {
+            if (i + 1 >= options.Length || !seen.Add(options[i])) return null;
+            switch (options[i], options[i + 1])
+            {
+                case ("--paper", "a4"): paper = PaperSize.A4; break;
+                case ("--paper", "a3"): paper = PaperSize.A3; break;
+                case ("--only", "cabinet"): content = DrawingContent.Cabinet; break;
+                case ("--only", "parts"): content = DrawingContent.Parts; break;
+                default: return null;
+            }
+        }
+
+        return (paper, content);
+    }
+
+    private int Drawings(string file, string target, PaperSize paper, DrawingContent content)
     {
         if (!target.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase))
             throw new ToolException("badName", "The PDF file must end with .pdf.");
@@ -167,15 +184,16 @@ public sealed class FurnTool(TextWriter output, TextReader input, ILibraryStore 
         var document = Load(file).ToDocument();
         var fonts = DrawingFonts.Windows;
         var now = DateTimeOffset.Now;
-        var drawings = PartDrawings.From(document.Parts, document.Standards);
-        var pages = PartSheets.Layout(drawings,
+        var cabinet = CabinetDrawing.From(document.Parts, document.Parameters, document.Standards);
+        var pages = DrawingSet.Layout(cabinet, content,
             new SheetInfo(Path.GetFileNameWithoutExtension(file), paper, now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)),
             DrawingWords.English, fonts);
         using (var stream = File.Create(target))
             PdfWriter.Write(stream, pages, fonts, Path.GetFileNameWithoutExtension(file), now);
         return Write(new JsonObject
         {
-            ["ok"] = true, ["file"] = Path.GetFullPath(target), ["drawings"] = drawings.Count, ["pages"] = pages.Count,
+            ["ok"] = true, ["file"] = Path.GetFullPath(target),
+            ["partDrawings"] = content == DrawingContent.Cabinet ? 0 : cabinet.Drawings.Count, ["pages"] = pages.Count,
         });
     }
 

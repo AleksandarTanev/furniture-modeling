@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using Furniture.App.Resources;
 using Furniture.Core.Cabinets;
 using Furniture.Output;
+using Furniture.Output.Drawings;
 
 namespace Furniture.App.ViewModels;
 
@@ -57,7 +58,8 @@ public sealed partial class MainViewModel
         try
         {
             _dialogs.ShowDrawings(new DrawingsViewModel(
-                _document.Parts, _document.Standards, ProjectName, SelectedPartId, _dialogs, Fonts()));
+                CabinetDrawing.From(_document.Parts, _document.Parameters, _document.Standards), ProjectName, SelectedPartId,
+                _dialogs, Fonts()));
         }
         catch (Exception e) when (e is IOException or InvalidDataException)
         {

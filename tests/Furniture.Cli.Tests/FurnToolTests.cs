@@ -574,7 +574,11 @@ public sealed class FurnToolTests : IDisposable
         New();
         var target = Path.Combine(_folder, "drawings.pdf");
         var result = Ok("", "drawings", FilePath, target);
-        Assert.Equal((target, 5, 5), ((string)result["file"]!, (int)result["drawings"]!, (int)result["pages"]!));
+        Assert.Equal((target, 5, 7), ((string)result["file"]!, (int)result["partDrawings"]!, (int)result["pages"]!));
+        Assert.Equal(2, (int)Ok("", "drawings", FilePath, Path.Combine(_folder, "cabinet.pdf"), "--only", "cabinet")["pages"]!);
+        Assert.Equal(5, (int)Ok("", "drawings", FilePath, Path.Combine(_folder, "parts.pdf"), "--only", "parts", "--paper", "a4")["pages"]!);
+        Assert.Equal(2, Run("", "drawings", FilePath, Path.Combine(_folder, "d.pdf"), "--only", "all").Code);
+        Assert.Equal(2, Run("", "drawings", FilePath, Path.Combine(_folder, "e.pdf"), "--paper", "a3", "--paper", "a4").Code);
         Assert.StartsWith("%PDF-1.7", File.ReadAllText(target, System.Text.Encoding.Latin1));
         Assert.Equal("fileExists", (string)Fails("", "drawings", FilePath, target)["code"]!);
         Assert.Equal("badName", (string)Fails("", "drawings", FilePath, Path.Combine(_folder, "drawings.txt"))["code"]!);

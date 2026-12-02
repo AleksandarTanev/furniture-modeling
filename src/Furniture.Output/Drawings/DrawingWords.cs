@@ -1,5 +1,6 @@
 using System.Globalization;
 using Furniture.Core.Drawings;
+using Furniture.Core.Fittings;
 using Furniture.Core.Parts;
 
 namespace Furniture.Output.Drawings;
@@ -11,9 +12,11 @@ namespace Furniture.Output.Drawings;
 /// <param name="Purpose">What a hole is for, in lower case.</param>
 /// <param name="Grain">The direction of the grain.</param>
 /// <param name="Number">A size.</param>
+/// <param name="Hardware">A fitting to buy, with its length if it has one.</param>
 public sealed record DrawingWords(
     Func<string, string> Word, Func<PartDrawing, string> PartName, Func<CabinetSide, string> Side,
-    Func<HolePurpose, string> Purpose, Func<GrainDirection, string> Grain, Func<decimal, string> Number)
+    Func<HolePurpose, string> Purpose, Func<GrainDirection, string> Grain, Func<decimal, string> Number,
+    Func<HardwareItem, string> Hardware)
 {
     /// <summary>The keys of <see cref="Word"/>, in English.</summary>
     public static IReadOnlyDictionary<string, string> EnglishWords { get; } = new Dictionary<string, string>
@@ -46,6 +49,42 @@ public sealed record DrawingWords(
         ["DrawingEvery"] = "{0} to {1}, every {2}",
         ["DrawingGrainArrow"] = "grain",
         ["DrawingSize"] = "{0} × {1}",
+        ["DrawingOverall"] = "Overall drawing",
+        ["DrawingAssembly"] = "Assembly drawing",
+        ["DrawingFromFront"] = "Seen from the front",
+        ["DrawingFromRight"] = "Seen from the right, front at the left",
+        ["DrawingFromTop"] = "Seen from above, front at the bottom",
+        ["DrawingWithoutFronts"] = "Seen from the front, without doors and drawer fronts",
+        ["DrawingWithoutRight"] = "Seen from the right, without the right side",
+        ["DrawingOutside"] = "Outside",
+        ["DrawingBody"] = "Body",
+        ["DrawingBase"] = "Base",
+        ["DrawingWhd"] = "{0} × {1} × {2}",
+        ["DrawingHigh"] = "{0} high",
+        ["DrawingOverallNote"] = "Sizes in mm: width × height × depth. Outside includes doors, back and base. The dashed lines on a door meet at the side of its hinges.",
+        ["DrawingAssemblyNote"] = "Numbers in circles are those of the part drawings, which show the drilling of each part. Clear heights are given inside each column, widths below.",
+        ["DrawingParts"] = "Parts",
+        ["DrawingHardware"] = "Hardware",
+        ["DrawingColumnNumber"] = "No.",
+        ["DrawingColumnPart"] = "Part",
+        ["DrawingColumnQuantity"] = "Qty",
+        ["DrawingColumnSize"] = "Size",
+        ["DrawingColumnMaterial"] = "Material",
+    };
+
+    /// <summary>The names of fittings, in English.</summary>
+    public static IReadOnlyDictionary<HardwareKind, string> EnglishHardware { get; } = new Dictionary<HardwareKind, string>
+    {
+        [HardwareKind.Dowel] = "dowel",
+        [HardwareKind.Confirmat] = "confirmat screw",
+        [HardwareKind.Cam] = "cam with bolt",
+        [HardwareKind.ShelfPin] = "shelf pin",
+        [HardwareKind.Leg] = "leg",
+        [HardwareKind.HingeFull] = "hinge for a door in front of a side",
+        [HardwareKind.HingeHalf] = "hinge for a door in front of half a divider",
+        [HardwareKind.HingeInset] = "hinge for an inset door",
+        [HardwareKind.Slides] = "pair of slides",
+        [HardwareKind.FrontScrew] = "screw for a drawer front",
     };
 
     public static DrawingWords English { get; } = new(
@@ -72,7 +111,8 @@ public sealed record DrawingWords(
             GrainDirection.AlongWidth => "along the width",
             _ => "any direction",
         },
-        n => n.ToString("0.##", CultureInfo.InvariantCulture));
+        n => n.ToString("0.##", CultureInfo.InvariantCulture),
+        h => EnglishHardware[h.Kind] + (h.Length is { } l ? " " + l.ToString("0.##", CultureInfo.InvariantCulture) : ""));
 
     public string Format(string key, params object[] values) =>
         string.Format(CultureInfo.CurrentCulture, Word(key), values);

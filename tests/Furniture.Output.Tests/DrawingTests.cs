@@ -211,4 +211,70 @@ public class DrawingTests
                     Assert.InRange(y, 0m, page.Height);
                 }
     }
+
+    // ---- Overall and assembly ----
+
+    private static IReadOnlyList<DrawingPage> CabinetPages(CabinetDocument document) =>
+        CabinetSheets.Layout(CabinetDrawing.From(document.Parts, document.Parameters, document.Standards),
+            new SheetInfo("Kitchen", PaperSize.A4, "2026-12-02"), DrawingWords.English, Fonts);
+
+    // Each view needs 32 mm beside it and 30 mm above and below it. Front 800 × 720 and side 581 × 720 next to each other,
+    // top 800 × 581 below: at 1:10 they are 80 + 32 + 58.1 + 32 = 202.1 wide; at 1:20 133.05 wide and
+    // 36 + 30 + 29.05 + 30 = 125.05 high.
+    [Fact]
+    public void The_views_of_the_cabinet_get_the_largest_scale_that_fits() =>
+        Assert.Equal(20, CabinetSheets.ScaleFor([[(800m, 720m), (581m, 720m)], [(800m, 581m)]], 164m, 184m));
+
+    [Fact]
+    public void The_overall_drawing_gives_the_outside_and_the_body()
+    {
+        // Doors 18 in front and back 3 behind: 560 + 21 = 581 deep.
+        var texts = Texts(CabinetPages(Example())[0]).ToList();
+        Assert.Contains("Overall drawing", texts);
+        Assert.Contains("800 × 720 × 581", texts);
+        Assert.Contains("800 × 720 × 560", texts);
+        Assert.Contains("4", texts); // the doors, by the number of their part drawing
+        Assert.Contains("581", texts);
+        Assert.Contains("Page 1 of 2", texts);
+    }
+
+    [Fact]
+    public void A_base_adds_to_the_outside_height()
+    {
+        var document = Example();
+        Assert.Null(document.Execute(new SetStandards(document.Standards with
+        {
+            Fittings = document.Standards.Fittings with { Base = Core.Fittings.BaseType.Legs },
+        })));
+        var height = 720m + document.Standards.Fittings.BaseHeight;
+        var texts = Texts(CabinetPages(document)[0]).ToList();
+        Assert.Contains($"800 × {height} × 581", texts);
+        Assert.Contains(document.Standards.Fittings.BaseHeight.ToString(CultureInfo.InvariantCulture) + " high", texts);
+    }
+
+    [Fact]
+    public void The_assembly_drawing_has_clear_sizes_and_the_parts()
+    {
+        // 18 + 764 + 18 across, and 333 below and above the shelf (see CabinetViewTests).
+        var texts = Texts(CabinetPages(Example())[1]).ToList();
+        Assert.Contains("Assembly drawing", texts);
+        Assert.Equal(2, texts.Count(t => t == "333"));
+        Assert.Contains("764", texts);
+        Assert.Contains("720 × 560 × 18", texts);
+        Assert.Contains("796 × 716 × 3", texts);
+        Assert.Contains("Back 3", texts);
+        Assert.DoesNotContain("Hardware", texts);
+        foreach (var label in new[] { "1", "2", "3", "5" }) Assert.Contains(label, texts);
+    }
+
+    [Fact]
+    public void All_drawings_are_numbered_together()
+    {
+        var document = Example();
+        var pages = DrawingSet.Layout(CabinetDrawing.From(document.Parts, document.Parameters, document.Standards),
+            DrawingContent.All, new SheetInfo("Kitchen", PaperSize.A4, "2026-12-02"), DrawingWords.English, Fonts);
+        Assert.Equal(7, pages.Count);
+        Assert.Contains("Page 3 of 7", Texts(pages[2]));
+        Assert.Contains("Part 1 Side", Texts(pages[2]));
+    }
 }
