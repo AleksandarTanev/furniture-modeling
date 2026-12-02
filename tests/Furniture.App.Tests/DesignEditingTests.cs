@@ -113,6 +113,42 @@ public sealed class DesignEditingTests : IDisposable
         Assert.Equal(90m, _vm.RoomPieces[0].Placed.Angle);
     }
 
+    // Dragged so that its middle is 50 off where its back touches wall 2 (x 4000, depth 581): it stands against wall 2,
+    // 600 from its start. One drag is one undo step.
+    [Fact]
+    public void A_dragged_piece_snaps_to_a_wall_and_is_one_undo_step()
+    {
+        _vm.CreateRoomCommand.Execute(null);
+        _vm.PlaceDesignCommand.Execute(null);
+        var start = _vm.Room!.Instances[0].Placement;
+        _vm.BeginInstanceDrag(_vm.Room.Instances[0].Id);
+        _vm.DragInstanceTo(new Point2(2000m, 1500m), 100m);
+        Assert.IsType<FreePlacement>(_vm.Room!.Instances[0].Placement);
+        _vm.DragInstanceTo(new Point2(3659.5m, 1000m), 100m);
+        _vm.EndInstanceDrag();
+        Assert.Equal(new WallPlacement(_vm.Room!.Walls[1].Id, 600m, 0m), _vm.Room.Instances[0].Placement);
+        Assert.Equal("600", _vm.InstanceAlong.Text);
+
+        _vm.UndoCommand.Execute(null);
+        Assert.Equal(start, _vm.Room!.Instances[0].Placement);
+    }
+
+    [Fact]
+    public void Pieces_that_collide_are_reported()
+    {
+        _vm.CreateRoomCommand.Execute(null);
+        _vm.PlaceDesignCommand.Execute(null);
+        _vm.PlaceDesignCommand.Execute(null);
+        Assert.Empty(_vm.RoomWarnings);
+        Visit(_vm.InstanceAlong, "700");
+        Assert.Equal(["Pieces 1 and 2 take the same space."], _vm.RoomWarnings);
+        Assert.Equal(2, _vm.WarnedInstances.Count);
+        Visit(_vm.InstanceElevation, "1400");
+        Assert.Empty(_vm.RoomWarnings);
+        Visit(_vm.InstanceAlong, "3500");
+        Assert.Equal(["Piece 2 reaches into a wall or stands outside the room."], _vm.RoomWarnings);
+    }
+
     [Fact]
     public void The_room_window_draws_the_pieces() => Ui.Run(vm =>
     {

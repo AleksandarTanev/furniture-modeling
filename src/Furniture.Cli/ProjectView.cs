@@ -390,6 +390,7 @@ public static class ProjectView
     private static JsonObject Room(Room room, CabinetDocument document)
     {
         var designs = document.Designs.Select((d, i) => (d, i)).ToDictionary(x => x.d.Id, x => (Number: x.i + 1, x.d.Name));
+        int InstanceNumber(RoomItemId id) => room.Instances.ToList().FindIndex(x => x.Id == id) + 1;
         var g = RoomGeometry.Of(room);
         var numbers = g.Walls.ToDictionary(w => w.Wall.Id, w => w.Number);
         static JsonObject P(Point2 p) => new() { ["x"] = N(p.X), ["y"] = N(p.Y) };
@@ -416,6 +417,15 @@ public static class ProjectView
                 ["offset"] = N(o.Offset), ["elevation"] = N(o.Elevation), ["width"] = N(o.Width), ["height"] = N(o.Height),
                 ["depth"] = N(o.Depth),
             })),
+            ["warnings"] = Array(RoomChecks.Find(room, g, room.Instances.Select(x => InstanceGeometry.Place(x, g, document.ExtentsOf(x.Design))).ToList())
+                .Select(w => new JsonObject
+                {
+                    ["kind"] = CommandReader.Camel(w.Kind.ToString()),
+                    ["instance"] = InstanceNumber(w.Instance),
+                    ["other"] = w.Other is { } other ? InstanceNumber(other) : null,
+                    ["obstacle"] = w.Obstacle is { } obstacle ? room.Obstacles.ToList().FindIndex(o => o.Id == obstacle) + 1 : null,
+                    ["message"] = Messages.Of(w, i => InstanceNumber(i)),
+                })),
             ["instances"] = Array(room.Instances.Select((x, i) =>
             {
                 var placed = InstanceGeometry.Place(x, g, document.ExtentsOf(x.Design));

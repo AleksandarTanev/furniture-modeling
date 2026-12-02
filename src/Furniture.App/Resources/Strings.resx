@@ -641,6 +641,10 @@ Cancel: ask again at the next start.</value></data>
   <data name="RoomInstanceAngle"><value>Turned (0: front to -y, 180: to +y)</value></data>
   <data name="RoomInstanceElevation"><value>Lowest point above the floor</value></data>
   <data name="CuttingProjectDesigns"><value>All designs of this project</value></data>
+  <data name="RoomWarningOverlap"><value>Pieces {0} and {1} take the same space.</value></data>
+  <data name="RoomWarningInWall"><value>Piece {0} reaches into a wall or stands outside the room.</value></data>
+  <data name="RoomWarningObstacle"><value>Piece {0} takes the space of an obstacle.</value></data>
+  <data name="RoomDragHint"><value>Drag a piece in the plan: near a wall it stands against it, and snaps to the ends of the wall and to the pieces there.</value></data>
   <data name="LabelsTitle"><value>Labels</value></data>
   <data name="LabelsFormat"><value>Sheet</value></data>
   <data name="LabelsStart"><value>Start at label</value></data>

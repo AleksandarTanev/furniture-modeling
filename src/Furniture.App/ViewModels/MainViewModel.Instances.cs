@@ -28,6 +28,14 @@ public sealed partial class MainViewModel
     [ObservableProperty]
     private IReadOnlyList<RoomChoice> _instanceWalls = [];
 
+    /// <summary>Pieces that collide, as texts.</summary>
+    [ObservableProperty]
+    private IReadOnlyList<string> _roomWarnings = [];
+
+    /// <summary>The pieces that a warning is about, drawn red in the plan.</summary>
+    [ObservableProperty]
+    private IReadOnlySet<RoomItemId> _warnedInstances = new HashSet<RoomItemId>();
+
     public FieldViewModel InstanceAlong { get; private set; } = null!;
 
     public FieldViewModel InstanceGap { get; private set; } = null!;
@@ -115,6 +123,8 @@ public sealed partial class MainViewModel
         {
             RoomInstances = InstanceWalls = [];
             RoomPieces = [];
+            RoomWarnings = [];
+            WarnedInstances = new HashSet<RoomItemId>();
             SelectInstance(null);
             return;
         }
@@ -128,6 +138,15 @@ public sealed partial class MainViewModel
             ? string.Format(CultureInfo.CurrentCulture, Text.Get("RoomInstanceOnWall"), n + 1, names[i.Design], walls[w.Wall], Format(w.Along))
             : string.Format(CultureInfo.CurrentCulture, Text.Get("RoomInstanceFree"), n + 1, names[i.Design]), i.Id)).ToList();
         InstanceWalls = [new RoomChoice(Text.Get("RoomInstanceFreeChoice"), Free), .. RoomWalls];
+        var warnings = RoomChecks.Find(room, g, RoomPieces.Select(p => p.Placed).ToList());
+        int Number(RoomItemId id) => room.Instances.ToList().FindIndex(i => i.Id == id) + 1;
+        RoomWarnings = warnings.Select(w => w.Kind switch
+        {
+            RoomWarningKind.PiecesOverlap => string.Format(CultureInfo.CurrentCulture, Text.Get("RoomWarningOverlap"), Number(w.Instance), Number(w.Other!.Value)),
+            RoomWarningKind.PieceInWall => string.Format(CultureInfo.CurrentCulture, Text.Get("RoomWarningInWall"), Number(w.Instance)),
+            _ => string.Format(CultureInfo.CurrentCulture, Text.Get("RoomWarningObstacle"), Number(w.Instance)),
+        }).ToList();
+        WarnedInstances = warnings.SelectMany(w => w.Other is { } other ? [w.Instance, other] : new[] { w.Instance }).ToHashSet();
 
         var keep = room.Instances.Any(i => i.Id == _selectedInstance);
         if (!keep) _selectedInstance = room.Instances.FirstOrDefault()?.Id;
@@ -145,6 +164,38 @@ public sealed partial class MainViewModel
 
         if (changed)
             foreach (var field in InstanceFields.Where(f => f.Error is null)) field.Restore();
+    }
+
+    /// <summary>Starts dragging a piece in the plan. The whole drag is one undo step.</summary>
+    public void BeginInstanceDrag(RoomItemId instance)
+    {
+        CommitEdits();
+        SelectInstance(instance);
+        _document.BeginGroup();
+    }
+
+    /// <summary>
+    /// Moves the dragged piece so that its middle is at a point of the plan: against a wall near it, next to the pieces
+    /// there, or free.
+    /// </summary>
+    /// <param name="tolerance">How far it snaps, in mm.</param>
+    public void DragInstanceTo(Point2 middle, decimal tolerance)
+    {
+        if (Instance is not { } instance || Room is not { } room) return;
+        var g = RoomGeometry.Of(room);
+        var extents = _document.ExtentsOf(instance.Design);
+        var others = RoomPieces.Where(p => p.Placed.Instance.Id != instance.Id)
+            .Select(p => (p.Placed, _document.ExtentsOf(p.Placed.Instance.Design))).ToList();
+        var moving = RoomPieces.First(p => p.Placed.Instance.Id == instance.Id).Placed;
+        var placement = RoomSnapping.Drag(g, moving, extents, middle, tolerance, others);
+        if (placement != instance.Placement) _document.Execute(new SetInstance(instance with { Placement = placement }));
+        ShowInstance(changed: true);
+    }
+
+    public void EndInstanceDrag()
+    {
+        _document.EndGroup();
+        Refresh();
     }
 
     /// <summary>

@@ -58,6 +58,14 @@
                     <TextBlock Style="{StaticResource Heading}" Text="{r:Loc RoomPiecesHeading}" />
                     <Button AutomationProperties.AutomationId="PlaceDesign" Content="{r:Loc RoomPlaceDesign}" Command="{Binding PlaceDesignCommand}"
                             HorizontalAlignment="Left" />
+                    <TextBlock Text="{r:Loc RoomDragHint}" TextWrapping="Wrap" Foreground="#555555" Margin="0,0,0,6" />
+                    <ItemsControl AutomationProperties.AutomationId="RoomWarnings" ItemsSource="{Binding RoomWarnings}" Margin="0,0,0,6">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding}" Foreground="#B00020" TextWrapping="Wrap" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                     <StackPanel IsEnabled="{Binding HasInstance}">
                         <v:ChoiceBox AutomationProperties.AutomationId="RoomInstance" ItemsSource="{Binding RoomInstances}" DisplayMemberPath="Name" Choice="{Binding SelectedInstance}" />
                         <WrapPanel>
@@ -178,7 +186,7 @@
         <TabControl Margin="0,8,8,8">
             <TabItem Header="{r:Loc RoomPlan}">
                 <v:RoomPlanView x:Name="Plan" Room="{Binding Room}" SelectedWall="{Binding SelectedWall}"
-                                Pieces="{Binding RoomPieces}" SelectedInstance="{Binding SelectedInstance}"
+                                Pieces="{Binding RoomPieces}" SelectedInstance="{Binding SelectedInstance}" Warned="{Binding WarnedInstances}"
                                 SelectedOpening="{Binding SelectedOpening}" SelectedObstacle="{Binding SelectedObstacle}" />
             </TabItem>
             <TabItem Header="{r:Loc Room3D}">

@@ -1,3 +1,4 @@
+using Furniture.Core.Rooms;
 using System.Globalization;
 using Furniture.Core.Cabinets;
 using Furniture.Core.Checks;
@@ -96,6 +97,14 @@ public static class Messages
         WarningKind.LargerThanSheet =>
             $"{ProjectView.RefOf(w.Part)} cannot be cut from a sheet of {Format(s.SheetLength)} x {Format(s.SheetWidth)} mm without {Format(s.SheetTrim)} mm trim on every edge, with its grain along the sheet.",
         _ => $"A hole or groove of {ProjectView.RefOf(w.Part)} that was added by hand meets another one (operation {w.Operation!.Value.Value}).",
+    };
+
+    /// <summary>Pieces are named by their number.</summary>
+    public static string Of(RoomWarning w, Func<RoomItemId, int> number) => w.Kind switch
+    {
+        RoomWarningKind.PiecesOverlap => $"Instances {number(w.Instance)} and {number(w.Other!.Value)} take the same space.",
+        RoomWarningKind.PieceInWall => $"Instance {number(w.Instance)} reaches into a wall or stands outside the room.",
+        _ => $"Instance {number(w.Instance)} takes the space of an obstacle.",
     };
 
     public static string Of(FittingNotice notice)
@@ -323,7 +332,9 @@ public static class Messages
                                           (where the front left corner of the body is) and angle (0: the front looks to
                                           -y; 180: to +y, as against wall 1). elevation: from the floor to its lowest
                                           point, base included, 0 if missing. "show" lists room.instances with the
-                                          footprint (corners on the plan), bottom and top of each.
+                                          footprint (corners on the plan), bottom and top of each. room.warnings
+                                          reports pieces that overlap each other (where their heights overlap too), that
+                                          reach into a wall, or that meet an obstacle. Touching is not overlapping.
           setInstance                     instance (number from 1), and any of design, wall, along, gap, x, y, angle,
                                           elevation. Giving wall or x/y changes the kind of placement.
           removeInstance                  instance

@@ -34,6 +34,17 @@ public sealed class RoomPlanView : FrameworkElement
     public static readonly DependencyProperty SelectedInstanceProperty = DependencyProperty.Register(
         nameof(SelectedInstance), typeof(RoomChoice), typeof(RoomPlanView), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
 
+    public static readonly DependencyProperty WarnedProperty = DependencyProperty.Register(
+        nameof(Warned), typeof(IReadOnlySet<RoomItemId>), typeof(RoomPlanView), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    private static readonly Pen WarnedPen = Frozen(new Pen(new SolidColorBrush(Color.FromRgb(210, 30, 30)), 2.5));
+
+    /// <summary>Snapping distance on the screen, as for free panels.</summary>
+    public const double SnapPixels = 14;
+
+    /// <summary>The piece being dragged, and where its middle was grabbed relative to the pointer, in mm.</summary>
+    private (RoomItemId Id, double Dx, double Dy)? _drag;
+
     private static readonly Brush PieceBrush = Frozen(new SolidColorBrush(Color.FromArgb(230, 245, 238, 224)));
     private static readonly Pen PiecePen = Frozen(new Pen(new SolidColorBrush(Color.FromRgb(90, 70, 40)), 1));
     private static readonly Pen FrontPen = Frozen(new Pen(new SolidColorBrush(Color.FromRgb(90, 70, 40)), 3));
@@ -88,8 +99,55 @@ public sealed class RoomPlanView : FrameworkElement
         set => SetValue(SelectedInstanceProperty, value);
     }
 
+    /// <summary>Pieces that a warning is about, drawn with a red outline.</summary>
+    public IReadOnlySet<RoomItemId>? Warned
+    {
+        get => (IReadOnlySet<RoomItemId>?)GetValue(WarnedProperty);
+        set => SetValue(WarnedProperty, value);
+    }
+
     /// <summary>Raised when a piece of furniture was clicked.</summary>
     public event Action<RoomItemId>? InstanceClicked;
+
+    /// <summary>Raised when a piece is grabbed to drag it.</summary>
+    public event Action<RoomItemId>? DragStarted;
+
+    /// <summary>Raised while a piece is dragged: where its middle would be, and how far it may snap, in mm.</summary>
+    public event Action<Point2, decimal>? Dragged;
+
+    public event Action? DragEnded;
+
+    /// <summary>The point of the plan under a point of the control.</summary>
+    private (double X, double Y) ToPlan(Point p)
+    {
+        var (minX, minY, scale) = _fit!.Value;
+        return ((p.X - Pad) / scale + (double)minX, (ActualHeight - Pad - p.Y) / scale + (double)minY);
+    }
+
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        base.OnMouseMove(e);
+        if (_drag is not { } drag || _fit is null) return;
+        var (x, y) = ToPlan(e.GetPosition(this));
+        Dragged?.Invoke(new Point2((decimal)(x + drag.Dx), (decimal)(y + drag.Dy)), (decimal)(SnapPixels / _fit.Value.Scale));
+    }
+
+    protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
+    {
+        base.OnMouseLeftButtonUp(e);
+        if (_drag is null) return;
+        _drag = null;
+        ReleaseMouseCapture();
+        DragEnded?.Invoke();
+    }
+
+    protected override void OnLostMouseCapture(MouseEventArgs e)
+    {
+        base.OnLostMouseCapture(e);
+        if (_drag is null) return;
+        _drag = null;
+        DragEnded?.Invoke();
+    }
 
     /// <summary>Raised when a wall was clicked.</summary>
     public event Action<RoomItemId>? WallClicked;
@@ -178,7 +236,8 @@ public sealed class RoomPlanView : FrameworkElement
         {
             var f = piece.Placed.Footprint;
             var selected = piece.Placed.Instance.Id == SelectedInstance?.Id;
-            dc.DrawGeometry(PieceBrush, selected ? SelectedPiecePen : PiecePen, Polygon(f));
+            var warned = Warned?.Contains(piece.Placed.Instance.Id) == true;
+            dc.DrawGeometry(PieceBrush, warned ? WarnedPen : selected ? SelectedPiecePen : PiecePen, Polygon(f));
             dc.DrawLine(FrontPen, ToScreen(f[0]), ToScreen(f[1]));
             var center = new Point2(f.Average(p => p.X), f.Average(p => p.Y));
             var name = new FormattedText(piece.Name, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, Font, 11, Brushes.Black,
@@ -210,6 +269,13 @@ public sealed class RoomPlanView : FrameworkElement
         if ((Pieces ?? []).LastOrDefault(x => Polygon(x.Placed.Footprint).FillContains(p)) is { } piece)
         {
             InstanceClicked?.Invoke(piece.Placed.Instance.Id);
+
+            // The piece follows the pointer from where it was grabbed.
+            var f = piece.Placed.Footprint;
+            var (x, y) = ToPlan(p);
+            _drag = (piece.Placed.Instance.Id, (double)f.Average(c => c.X) - x, (double)f.Average(c => c.Y) - y);
+            CaptureMouse();
+            DragStarted?.Invoke(piece.Placed.Instance.Id);
             return;
         }
 

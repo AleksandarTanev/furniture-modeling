@@ -2,7 +2,7 @@
 
 This file records the order of work and its progress. What to build, and why, is in the design document, `FurnitureProgram_Design.md`. Section numbers below refer to that document.
 
-**Current step: 5.2b (not started). 4.3 only if a CNC or cutting service is used. Stop point C is still open: build a real cabinet using only the output; drill the samples of joint, hinge and slide first**
+**Current step: 5.2b (built, waiting for the user to try it). 4.3 only if a CNC or cutting service is used. Stop point C is still open: build a real cabinet using only the output; drill the samples of joint, hinge and slide first**
 
 ## Approach
 
@@ -363,3 +363,6 @@ P2 and P3 features are planned after version 1.0, according to what the workshop
 | 2026-12-02 | furn: addDesign, useDesign, renameDesign, removeDesign, copyDesign, addInstance, setInstance, removeInstance, makeUnique. Every apply starts with design 1 |
 | 2026-12-02 | The cutting plan can cut all designs of the project, each as often as it stands in the room and at least once; added project files bring all their designs |
 | 2026-12-02 | Step 5.2a accepted by the user. A real room furnished with own designs is still to be done |
+| 2026-12-02 | Dragging a piece in the plan: near a wall (14 pixels) it stands against it and snaps along it to the ends of the wall and the sides of the pieces there; elsewhere it stands free, turned as it was, on whole mm. One drag is one undo step |
+| 2026-12-02 | Warnings, never refusals: pieces that overlap (outline and height), a piece in or through a wall or outside the room, a piece that meets an obstacle. Overlaps under 0.5 mm do not count, so touching is allowed. Shown in the room window, red in the plan, and in furn show (room.warnings) |
+| 2026-12-02 | Clearance of doors, drawers and walkways (P2) and turning by dragging are left out |

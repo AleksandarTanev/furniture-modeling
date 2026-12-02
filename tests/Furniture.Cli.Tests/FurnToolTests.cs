@@ -754,6 +754,12 @@ public sealed class FurnToolTests : IDisposable
         Assert.Equal([3, 2, 1], instances.Select(i => (int)i!["design"]!));
         Assert.Equal("""[{"x":600,"y":581},{"x":100,"y":581},{"x":100,"y":0},{"x":600,"y":0}]""", instances[0]!["footprint"]!.ToJsonString());
 
+        Assert.Empty(project["room"]!["warnings"]!.AsArray());
+        var warnings = Apply("""[{"do": "setInstance", "instance": 1, "along": 1900}, {"do": "setInstance", "instance": 3, "elevation": 0, "wall": 1, "along": 1800}]""")["room"]!["warnings"]!.AsArray();
+        Assert.Equal("piecesOverlap", (string)warnings[0]!["kind"]!);
+        Assert.Equal((1, 3), ((int)warnings[0]!["instance"]!, (int)warnings[0]!["other"]!));
+        Assert.Equal("Instances 1 and 3 take the same space.", (string)warnings[0]!["message"]!);
+        Apply("""[{"do": "setInstance", "instance": 1, "along": 100}, {"do": "setInstance", "instance": 3, "x": 2000, "y": 1500, "angle": 90, "elevation": 1400}]""");
         Assert.Equal("designInUse", (string)Fails("""[{"do": "removeDesign", "design": 2}]""", "apply", FilePath, "-")["code"]!);
         Assert.Equal("designNotFound", (string)Fails("""[{"do": "useDesign", "design": "nope"}]""", "apply", FilePath, "-")["code"]!);
         Assert.Equal("designNameInvalid", (string)Fails("""[{"do": "addDesign", "name": "narrow"}]""", "apply", FilePath, "-")["code"]!);

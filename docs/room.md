@@ -64,6 +64,23 @@ The designs of the project stand in the room as **pieces**. A piece is an instan
 
 The plan shows each piece by its outline, doors and back included, with a thick line at its front and the name of its design. The 3D view shows all their parts.
 
+**Dragging.** Drag a piece in the plan with the mouse:
+
+- When its back comes near a wall (within 14 pixels on the screen), it stands against that wall, turned to face the room, and follows the wall from then on.
+- Along that wall, its sides snap to the ends of the wall and to the sides of the other pieces against it, so that pieces stand exactly side by side.
+- Away from the walls it stands free, turned as it was; the position is rounded to whole millimeters.
+- One drag is one undo step. For exact distances, type them in the fields.
+
+**Warnings.** The room window lists, and the plan outlines in red:
+
+| Warning | When |
+|---|---|
+| **Pieces … and … take the same space** | Their outlines overlap, and so do their heights. A wall unit above a base unit does not count |
+| **Piece … reaches into a wall or stands outside the room** | Its outline goes beyond the inner face of a wall, or a wall passes through it |
+| **Piece … takes the space of an obstacle** | It overlaps a socket, pipe, radiator or other obstacle, at its height |
+
+Touching is not overlapping: pieces side by side, or a piece with its back on the wall, give no warning. Warnings never stop a change.
+
 **Example:** a room of 4000 × 3000. The cabinet of 800 × 720 × 560 is placed at wall 1, 100 from its start: it takes 100 to 900 along the wall, and with its doors (18) and back (3) it comes 581 into the room.
 
 A piece against a wall follows the wall: measure the wall again, and the piece stays at the same distance from its start. A wall with a piece against it cannot be removed; splitting it keeps the piece where it is.
@@ -85,7 +102,8 @@ Walls, floor and ceiling each have a few colors to choose from. They are used in
 - One room for each project, with its walls, openings and obstacles. Columns, niches, beams and sloped ceilings (P2), several rooms (P3) and a floor plan image to trace over (P3) are not possible yet.
 - Doors and windows are rectangular openings; their frames are not drawn.
 - Obstacles are boxes on a wall, not free-standing.
-- Pieces are placed by typing, not yet by dragging in the plan, and the program does not yet warn when pieces overlap each other, a wall or an obstacle (step 5.2b).
+- Clearance is not checked: doors and drawers that cannot open, a piece in front of a door or window, and walkways (planned for later, P2).
+- Pieces cannot be turned by dragging; type the angle of a free piece.
 - A piece is the design as it is; changing its size only for this one place ("overrides") is not possible. Use **Make unique**.
 
 By prompt: `createRoom`, `setRoom`, `setWall`, `splitWall`, `removeWall`, `addOpening`, `setOpening`, `removeOpening`, `addObstacle`, `setObstacle`, `removeObstacle`, `removeRoom`, `addInstance`, `setInstance`, `removeInstance`, `makeUnique`; `show` lists the room with its pieces. See [Designing by prompt](furn-guide.md).

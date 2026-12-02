@@ -18,6 +18,9 @@ public partial class RoomWindow : Window
         InitializeComponent();
         Plan.WallClicked += viewModel.SelectWall;
         Plan.InstanceClicked += id => viewModel.SelectInstance(id);
+        Plan.DragStarted += viewModel.BeginInstanceDrag;
+        Plan.Dragged += viewModel.DragInstanceTo;
+        Plan.DragEnded += viewModel.EndInstanceDrag;
     }
 
     protected override void OnPreviewKeyDown(KeyEventArgs e)
