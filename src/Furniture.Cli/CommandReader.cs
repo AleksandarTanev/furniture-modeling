@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Furniture.Core.Cabinets;
+using Furniture.Core.Sections;
 using Furniture.Core.Doors;
 using Furniture.Core.Drawers;
 using Furniture.Core.Editing;
@@ -33,6 +34,7 @@ public sealed class CommandReader(CabinetDocument document, WorkshopStandards li
         "addPanel", "setPanel", "removePanel", "copyPanel", "mirrorPanel", "joinPanel", "leavePanel",
         "createRoom", "removeRoom", "setRoom", "setWall", "splitWall", "removeWall", "addOpening", "setOpening", "removeOpening",
         "addObstacle", "setObstacle", "removeObstacle",
+        "addDesign", "useDesign", "renameDesign", "removeDesign", "copyDesign", "addInstance", "setInstance", "removeInstance", "makeUnique",
     ];
 
     private JsonElement _command;
@@ -157,12 +159,21 @@ public sealed class CommandReader(CabinetDocument document, WorkshopStandards li
             "addObstacle" => AddObstacle(),
             "setObstacle" => SetObstacle(),
             "removeObstacle" => Do(new RemoveObstacle(Obstacle().Id)),
+            "addDesign" => AddDesign(),
+            "useDesign" => Then(DesignField("design").Id, document.Select),
+            "renameDesign" => Then(Text("value"), name => document.RenameDesign(document.Design.Id, name)),
+            "removeDesign" => Then(DesignField("design").Id, document.RemoveDesign),
+            "copyDesign" => Then(Text("name"), name => document.CopyDesign(document.Design.Id, DesignId.New(), name)),
+            "addInstance" => AddInstance(),
+            "setInstance" => SetInstance(),
+            "removeInstance" => Do(new RemoveInstance(Instance().Id)),
+            "makeUnique" => MakeUnique(),
             _ => throw new ToolException("unknownCommand",
                 $"There is no command \"{name}\". The commands are: {string.Join(", ", Names)}."),
         };
     }
 
-    private Room Room => document.Parameters.Room
+    private Room Room => document.Room
         ?? throw new ToolException("noRoom", "There is no room yet. Create one with createRoom.");
 
     /// <summary>A wall by its number, from 1, in the order around the room.</summary>
@@ -198,6 +209,119 @@ public sealed class CommandReader(CabinetDocument document, WorkshopStandards li
         var text = Text(field);
         return RoomValidator.IsColor(text) ? text.ToUpperInvariant()
             : throw new ToolException("badValue", $"\"{field}\" must be a color such as \"#F2EFE9\".");
+    }
+
+    /// <summary>Runs the action with a value that was read before the fields are checked.</summary>
+    private CabinetError? Then<T>(T value, Func<T, CabinetError?> action)
+    {
+        CheckUnused();
+        return action(value);
+    }
+
+    /// <summary>A design by its number from 1, or its name.</summary>
+    private Design DesignField(string field)
+    {
+        var value = Get(field);
+        var designs = document.Designs;
+        if (value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var number))
+            return number >= 1 && number <= designs.Count ? designs[number - 1]
+                : throw new ToolException("designNotFound", $"There is no design {number}. The designs are 1 to {designs.Count}.");
+        if (value.ValueKind == JsonValueKind.String)
+        {
+            var name = value.GetString()!;
+            return designs.FirstOrDefault(d => d.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
+                ?? throw new ToolException("designNotFound", $"There is no design \"{name}\". \"show\" lists them under \"designs\".");
+        }
+
+        throw new ToolException("badValue", $"\"{field}\" must be the number or the name of a design.");
+    }
+
+    /// <summary>800 × 720 × 560 by default, or a template; it becomes the current design.</summary>
+    private CabinetError? AddDesign()
+    {
+        var name = Text("name");
+        CabinetParameters parameters;
+        if (Peek("template") is not null)
+        {
+            var id = Text("template");
+            var template = Core.Templates.CabinetTemplate.All.FirstOrDefault(t => t.Id == id)
+                ?? throw new ToolException("badValue", "The template must be one of: " + string.Join(", ", Core.Templates.CabinetTemplate.All.Select(t => t.Id)) + ".");
+            try
+            {
+                parameters = template.Create(document.Standards);
+            }
+            catch (CabinetCommandException e)
+            {
+                CheckUnused();
+                return e.Error;
+            }
+        }
+        else
+        {
+            parameters = new CabinetParameters(Or("width", 800m), Or("height", 720m), Or("depth", 560m));
+        }
+
+        CheckUnused();
+        return document.AddDesign(new Design(DesignId.New(), name, parameters));
+    }
+
+    private FurnitureInstance Instance()
+    {
+        var number = Count("instance");
+        var list = Room.Instances;
+        return number >= 1 && number <= list.Count ? list[number - 1]
+            : throw new ToolException("roomItemNotFound", $"There is no instance {number}. \"show\" lists them under room.instances.");
+    }
+
+    /// <summary>Against a wall with wall, along and gap, or free with x, y and angle.</summary>
+    private InstancePlacement? Placement(InstancePlacement? current)
+    {
+        var againstWall = Peek("wall") is not null;
+        var free = Peek("x") is not null || Peek("y") is not null || Peek("angle") is not null;
+        if (againstWall && free) throw new ToolException("badValue", "Give either wall, along and gap, or x, y and angle, not both.");
+        if (againstWall)
+        {
+            var old = current as WallPlacement;
+            return new WallPlacement(Wall("wall").Id, Peek("along") is null && old is not null ? old.Along : Number("along"), Or("gap", old?.Gap ?? 0m));
+        }
+
+        if (free)
+        {
+            var old = current as FreePlacement;
+            return new FreePlacement(old is null ? Number("x") : Or("x", old.X), old is null ? Number("y") : Or("y", old.Y), Or("angle", old?.Angle ?? 0m));
+        }
+
+        if (current is WallPlacement w && (Peek("along") is not null || Peek("gap") is not null))
+            return w with { Along = Or("along", w.Along), Gap = Or("gap", w.Gap) };
+        return current;
+    }
+
+    /// <summary>The current design by default.</summary>
+    private CabinetError? AddInstance()
+    {
+        var design = Peek("design") is null ? document.Design : DesignField("design");
+        var placement = Placement(null)
+            ?? throw new ToolException("missingField", "Give wall and along (against a wall), or x and y (free).");
+        return Do(new AddInstance(new FurnitureInstance(RoomItemId.New(), design.Id, placement, Or("elevation", 0m))));
+    }
+
+    private CabinetError? SetInstance()
+    {
+        var instance = Instance();
+        var design = Peek("design") is null ? instance.Design : DesignField("design").Id;
+        return Do(new SetInstance(instance with
+        {
+            Design = design, Placement = Placement(instance.Placement)!, Elevation = Or("elevation", instance.Elevation),
+        }));
+    }
+
+    /// <summary>The instance gets a copy of its design, which becomes the current one.</summary>
+    private CabinetError? MakeUnique()
+    {
+        var instance = Instance();
+        var name = Text("name");
+        CheckUnused();
+        return document.CopyDesign(instance.Design, DesignId.New(), name, instance.Id);
     }
 
     /// <summary>Changes only what is given.</summary>
@@ -352,6 +476,12 @@ public sealed class CommandReader(CabinetDocument document, WorkshopStandards li
     }
 
     private CabinetError? Do(ICabinetCommand command)
+    {
+        CheckUnused();
+        return document.Execute(command);
+    }
+
+    private CabinetError? Do(IRoomCommand command)
     {
         CheckUnused();
         return document.Execute(command);

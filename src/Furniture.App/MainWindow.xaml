@@ -70,6 +70,17 @@
                 <Button AutomationProperties.AutomationId="Redo" Content="{r:Loc Redo}" Command="{Binding RedoCommand}"
                         ToolTip="Ctrl+Y" Focusable="False" Padding="8,4" Margin="4,0,0,0" />
             </UniformGrid>
+            <TextBlock DockPanel.Dock="Top" Text="{r:Loc DesignHeading}" FontWeight="SemiBold" Margin="0,0,0,4" />
+            <views:ChoiceBox DockPanel.Dock="Top" AutomationProperties.AutomationId="Design" ItemsSource="{Binding DesignChoices}"
+                             DisplayMemberPath="Name" Choice="{Binding SelectedDesign}" Margin="0,0,0,6" />
+            <TextBlock DockPanel.Dock="Top" Text="{r:Loc DesignNameLabel}" />
+            <TextBox DockPanel.Dock="Top" AutomationProperties.AutomationId="DesignName" DataContext="{Binding DesignName}"
+                     Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,6" />
+            <UniformGrid DockPanel.Dock="Top" Columns="3" Margin="0,0,0,12">
+                <Button AutomationProperties.AutomationId="NewDesign" Content="{r:Loc DesignNew}" Command="{Binding NewDesignCommand}" Padding="4,3" Margin="0,0,3,0" />
+                <Button AutomationProperties.AutomationId="CopyDesign" Content="{r:Loc DesignCopy}" Command="{Binding CopyDesignCommand}" Padding="4,3" Margin="3,0" />
+                <Button AutomationProperties.AutomationId="RemoveDesign" Content="{r:Loc DesignRemove}" Command="{Binding RemoveDesignCommand}" Padding="4,3" Margin="3,0,0,0" />
+            </UniformGrid>
             <TextBlock DockPanel.Dock="Top" Text="{r:Loc CabinetHeading}" FontWeight="SemiBold" Margin="0,0,0,8" />
             <UniformGrid DockPanel.Dock="Top" Columns="2">
                 <StackPanel Margin="{StaticResource FieldMargin}">

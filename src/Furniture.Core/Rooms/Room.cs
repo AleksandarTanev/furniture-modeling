@@ -52,6 +52,29 @@ public sealed record Obstacle(
     RoomItemId Id, RoomItemId Wall, ObstacleKind Kind, decimal Offset, decimal Elevation, decimal Width, decimal Height,
     decimal Depth);
 
+/// <summary>Where an instance of a design stands.</summary>
+public abstract record InstancePlacement;
+
+/// <summary>
+/// With its back to a wall, its front to the room, along the wall. Follows the wall when the room is measured again.
+/// </summary>
+/// <param name="Along">From the start of the wall, on its inner face, to the side of the piece nearer to the start.</param>
+/// <param name="Gap">From the inner face of the wall to the back of the piece.</param>
+public sealed record WallPlacement(RoomItemId Wall, decimal Along, decimal Gap) : InstancePlacement;
+
+/// <summary>Anywhere in the room.</summary>
+/// <param name="X">Where the front left corner of the body is, on the plan.</param>
+/// <param name="Y">Where the front left corner of the body is, on the plan.</param>
+/// <param name="Angle">
+/// Turned counterclockwise from the position in which the front looks to -Y, in degrees. 180 is the front looking to +Y,
+/// as against the first wall.
+/// </param>
+public sealed record FreePlacement(decimal X, decimal Y, decimal Angle) : InstancePlacement;
+
+/// <summary>A design placed in the room. Editing the design changes every instance of it.</summary>
+/// <param name="Elevation">From the floor to the lowest point of the piece, its base included. 0 stands on the floor.</param>
+public sealed record FurnitureInstance(RoomItemId Id, Cabinets.DesignId Design, InstancePlacement Placement, decimal Elevation);
+
 /// <summary>Colors as #RRGGBB.</summary>
 public sealed record RoomColors(string Walls, string Floor, string Ceiling)
 {
@@ -67,6 +90,9 @@ public sealed record Room(ValueList<Wall> Walls, decimal Height)
     public ValueList<Obstacle> Obstacles { get; init; } = ValueList<Obstacle>.Empty;
 
     public RoomColors Colors { get; init; } = RoomColors.Default;
+
+    /// <summary>Pieces of furniture in the room.</summary>
+    public ValueList<FurnitureInstance> Instances { get; init; } = ValueList<FurnitureInstance>.Empty;
 
     /// <summary>A rectangular room of the given inner size.</summary>
     public static Room Rectangle(decimal width, decimal depth, decimal height, decimal thickness) => new(new(

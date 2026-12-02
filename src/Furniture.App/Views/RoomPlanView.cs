@@ -28,6 +28,17 @@ public sealed class RoomPlanView : FrameworkElement
     public static readonly DependencyProperty SelectedObstacleProperty = DependencyProperty.Register(
         nameof(SelectedObstacle), typeof(RoomChoice), typeof(RoomPlanView), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
 
+    public static readonly DependencyProperty PiecesProperty = DependencyProperty.Register(
+        nameof(Pieces), typeof(IReadOnlyList<RoomPiece>), typeof(RoomPlanView), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    public static readonly DependencyProperty SelectedInstanceProperty = DependencyProperty.Register(
+        nameof(SelectedInstance), typeof(RoomChoice), typeof(RoomPlanView), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    private static readonly Brush PieceBrush = Frozen(new SolidColorBrush(Color.FromArgb(230, 245, 238, 224)));
+    private static readonly Pen PiecePen = Frozen(new Pen(new SolidColorBrush(Color.FromRgb(90, 70, 40)), 1));
+    private static readonly Pen FrontPen = Frozen(new Pen(new SolidColorBrush(Color.FromRgb(90, 70, 40)), 3));
+    private static readonly Pen SelectedPiecePen = Frozen(new Pen(new SolidColorBrush(Color.FromRgb(64, 140, 230)), 3));
+
     private static readonly Typeface Font = new(new FontFamily(DrawingFonts.Family), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
     private static readonly Brush WallBrush = Frozen(new SolidColorBrush(Color.FromRgb(120, 120, 120)));
     private static readonly Brush SelectedBrush = Frozen(new SolidColorBrush(Color.FromRgb(64, 140, 230)));
@@ -63,6 +74,22 @@ public sealed class RoomPlanView : FrameworkElement
         get => (RoomChoice?)GetValue(SelectedObstacleProperty);
         set => SetValue(SelectedObstacleProperty, value);
     }
+
+    /// <summary>The pieces of furniture, drawn by their footprint, with a thick line at the front.</summary>
+    public IReadOnlyList<RoomPiece>? Pieces
+    {
+        get => (IReadOnlyList<RoomPiece>?)GetValue(PiecesProperty);
+        set => SetValue(PiecesProperty, value);
+    }
+
+    public RoomChoice? SelectedInstance
+    {
+        get => (RoomChoice?)GetValue(SelectedInstanceProperty);
+        set => SetValue(SelectedInstanceProperty, value);
+    }
+
+    /// <summary>Raised when a piece of furniture was clicked.</summary>
+    public event Action<RoomItemId>? InstanceClicked;
 
     /// <summary>Raised when a wall was clicked.</summary>
     public event Action<RoomItemId>? WallClicked;
@@ -146,6 +173,20 @@ public sealed class RoomPlanView : FrameworkElement
         foreach (var o in room.Obstacles)
             dc.DrawGeometry(ObstacleBrush, o.Id == SelectedObstacle?.Id ? HighlightPen : Outline, Polygon(g.BlockOf(o).Corners));
 
+        // Pieces above everything else, so that one in front of a door can be seen. The first two corners are the front.
+        foreach (var piece in Pieces ?? [])
+        {
+            var f = piece.Placed.Footprint;
+            var selected = piece.Placed.Instance.Id == SelectedInstance?.Id;
+            dc.DrawGeometry(PieceBrush, selected ? SelectedPiecePen : PiecePen, Polygon(f));
+            dc.DrawLine(FrontPen, ToScreen(f[0]), ToScreen(f[1]));
+            var center = new Point2(f.Average(p => p.X), f.Average(p => p.Y));
+            var name = new FormattedText(piece.Name, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, Font, 11, Brushes.Black,
+                VisualTreeHelper.GetDpi(this).PixelsPerDip);
+            var at = ToScreen(center);
+            dc.DrawText(name, new Point(at.X - name.Width / 2, at.Y - name.Height / 2));
+        }
+
         // The number and length of each wall, a little inside the room.
         var dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
         foreach (var w in g.Walls)
@@ -166,6 +207,12 @@ public sealed class RoomPlanView : FrameworkElement
         base.OnMouseLeftButtonDown(e);
         if (_geometry is not { } g || _fit is null) return;
         var p = e.GetPosition(this);
+        if ((Pieces ?? []).LastOrDefault(x => Polygon(x.Placed.Footprint).FillContains(p)) is { } piece)
+        {
+            InstanceClicked?.Invoke(piece.Placed.Instance.Id);
+            return;
+        }
+
         var best = g.Walls.Select(w => (Wall: w, Distance: Distance(p, ToScreen(w.Start), ToScreen(w.End))))
             .OrderBy(x => x.Distance).First();
         var inside = g.Walls.FirstOrDefault(w => Polygon([w.Start, w.End, w.OuterEnd, w.OuterStart]).FillContains(p));

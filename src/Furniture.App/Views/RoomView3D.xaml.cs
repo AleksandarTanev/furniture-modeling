@@ -2,6 +2,8 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Media3D;
+using Furniture.App.ViewModels;
+using Furniture.Core.Parts;
 using Furniture.Core.Rooms;
 using Furniture.Rendering;
 using HelixToolkit.SharpDX;
@@ -18,7 +20,13 @@ public partial class RoomView3D : UserControl
     public static readonly DependencyProperty RoomProperty = DependencyProperty.Register(
         nameof(Room), typeof(Room), typeof(RoomView3D), new PropertyMetadata(null, (d, e) => ((RoomView3D)d).Rebuild(e.OldValue is null)));
 
+    public static readonly DependencyProperty PiecesProperty = DependencyProperty.Register(
+        nameof(Pieces), typeof(IReadOnlyList<RoomPiece>), typeof(RoomView3D), new PropertyMetadata(null, (d, _) => ((RoomView3D)d).Rebuild(false)));
+
     private readonly DefaultEffectsManager _effects = new();
+    private readonly PhongMaterial _board = CreateMaterial(Color.FromRgb(205, 168, 122));
+    private readonly PhongMaterial _front = CreateMaterial(Color.FromRgb(225, 220, 210));
+    private readonly PhongMaterial _back = CreateMaterial(Color.FromRgb(158, 140, 117));
     private readonly PhongMaterial _obstacle = CreateMaterial(Color.FromRgb(230, 140, 40));
 
     public RoomView3D()
@@ -35,7 +43,25 @@ public partial class RoomView3D : UserControl
         set => SetValue(RoomProperty, value);
     }
 
+    /// <summary>The pieces of furniture, drawn with all their parts.</summary>
+    public IReadOnlyList<RoomPiece>? Pieces
+    {
+        get => (IReadOnlyList<RoomPiece>?)GetValue(PiecesProperty);
+        set => SetValue(PiecesProperty, value);
+    }
+
     internal GroupModel3D Group => RoomGroup;
+
+    /// <summary>Turns the cabinet about its own vertical axis and moves it to where it stands, as PlacedInstance.ToRoom does.</summary>
+    private static MatrixTransform3D TransformOf(PlacedInstance placed)
+    {
+        var (cos, sin) = InstanceGeometry.CosSin(placed.Angle);
+        return new MatrixTransform3D(new Matrix3D(
+            (double)cos, (double)sin, 0, 0,
+            -(double)sin, (double)cos, 0, 0,
+            0, 0, 1, 0,
+            (double)placed.Origin.X, (double)placed.Origin.Y, (double)placed.Origin.Z, 1));
+    }
 
     private void Rebuild(bool fit)
     {
@@ -50,6 +76,22 @@ public partial class RoomView3D : UserControl
         RoomGroup.Children.Add(Mesh(RoomMeshFactory.CreateFloor(g), CreateMaterial(Parse(room.Colors.Floor))));
         if (RoomMeshFactory.CreateBlocks(g.WallBlocks(room)) is { } walls) RoomGroup.Children.Add(Mesh(walls, CreateMaterial(Parse(room.Colors.Walls))));
         if (RoomMeshFactory.CreateBlocks(room.Obstacles.Select(g.BlockOf)) is { } obstacles) RoomGroup.Children.Add(Mesh(obstacles, _obstacle));
+        foreach (var piece in Pieces ?? [])
+        {
+            var transform = TransformOf(piece.Placed);
+            foreach (var part in piece.Parts)
+            {
+                var material = part.Kind switch
+                {
+                    PartKind.Door or PartKind.DrawerFront => _front,
+                    PartKind.Back => _back,
+                    _ => _board,
+                };
+                var model = Mesh(PartMeshFactory.CreateMesh(part), material);
+                model.Transform = transform;
+                RoomGroup.Children.Add(model);
+            }
+        }
         if (fit) Fit();
     }
 

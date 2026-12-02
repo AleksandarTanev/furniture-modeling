@@ -21,16 +21,21 @@ public static partial class RoomValidator
     /// <summary>A calculated last wall must be at least this long.</summary>
     public const decimal MinLastWall = 1m;
 
-    public static CabinetError? Validate(Room room)
+    public const int MaxInstances = 500;
+
+    /// <param name="designs">The designs of the project, which instances may refer to; null to not check them.</param>
+    public static CabinetError? Validate(Room room, IReadOnlyCollection<DesignId>? designs = null)
     {
         var walls = room.Walls;
-        if (walls.Count is < MinWalls or > MaxWalls || room.Openings.Count > MaxOpenings || room.Obstacles.Count > MaxObstacles)
+        if (walls.Count is < MinWalls or > MaxWalls || room.Openings.Count > MaxOpenings || room.Obstacles.Count > MaxObstacles
+            || room.Instances.Count > MaxInstances)
             return CabinetError.RoomInvalid;
         if (!IsSize(room.Height) || room.Height is < MinHeight or > MaxHeight) return CabinetError.RoomInvalid;
         if (walls.Any(w => !IsSize(w.Length) || w.Length > MaxLength || !IsSize(w.Thickness) || w.Thickness > MaxThickness
                 || !IsTwoDecimals(w.Angle) || w.Angle is <= 0m or >= 360m))
             return CabinetError.RoomInvalid;
-        var ids = walls.Select(w => w.Id).Concat(room.Openings.Select(o => o.Id)).Concat(room.Obstacles.Select(o => o.Id)).ToList();
+        var ids = walls.Select(w => w.Id).Concat(room.Openings.Select(o => o.Id)).Concat(room.Obstacles.Select(o => o.Id))
+            .Concat(room.Instances.Select(i => i.Id)).ToList();
         if (ids.Distinct().Count() != ids.Count) return CabinetError.RoomInvalid;
         if (!IsColor(room.Colors.Walls) || !IsColor(room.Colors.Floor) || !IsColor(room.Colors.Ceiling)) return CabinetError.RoomInvalid;
 
@@ -63,8 +68,23 @@ public static partial class RoomValidator
             if (o.Offset + o.Width > length || o.Elevation + o.Height > room.Height) return CabinetError.OpeningDoesNotFit;
         }
 
+        foreach (var i in room.Instances)
+        {
+            if (designs is not null && !designs.Contains(i.Design)) return CabinetError.DesignNotFound;
+            if (!IsDistance(i.Elevation) || i.Elevation > MaxHeight) return CabinetError.RoomInvalid;
+            var valid = i.Placement switch
+            {
+                WallPlacement w => lengths.ContainsKey(w.Wall) && IsPosition(w.Along) && IsDistance(w.Gap),
+                FreePlacement f => IsPosition(f.X) && IsPosition(f.Y) && IsTwoDecimals(f.Angle) && f.Angle is >= 0m and < 360m,
+                _ => false,
+            };
+            if (!valid) return CabinetError.RoomInvalid;
+        }
+
         return null;
     }
+
+    private static bool IsPosition(decimal v) => Math.Abs(v) <= MaxLength && IsTwoDecimals(v);
 
     private static bool IsSize(decimal v) => v > 0m && v <= MaxLength && IsTwoDecimals(v);
 
@@ -78,15 +98,17 @@ public static partial class RoomValidator
     private static partial Regex ColorPattern();
 }
 
-/// <summary>Commands of the room. Each one checks the whole room, so a room is never left half valid.</summary>
-public abstract record RoomCommand : ICabinetCommand
+/// <summary>A change of the room. The document checks the whole room afterwards, so a room is never left half valid.</summary>
+public interface IRoomCommand
 {
-    public CabinetParameters Apply(CabinetParameters current, WorkshopStandards standards)
-    {
-        var room = Change(current.Room);
-        if (room is not null && RoomValidator.Validate(room) is { } error) throw new CabinetCommandException(error);
-        return current with { Room = room };
-    }
+    /// <exception cref="CabinetCommandException">The command is not possible.</exception>
+    Room? Apply(Room? room);
+}
+
+/// <summary>Commands of the room.</summary>
+public abstract record RoomCommand : IRoomCommand
+{
+    public Room? Apply(Room? room) => Change(room);
 
     protected abstract Room? Change(Room? room);
 
@@ -174,6 +196,8 @@ public sealed record InsertWall(RoomItemId After, RoomItemId NewWall) : RoomComm
             Walls = new(walls),
             Openings = new(r.Openings.Select(o => o.Wall == After && o.Offset >= half ? o with { Wall = NewWall, Offset = o.Offset - half } : o)),
             Obstacles = new(r.Obstacles.Select(o => o.Wall == After && o.Offset >= half ? o with { Wall = NewWall, Offset = o.Offset - half } : o)),
+            Instances = new(r.Instances.Select(i => i.Placement is WallPlacement w && w.Wall == After && w.Along >= half
+                ? i with { Placement = w with { Wall = NewWall, Along = w.Along - half } } : i)),
         };
     }
 }
@@ -186,6 +210,7 @@ public sealed record RemoveWall(RoomItemId Wall) : RoomCommand
         var r = Existing(room);
         IndexOf(r, Wall);
         if (r.Walls.Count <= RoomValidator.MinWalls) throw new CabinetCommandException(CabinetError.RoomDoesNotClose);
+        if (r.Instances.Any(i => i.Placement is WallPlacement w && w.Wall == Wall)) throw new CabinetCommandException(CabinetError.WallInUse);
         return r with
         {
             Walls = new(r.Walls.Where(w => w.Id != Wall)),
@@ -252,5 +277,34 @@ public sealed record RemoveObstacle(RoomItemId Obstacle) : RoomCommand
     {
         var r = Existing(room);
         return r with { Obstacles = Without(r.Obstacles, o => o.Id == Obstacle) };
+    }
+}
+
+/// <summary>Places a design in the room.</summary>
+public sealed record AddInstance(FurnitureInstance Instance) : RoomCommand
+{
+    protected override Room? Change(Room? room)
+    {
+        var r = Existing(room);
+        return r with { Instances = new(r.Instances.Append(Instance)) };
+    }
+}
+
+/// <summary>Moves an instance, or lets it show another design, found by its ID.</summary>
+public sealed record SetInstance(FurnitureInstance Instance) : RoomCommand
+{
+    protected override Room? Change(Room? room)
+    {
+        var r = Existing(room);
+        return r with { Instances = Replace(r.Instances, i => i.Id == Instance.Id, Instance) };
+    }
+}
+
+public sealed record RemoveInstance(RoomItemId Instance) : RoomCommand
+{
+    protected override Room? Change(Room? room)
+    {
+        var r = Existing(room);
+        return r with { Instances = Without(r.Instances, i => i.Id == Instance) };
     }
 }

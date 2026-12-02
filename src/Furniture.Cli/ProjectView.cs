@@ -46,7 +46,13 @@ public static class ProjectView
             })),
             ["legs"] = Array(FittingBuilder.Legs(p, s).Select(l => new JsonObject { ["x"] = N(l.X), ["y"] = N(l.Y) })),
             ["panels"] = Array(p.FreePanels.Select(x => Panel(x, document))),
-            ["room"] = p.Room is { } room ? Room(room) : null,
+            ["designs"] = Array(document.Designs.Select((d, i) => new JsonObject
+            {
+                ["design"] = i + 1, ["name"] = d.Name, ["current"] = d.Id == document.Design.Id,
+                ["width"] = N(d.Parameters.Width), ["height"] = N(d.Parameters.Height), ["depth"] = N(d.Parameters.Depth),
+                ["instances"] = document.Room?.Instances.Count(x => x.Design == d.Id) ?? 0,
+            })),
+            ["room"] = document.Room is { } room ? Room(room, document) : null,
         };
         if (brief) return result;
 
@@ -381,8 +387,9 @@ public static class ProjectView
 
     /// <summary>471.0 becomes 471.</summary>
     /// <summary>Walls, openings and obstacles are numbered from 1 in their order.</summary>
-    private static JsonObject Room(Room room)
+    private static JsonObject Room(Room room, CabinetDocument document)
     {
+        var designs = document.Designs.Select((d, i) => (d, i)).ToDictionary(x => x.d.Id, x => (Number: x.i + 1, x.d.Name));
         var g = RoomGeometry.Of(room);
         var numbers = g.Walls.ToDictionary(w => w.Wall.Id, w => w.Number);
         static JsonObject P(Point2 p) => new() { ["x"] = N(p.X), ["y"] = N(p.Y) };
@@ -408,6 +415,29 @@ public static class ProjectView
                 ["obstacle"] = i + 1, ["wall"] = numbers[o.Wall], ["kind"] = CommandReader.Camel(o.Kind.ToString()),
                 ["offset"] = N(o.Offset), ["elevation"] = N(o.Elevation), ["width"] = N(o.Width), ["height"] = N(o.Height),
                 ["depth"] = N(o.Depth),
+            })),
+            ["instances"] = Array(room.Instances.Select((x, i) =>
+            {
+                var placed = InstanceGeometry.Place(x, g, document.ExtentsOf(x.Design));
+                var result = new JsonObject
+                {
+                    ["instance"] = i + 1, ["design"] = designs[x.Design].Number, ["designName"] = designs[x.Design].Name,
+                    ["elevation"] = N(x.Elevation),
+                };
+                if (x.Placement is WallPlacement w)
+                {
+                    result["wall"] = numbers[w.Wall];
+                    result["along"] = N(w.Along);
+                    result["gap"] = N(w.Gap);
+                }
+
+                result["x"] = N(placed.Origin.X);
+                result["y"] = N(placed.Origin.Y);
+                result["angle"] = N(placed.Angle);
+                result["footprint"] = Array(placed.Footprint.Select(p => P(p)));
+                result["bottom"] = N(placed.Bottom);
+                result["top"] = N(placed.Top);
+                return result;
             })),
         };
     }

@@ -72,7 +72,13 @@ public static class Messages
         CabinetError.RoomDoesNotClose => "The walls do not make a room: they cross each other, turn the wrong way (go around the room counterclockwise, with the room on the left), or leave the last wall too short. Check the lengths and corners.",
         CabinetError.OpeningDoesNotFit => "The door, window or obstacle does not fit in its wall, or overlaps another door or window there.",
         CabinetError.NoRoom => "There is no room yet. Create one first.",
-        CabinetError.RoomItemNotFound => "There is no such wall, door, window or obstacle.",
+        CabinetError.RoomItemNotFound => "There is no such wall, door, window, obstacle or instance.",
+        CabinetError.WallInUse => "A piece of furniture stands against this wall. Move or remove it first.",
+        CabinetError.DesignNotFound => "There is no such design.",
+        CabinetError.DesignNameInvalid => "The name of a design must be 1 to 60 characters, without spaces at the ends, and not the name of another design.",
+        CabinetError.DesignInUse => "This design is placed in the room. Remove its instances first.",
+        CabinetError.LastDesign => "A project keeps at least one design.",
+        CabinetError.TooManyDesigns => "A project has at most 200 designs.",
         _ => throw new ArgumentOutOfRangeException(nameof(error)),
     };
 
@@ -302,6 +308,27 @@ public static class Messages
                                           the floor to its bottom), width, height, depth (out of the wall into the room)
           setObstacle                     obstacle (number from 1), and any of the fields of addObstacle
           removeObstacle                  obstacle
+          addDesign                       name, and optionally template (as in "new") or width, height and depth (800, 720,
+                                          560): a new design of a cabinet in this project, which becomes the current one.
+                                          A project has one or more designs; they share the standards. Commands of the
+                                          cabinet change the current design. In every "apply", design 1 is current first.
+          useDesign                       design (number from 1, or name): the following commands change this design
+          renameDesign                    value: the new name of the current design. Names are unique.
+          removeDesign                    design: removes it, unless it is placed in the room or is the only one
+          copyDesign                      name: a copy of the current design with new part IDs, which becomes current
+          addInstance                     places a design in the room: optionally design (the current one if missing),
+                                          then either wall, along (from the start of the wall to the side of the piece
+                                          nearer to it) and gap (from the wall to its back, 0 if missing): the piece
+                                          stands with its back to the wall and follows it when the wall changes; or x, y
+                                          (where the front left corner of the body is) and angle (0: the front looks to
+                                          -y; 180: to +y, as against wall 1). elevation: from the floor to its lowest
+                                          point, base included, 0 if missing. "show" lists room.instances with the
+                                          footprint (corners on the plan), bottom and top of each.
+          setInstance                     instance (number from 1), and any of design, wall, along, gap, x, y, angle,
+                                          elevation. Giving wall or x/y changes the kind of placement.
+          removeInstance                  instance
+          makeUnique                      instance, name: the instance gets its own copy of its design, which becomes
+                                          the current design. Other instances keep the original.
           setStandard                     name, value: doorGap, doorMargin (distance of the doors to the outside of the
                                           body), shelfWidthClearance and shelfDepthReduction (how much a loose shelf is
                                           narrower and shallower), backMargin (how much the back is smaller on every

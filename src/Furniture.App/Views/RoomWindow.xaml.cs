@@ -17,6 +17,7 @@ public partial class RoomWindow : Window
         DataContext = _viewModel = viewModel;
         InitializeComponent();
         Plan.WallClicked += viewModel.SelectWall;
+        Plan.InstanceClicked += id => viewModel.SelectInstance(id);
     }
 
     protected override void OnPreviewKeyDown(KeyEventArgs e)

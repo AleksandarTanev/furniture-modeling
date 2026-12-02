@@ -52,6 +52,8 @@ In PowerShell, run `[Console]::OutputEncoding = [Text.Encoding]::UTF8` before yo
 - **Drawings (`furn drawings`) are for the workshop.** Write them only when the user asks, to a new file name, and say that the measurements of joints and fittings are examples until a sample has been drilled.
 - **The cutting plan (`furn cutting`) uses the kerf and trim of the standards,** which are examples until the workshop has entered its own. Say so when you report sheets or waste, and report every part in "notPlaced" and every file in "otherRules". To cut several cabinets together, give all their files to one `furn cutting`.
 - **A room (`createRoom`) is measured wall by wall,** counterclockwise with the room on the left. Never calculate corners or lengths yourself: give the measured lengths and corners, and report "lastWallDifference" to the user. If it is more than a few mm, a measurement is wrong; ask, do not adjust.
+- **A project can have several designs.** Every `apply` starts with design 1; put `useDesign` before the commands of another design. "cabinet", "inside" and "partList" in the output are those of the current design at the end; "designs" lists all with the current one marked.
+- **Furniture in the room (`addInstance`)** is placed against a wall with wall, along and gap whenever it stands against one, so that it follows the wall. Report "footprint", "bottom" and "top" of each instance; the program does not yet warn about pieces that overlap. To change one piece only, use `makeUnique` and then change the copy.
 - **One part only gets a material of the same thickness.** `setBoard` changes the whole cabinet.
 - **`grain` "alongLength" means along the length of the part,** which is vertical for sides, dividers and doors.
 

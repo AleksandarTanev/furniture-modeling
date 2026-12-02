@@ -14,9 +14,9 @@ public class RoomTests
     private static Room Walls(params (decimal Length, decimal Angle)[] walls) =>
         new(new(walls.Select(w => new Wall(RoomItemId.New(), w.Length, w.Angle, 100m))), 2600m);
 
-    private Room Room => _document.Parameters.Room!;
+    private Room Room => _document.Room!;
 
-    private void Do(ICabinetCommand command) => Assert.Null(_document.Execute(command));
+    private void Do(IRoomCommand command) => Assert.Null(_document.Execute(command));
 
     private Wall WallAt(int number) => Room.Walls[number - 1];
 
@@ -120,7 +120,7 @@ public class RoomTests
         Assert.True(_document.Undo());
         Assert.Equal(2600m, Room.Height);
         Assert.True(_document.Undo());
-        Assert.Null(_document.Parameters.Room);
+        Assert.Null(_document.Room);
         Assert.Equal(CabinetError.RoomItemNotFound, new Func<CabinetError?>(() =>
         {
             Do(new CreateRoom(4200m, 3100m, 2600m, 100m));
@@ -129,7 +129,7 @@ public class RoomTests
         Assert.Equal(CabinetError.RoomInvalid, _document.Execute(new SetRoomColors(new("red", "#000000", "#FFFFFF"))));
         Do(new SetRoomColors(new("#FF0000", "#000000", "#ffffff")));
         Do(new RemoveRoom());
-        Assert.Null(_document.Parameters.Room);
+        Assert.Null(_document.Room);
     }
 
     // A door of 900 at 500 in the first wall, 2000 high; a window of 1200 at 2500, from 900 to 2100.

@@ -285,8 +285,9 @@ public sealed partial class MainViewModel
         _autosavedState = null;
     }
 
+    /// <summary>With several designs, the current one is named too.</summary>
     private void UpdateTitle() =>
-        Title = $"{(IsModified ? "*" : "")}{ProjectName} - {Text.Get("AppTitle")}";
+        Title = $"{(IsModified ? "*" : "")}{ProjectName}{(_document.Designs.Count > 1 ? $" ({_document.Design.Name})" : "")} - {Text.Get("AppTitle")}";
 
     private static string NameOf(string? path) =>
         path is null ? Text.Get("Untitled") : Path.GetFileNameWithoutExtension(path);

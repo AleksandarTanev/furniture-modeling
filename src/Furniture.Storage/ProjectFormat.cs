@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Furniture.Core.Cabinets;
 using Furniture.Core.Doors;
+using Furniture.Core.Editing;
 using Furniture.Core.Drawers;
 using Furniture.Core.Fittings;
 using Furniture.Core.Joints;
@@ -18,7 +19,7 @@ namespace Furniture.Storage;
 /// </summary>
 internal static class ProjectFormat
 {
-    public const int CurrentVersion = 14;
+    public const int CurrentVersion = 15;
 
     /// <summary>Upper limits that keep a damaged file from exhausting memory or time.</summary>
     private const decimal MaxSize = 100_000m;
@@ -36,7 +37,18 @@ internal static class ProjectFormat
         Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false) },
     };
 
-    private sealed record FileDto(int FormatVersion, CabinetDto Cabinet, StandardsDto Standards, PartDto[] Parts);
+    /// <summary>The first design is in Cabinet and Parts, as before version 15; the others follow it.</summary>
+    private sealed record FileDto(
+        int FormatVersion, CabinetDto Cabinet, StandardsDto Standards, PartDto[] Parts, Guid? Design = null, string? Name = null,
+        DesignDto[]? OtherDesigns = null, RoomDto? Room = null);
+
+    /// <summary>Since version 15.</summary>
+    private sealed record DesignDto(Guid Id, string Name, CabinetDto Cabinet, PartDto[] Parts);
+
+    /// <summary>Since version 15. Against a wall with Wall, Along and Gap; else free with X, Y and Angle.</summary>
+    private sealed record InstanceDto(
+        Guid Id, Guid Design, decimal Elevation, Guid? Wall = null, decimal? Along = null, decimal? Gap = null,
+        decimal? X = null, decimal? Y = null, decimal? Angle = null);
 
     private sealed record CabinetDto(
         decimal Width, decimal Height, decimal Depth, SectionDto Interior, int Doors, OverrideDto[] Changes,
@@ -44,7 +56,8 @@ internal static class ProjectFormat
         DrawersDto[]? Drawers = null, PanelDto[]? Panels = null, RoomDto? Room = null);
 
     /// <summary>The measured room. Since version 14, and only if there is one.</summary>
-    private sealed record RoomDto(decimal Height, WallDto[] Walls, OpeningDto[] Openings, ObstacleDto[] Obstacles, ColorsDto Colors);
+    private sealed record RoomDto(
+        decimal Height, WallDto[] Walls, OpeningDto[] Openings, ObstacleDto[] Obstacles, ColorsDto Colors, InstanceDto[]? Instances = null);
 
     private sealed record WallDto(Guid Id, decimal Length, decimal Angle, decimal Thickness);
 
@@ -77,7 +90,25 @@ internal static class ProjectFormat
             o.Offset, o.Width, o.Height, o.Sill)).ToArray(),
         r.Obstacles.Select(o => new ObstacleDto(o.Id.Value, o.Wall.Value, Enum.Parse<ObstacleKindDto>(o.Kind.ToString()),
             o.Offset, o.Elevation, o.Width, o.Height, o.Depth)).ToArray(),
-        new ColorsDto(r.Colors.Walls, r.Colors.Floor, r.Colors.Ceiling));
+        new ColorsDto(r.Colors.Walls, r.Colors.Floor, r.Colors.Ceiling),
+        r.Instances.Select(i => i.Placement switch
+        {
+            WallPlacement w => new InstanceDto(i.Id.Value, i.Design.Value, i.Elevation, w.Wall.Value, w.Along, w.Gap),
+            FreePlacement f => new InstanceDto(i.Id.Value, i.Design.Value, i.Elevation, X: f.X, Y: f.Y, Angle: f.Angle),
+            _ => throw new ArgumentException("Unknown placement."),
+        }).ToArray());
+
+    private static FurnitureInstance FromDto(InstanceDto i)
+    {
+        var free = i.X is not null || i.Y is not null || i.Angle is not null;
+        InstancePlacement placement = (i.Wall, i.Along, i.Gap, free) switch
+        {
+            ({ } wall, { } along, { } gap, false) => new WallPlacement(new RoomItemId(wall), along, gap),
+            (null, null, null, true) when i.X is { } x && i.Y is { } y && i.Angle is { } angle => new FreePlacement(x, y, angle),
+            _ => throw Invalid("instance"),
+        };
+        return new FurnitureInstance(new RoomItemId(i.Id), new DesignId(i.Design), placement, i.Elevation);
+    }
 
     private static Room FromDto(RoomDto r) => new Room(
         new(Limited(r.Walls).Select(w => new Wall(new RoomItemId(w.Id), w.Length, w.Angle, w.Thickness))), r.Height)
@@ -87,6 +118,7 @@ internal static class ProjectFormat
         Obstacles = new(Limited(r.Obstacles).Select(o => new Obstacle(new RoomItemId(o.Id), new RoomItemId(o.Wall),
             Enum.Parse<ObstacleKind>(o.Kind.ToString()), o.Offset, o.Elevation, o.Width, o.Height, o.Depth))),
         Colors = new RoomColors(r.Colors.Walls, r.Colors.Floor, r.Colors.Ceiling),
+        Instances = new(Limited(r.Instances ?? []).Select(FromDto)),
     };
 
     /// <summary>A free panel. Since version 12.</summary>
@@ -309,25 +341,29 @@ internal static class ProjectFormat
 
     public static byte[] Serialize(Project project)
     {
-        var c = project.Cabinet;
-        var s = project.Standards;
+        var first = project.Designs[0];
         return JsonSerializer.SerializeToUtf8Bytes(new FileDto(
-            CurrentVersion,
-            new CabinetDto(c.Width, c.Height, c.Depth, ToDto(c.Interior, null), c.DoorCount,
-                c.Overrides.OrderBy(o => o.Key.Value).Select(o => ToDto(o.Key, o.Value)).ToArray(),
-                DoorSet.Find(c.Doors, null) is { } w ? ToDto(w.Mount) : null, DoorSet.Find(c.Doors, null) is { } x ? ToDto(x.Hinges) : null,
-                c.Doors.Where(d => d.Section is not null)
-                    .Select(d => new DoorsDto(d.Section!.Value.Value, d.Count, ToDto(d.Mount), ToDto(d.Hinges))).ToArray(),
-                c.Drawers.Select(d => new DrawersDto(d.Section.Value, d.Count, Enum.Parse<DrawerFrontDto>(d.Front.ToString()),
-                    d.Heights.ToArray())).ToArray(),
-                c.FreePanels.Select(ToDto).ToArray(),
-                c.Room is { } room ? ToDto(room) : null),
-            ToDto(s),
-            project.PartIds
-                .OrderBy(p => p.Key.Role).ThenBy(p => p.Key.Section?.Value).ThenBy(p => p.Key.Index)
-                .Select(p => new PartDto(ToDto(p.Key.Role), p.Key.Index, p.Value.Value, p.Key.Section?.Value))
-                .ToArray()), Options);
+            CurrentVersion, ToDto(first.Design.Parameters), ToDto(project.Standards), ToDto(first.PartIds), first.Design.Id.Value,
+            first.Design.Name,
+            project.Designs.Skip(1).Select(d => new DesignDto(d.Design.Id.Value, d.Design.Name, ToDto(d.Design.Parameters), ToDto(d.PartIds)))
+                .ToArray(),
+            project.Room is { } room ? ToDto(room) : null), Options);
     }
+
+    private static CabinetDto ToDto(CabinetParameters c) =>
+        new(c.Width, c.Height, c.Depth, ToDto(c.Interior, null), c.DoorCount,
+            c.Overrides.OrderBy(o => o.Key.Value).Select(o => ToDto(o.Key, o.Value)).ToArray(),
+            DoorSet.Find(c.Doors, null) is { } w ? ToDto(w.Mount) : null, DoorSet.Find(c.Doors, null) is { } x ? ToDto(x.Hinges) : null,
+            c.Doors.Where(d => d.Section is not null)
+                .Select(d => new DoorsDto(d.Section!.Value.Value, d.Count, ToDto(d.Mount), ToDto(d.Hinges))).ToArray(),
+            c.Drawers.Select(d => new DrawersDto(d.Section.Value, d.Count, Enum.Parse<DrawerFrontDto>(d.Front.ToString()),
+                d.Heights.ToArray())).ToArray(),
+            c.FreePanels.Select(ToDto).ToArray());
+
+    private static PartDto[] ToDto(IReadOnlyDictionary<PartSlot, PartId> ids) => ids
+        .OrderBy(p => p.Key.Role).ThenBy(p => p.Key.Section?.Value).ThenBy(p => p.Key.Index)
+        .Select(p => new PartDto(ToDto(p.Key.Role), p.Key.Index, p.Value.Value, p.Key.Section?.Value))
+        .ToArray();
 
     public static int ReadVersion(byte[] json)
     {
@@ -344,53 +380,84 @@ internal static class ProjectFormat
             2 => Upgrade(Read<FileDto2>(json)),
             _ => Read<FileDto>(json),
         };
-        var sectionIds = ReadVersion(json) < 4 ? null : new HashSet<Guid>();
-        var cabinet = new CabinetParameters(
-            file.Cabinet.Width, file.Cabinet.Height, file.Cabinet.Depth)
-        {
-            Doors = ReadDoors(file.Cabinet),
-            Drawers = ReadDrawers(file.Cabinet),
-            Interior = FromDto(file.Cabinet.Interior, sectionIds),
-            Overrides = ReadChanges(file.Cabinet.Changes),
-            FreePanels = new(Limited(file.Cabinet.Panels ?? []).Select(FromDto)),
-            Room = file.Cabinet.Room is { } room ? FromDto(room) : null,
-        };
-        if (ReadVersion(json) < 14 && file.Cabinet.Room is not null) throw Invalid("room");
-        if (file.Cabinet.Interior.Size is not null) throw Invalid("interior size");
+        var version = ReadVersion(json);
         var standards = FromDto(file.Standards);
-        if (ReadVersion(json) >= 6 && file.Standards.Joints is null) throw Invalid("joints");
-        if (ReadVersion(json) >= 7 && file.Standards.Fittings is null) throw Invalid("fittings");
-        if (ReadVersion(json) >= 8 && (file.Standards.Hinges is null || file.Cabinet.SectionDoors is null
+        if (version >= 6 && file.Standards.Joints is null) throw Invalid("joints");
+        if (version >= 7 && file.Standards.Fittings is null) throw Invalid("fittings");
+        if (version >= 8 && (file.Standards.Hinges is null || file.Cabinet.SectionDoors is null
             || file.Standards.Fittings!.Measurements.Count != FittingStandards.Fields.Count))
             throw Invalid("doors");
 
-        if (ReadVersion(json) >= 9 && (file.Cabinet.Drawers is null || file.Standards.Drawers is null
+        if (version >= 9 && (file.Cabinet.Drawers is null || file.Standards.Drawers is null
             || file.Standards.DrawerBoard is null || file.Standards.DrawerBottom is null))
             throw Invalid("drawers");
 
-        if (ReadVersion(json) >= 10 && (file.Standards.SheetLength is null || file.Standards.SheetWidth is null
+        if (version >= 10 && (file.Standards.SheetLength is null || file.Standards.SheetWidth is null
             || file.Standards.Drawers!.Corners is null))
             throw Invalid("sheets");
 
-        if (ReadVersion(json) >= 11 && file.Standards.BandAllowance is null) throw Invalid("band allowance");
-        if (ReadVersion(json) >= 12 && file.Cabinet.Panels is null) throw Invalid("panels");
-        if (ReadVersion(json) >= 13 && (file.Standards.Kerf is null || file.Standards.SheetTrim is null)) throw Invalid("kerf");
+        if (version >= 11 && file.Standards.BandAllowance is null) throw Invalid("band allowance");
+        if (version >= 12 && file.Cabinet.Panels is null) throw Invalid("panels");
+        if (version >= 13 && (file.Standards.Kerf is null || file.Standards.SheetTrim is null)) throw Invalid("kerf");
+        if (version < 14 && file.Cabinet.Room is not null) throw Invalid("room");
+        if (version < 15 && (file.Room is not null || file.Cabinet.Room?.Instances is not null)) throw Invalid("room");
+        if (version >= 15 && (file.Design is null || file.Name is null || file.OtherDesigns is null || file.Cabinet.Room is not null))
+            throw Invalid("designs");
+        if (Limited(file.OtherDesigns ?? []).Length + 1 > Design.MaxDesigns) throw Invalid("designs");
+
+        var designs = new List<DesignData>();
+        var (cabinet, ids) = ReadDesign(file.Cabinet, file.Parts, standards, version);
+        designs.Add(new DesignData(new Design(file.Design is { } id ? new DesignId(id) : DesignId.New(), file.Name ?? CabinetDocument.DefaultName, cabinet), ids));
+        foreach (var d in file.OtherDesigns ?? [])
+        {
+            var (parameters, partIds) = ReadDesign(d.Cabinet, d.Parts, standards, version);
+            designs.Add(new DesignData(new Design(new DesignId(d.Id), d.Name, parameters), partIds));
+        }
+
+        if (designs.Select(d => d.Design.Id).Distinct().Count() != designs.Count || designs.Any(d => !Design.IsName(d.Design.Name))
+            || designs.Select(d => d.Design.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != designs.Count)
+            throw Invalid("designs");
+        var allIds = designs.SelectMany(d => d.PartIds.Values).ToList();
+        if (allIds.Distinct().Count() != allIds.Count) throw Invalid("part ids");
+
+        // Version 14 had the room in the cabinet.
+        var room = (file.Room ?? file.Cabinet.Room) is { } r ? FromDto(r) : null;
+        if (room is not null && RoomValidator.Validate(room, designs.Select(d => d.Design.Id).ToList()) is not null) throw Invalid("room");
+        return new Project(designs, standards, room);
+    }
+
+    private static (CabinetParameters Cabinet, IReadOnlyDictionary<PartSlot, PartId> Ids) ReadDesign(
+        CabinetDto c, PartDto[] partDtos, WorkshopStandards standards, int version)
+    {
+        if (version >= 8 && c.SectionDoors is null) throw Invalid("doors");
+        if (version >= 9 && c.Drawers is null) throw Invalid("drawers");
+        if (version >= 12 && c.Panels is null) throw Invalid("panels");
+        var sectionIds = version < 4 ? null : new HashSet<Guid>();
+        var cabinet = new CabinetParameters(c.Width, c.Height, c.Depth)
+        {
+            Doors = ReadDoors(c),
+            Drawers = ReadDrawers(c),
+            Interior = FromDto(c.Interior, sectionIds),
+            Overrides = ReadChanges(c.Changes),
+            FreePanels = new(Limited(c.Panels ?? []).Select(FromDto)),
+        };
+        if (c.Interior.Size is not null) throw Invalid("interior size");
 
         // Checked before the cabinet is built, so that a wrong count cannot create millions of parts.
-        if (file.Parts.Length > MaxParts || file.Parts.Length != 5L + cabinet.Doors.Sum(d => (long)d.Count)
+        if (partDtos.Length > MaxParts || partDtos.Length != 5L + cabinet.Doors.Sum(d => (long)d.Count)
             + cabinet.Drawers.Sum(d => (long)d.Count * (d.Front == DrawerFront.Inner ? 5 : 6)) + (standards.Fittings.HasPlinth ? 1 : 0))
             throw Invalid("part count");
         if (CabinetValidator.Validate(cabinet, standards) is not null) throw Invalid("cabinet");
 
-        var ids = file.Parts.ToDictionary(p => new PartSlot(FromDto(p.Role), p.Index, p.Section is { } id ? new SectionId(id) : null), p => new PartId(p.Id));
+        var ids = partDtos.ToDictionary(p => new PartSlot(FromDto(p.Role), p.Index, p.Section is { } id ? new SectionId(id) : null), p => new PartId(p.Id));
         var parts = CabinetBuilder.Build(
             cabinet, standards, slot => ids.TryGetValue(slot, out var part) ? part : throw Invalid("part slots"));
         if (parts.Any(p => p.Id == default) || parts.Select(p => p.Id).Distinct().Count() != parts.Count)
             throw Invalid("part ids");
 
-        if (cabinet.Overrides.Only(parts).Count != file.Cabinet.Changes.Length) throw Invalid("changes");
+        if (cabinet.Overrides.Only(parts).Count != c.Changes.Length) throw Invalid("changes");
 
-        return new Project(cabinet, standards, ids);
+        return (cabinet, ids);
     }
 
     private static ValueList<DoorSet> ReadDoors(CabinetDto c)

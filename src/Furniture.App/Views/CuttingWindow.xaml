@@ -20,6 +20,8 @@
         </DockPanel>
         <DockPanel DockPanel.Dock="Left" Width="230" Margin="12,0,6,12">
             <TextBlock DockPanel.Dock="Top" Text="{r:Loc CuttingPiecesHeading}" FontWeight="SemiBold" Margin="0,0,0,6" />
+            <Button DockPanel.Dock="Top" AutomationProperties.AutomationId="CuttingProjectDesigns" Content="{r:Loc CuttingProjectDesigns}"
+                    Command="{Binding AddProjectDesignsCommand}" Padding="10,3" Margin="0,0,0,6" HorizontalAlignment="Left" />
             <Button DockPanel.Dock="Top" AutomationProperties.AutomationId="CuttingAddProjects" Content="{r:Loc CuttingAddProjects}"
                     Command="{Binding AddProjectsCommand}" Padding="10,3" Margin="0,0,0,8" HorizontalAlignment="Left" />
             <TextBlock DockPanel.Dock="Bottom" Text="{Binding RulesNotice}" TextWrapping="Wrap" Foreground="#B26A00" Margin="0,8,0,0" />

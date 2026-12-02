@@ -121,6 +121,28 @@ public sealed class CuttingTests : IDisposable
         Assert.Equal(4m, cutting.Plan.Kerf);
     }
 
+    // Cabinet 2 stands twice in the room, Cabinet 1 not at all: all designs of the project are Cabinet 1 once and Cabinet 2 twice.
+    [Fact]
+    public void All_designs_of_the_project_are_cut_as_often_as_they_stand_in_the_room()
+    {
+        _vm.NewDesignCommand.Execute(null);
+        _vm.CreateRoomCommand.Execute(null);
+        _vm.PlaceDesignCommand.Execute(null);
+        _vm.PlaceDesignCommand.Execute(null);
+        var cutting = Open();
+        Assert.Equal(["1  Cabinet 2"], cutting.Pieces.Select(p => p.Text));
+        cutting.AddProjectDesignsCommand.Execute(null);
+        Assert.Equal(["1  Cabinet 1", "2  Cabinet 2", "3  Cabinet 2"], cutting.Pieces.Select(p => p.Text));
+        Assert.Equal(3 * _vm.Parts.Count, cutting.Plan.Materials.Sum(m => m.PartCount));
+
+        // A file with two designs brings both.
+        _dialogs.Path = Path.Combine(_folder, "kitchen.furn");
+        _vm.SaveAsCommand.Execute(null);
+        _dialogs.OpenMany = [_dialogs.Path];
+        cutting.AddProjectsCommand.Execute(null);
+        Assert.Equal(["4  kitchen: Cabinet 1", "5  kitchen: Cabinet 2"], cutting.Pieces.Skip(3).Select(p => p.Text));
+    }
+
     [Fact]
     public void The_plan_is_saved_as_pdf()
     {

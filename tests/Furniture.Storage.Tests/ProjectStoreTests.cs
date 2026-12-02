@@ -228,12 +228,74 @@ public sealed class ProjectStoreTests : IDisposable
             "changes": [],
             """);
 
+    /// <summary>A file of format version 15: named designs, and the room with instances. It must stay readable forever; never edit it.</summary>
+    private static readonly string Version15 = Version13
+        .Replace("\"formatVersion\": 13,", """
+            "formatVersion": 15,
+            "design": "00000000-0000-0000-0000-0000000000d1",
+            "name": "Kitchen base",
+            "otherDesigns": [],
+            "room": {
+              "height": 2600,
+              "walls": [
+                { "id": "00000000-0000-0000-0000-0000000000a1", "length": 4200, "angle": 90, "thickness": 100 },
+                { "id": "00000000-0000-0000-0000-0000000000a2", "length": 3100, "angle": 90, "thickness": 100 },
+                { "id": "00000000-0000-0000-0000-0000000000a3", "length": 4200, "angle": 90, "thickness": 100 },
+                { "id": "00000000-0000-0000-0000-0000000000a4", "length": 3100, "angle": 90, "thickness": 100 }
+              ],
+              "openings": [],
+              "obstacles": [],
+              "colors": { "walls": "#F2EFE9", "floor": "#C8A97E", "ceiling": "#FFFFFF" },
+              "instances": [
+                { "id": "00000000-0000-0000-0000-0000000000e1", "design": "00000000-0000-0000-0000-0000000000d1", "elevation": 0,
+                  "wall": "00000000-0000-0000-0000-0000000000a1", "along": 1000, "gap": 5 },
+                { "id": "00000000-0000-0000-0000-0000000000e2", "design": "00000000-0000-0000-0000-0000000000d1", "elevation": 1400,
+                  "x": 2000, "y": 1500.5, "angle": 90 }
+              ]
+            },
+            """);
+
+    [Fact]
+    public void Version_15_files_stay_readable()
+    {
+        WriteRaw(Version15);
+        var project = ProjectStore.Load(FilePath);
+        var design = Assert.Single(project.Designs).Design;
+        Assert.Equal((new DesignId(new Guid("00000000-0000-0000-0000-0000000000d1")), "Kitchen base"), (design.Id, design.Name));
+        var instances = project.Room!.Instances;
+        Assert.Equal(new WallPlacement(project.Room.Walls[0].Id, 1000m, 5m), instances[0].Placement);
+        Assert.Equal((new FreePlacement(2000m, 1500.5m, 90m), 1400m), (instances[1].Placement, instances[1].Elevation));
+        SaveAndCheckIdentical(project.ToDocument());
+
+        // An instance of a design that does not exist, half of each placement, and a room in the cabinet are refused.
+        WriteRaw(Version15.Replace("\"design\": \"00000000-0000-0000-0000-0000000000d1\", \"elevation\": 1400", "\"design\": \"00000000-0000-0000-0000-0000000000d9\", \"elevation\": 1400"));
+        Assert.Equal(ProjectFileError.Damaged, Assert.Throws<ProjectFileException>(() => ProjectStore.Load(FilePath)).Error);
+        WriteRaw(Version15.Replace("\"along\": 1000, \"gap\": 5", "\"along\": 1000, \"gap\": 5, \"x\": 3"));
+        Assert.Equal(ProjectFileError.Damaged, Assert.Throws<ProjectFileException>(() => ProjectStore.Load(FilePath)).Error);
+        WriteRaw(Version15.Replace("\"name\": \"Kitchen base\",", ""));
+        Assert.Equal(ProjectFileError.Damaged, Assert.Throws<ProjectFileException>(() => ProjectStore.Load(FilePath)).Error);
+    }
+
+    [Fact]
+    public void Several_designs_are_saved_with_their_own_parts()
+    {
+        var document = new CabinetDocument(new CabinetParameters(800m, 720m, 560m), WorkshopStandards.Default);
+        Assert.Null(document.AddDesign(new Design(DesignId.New(), "Wardrobe", new CabinetParameters(1000m, 2200m, 580m))));
+        Assert.Null(document.Execute(new SetShelfCount(4)));
+        Assert.Null(document.CopyDesign(document.Designs[0].Id, DesignId.New(), "Copy"));
+        Assert.Null(document.Execute(new CreateRoom(4000m, 3000m, 2600m, 100m)));
+        Assert.Null(document.Execute(new AddInstance(new FurnitureInstance(RoomItemId.New(), document.Designs[1].Id,
+            new WallPlacement(document.Room!.Walls[2].Id, 300m, 0m), 0m))));
+        SaveAndCheckIdentical(document);
+        Assert.Equal(["Cabinet 1", "Wardrobe", "Copy"], ProjectStore.Load(FilePath).Designs.Select(d => d.Design.Name));
+    }
+
     [Fact]
     public void Version_14_files_stay_readable()
     {
         WriteRaw(Version14);
         var project = ProjectStore.Load(FilePath);
-        var room = project.Cabinet.Room!;
+        var room = project.Room!;
         Assert.Equal((2600m, 4, 120.5m, 3110m), (room.Height, room.Walls.Count, room.Walls[2].Thickness, room.Walls[3].Length));
         Assert.Equal((OpeningKind.Door, 900m), (room.Openings[0].Kind, room.Openings[0].Width));
         Assert.Equal((ObstacleKind.Radiator, room.Walls[1].Id), (room.Obstacles[0].Kind, room.Obstacles[0].Wall));
@@ -247,7 +309,7 @@ public sealed class ProjectStoreTests : IDisposable
         WriteRaw(Version14.Replace("\"formatVersion\": 14", "\"formatVersion\": 13"));
         Assert.Equal(ProjectFileError.Damaged, Assert.Throws<ProjectFileException>(() => ProjectStore.Load(FilePath)).Error);
         WriteRaw(Version13);
-        Assert.Null(ProjectStore.Load(FilePath).Cabinet.Room);
+        Assert.Null(ProjectStore.Load(FilePath).Room);
     }
 
     [Fact]
@@ -476,6 +538,10 @@ public sealed class ProjectStoreTests : IDisposable
     {
         ProjectStore.Save(FilePath, Project.From(document));
         var opened = ProjectStore.Load(FilePath).ToDocument();
+        Assert.Null(opened.Select(document.Design.Id));
+        Assert.Equal(document.Designs, opened.Designs);
+        Assert.Equal(document.Room, opened.Room);
+        foreach (var design in document.Designs) Assert.Equal(document.PartsOf(design.Id), opened.PartsOf(design.Id));
         Assert.Equal((document.Parameters.Width, document.Parameters.Height, document.Parameters.Depth),
             (opened.Parameters.Width, opened.Parameters.Height, opened.Parameters.Depth));
         Assert.Equal(document.Parameters.Interior, opened.Parameters.Interior); // includes section IDs
@@ -1096,7 +1162,7 @@ public sealed class ProjectStoreTests : IDisposable
     }
 
     [Theory]
-    [InlineData("\"formatVersion\": 1", "\"formatVersion\": 15", ProjectFileError.NewerVersion)]
+    [InlineData("\"formatVersion\": 1", "\"formatVersion\": 16", ProjectFileError.NewerVersion)]
     [InlineData("\"formatVersion\": 1", "\"formatVersion\": 0", ProjectFileError.Damaged)]
     [InlineData("\"width\": 800", "\"width\": 10", ProjectFileError.Damaged)]
     [InlineData("\"width\": 800", "\"width\": 1e28", ProjectFileError.Damaged)]

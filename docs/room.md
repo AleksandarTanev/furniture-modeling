@@ -1,6 +1,6 @@
 # Room
 
-A project can have the room the furniture is for: its walls as you measured them, doors and windows, sockets, pipes and radiators, and the colors of walls, floor and ceiling. Step 5.2 places the furniture into it. The room never changes the cabinet.
+A project can have the room the furniture is for: its walls as you measured them, doors and windows, sockets, pipes and radiators, the colors of walls, floor and ceiling, and the [designs](designs.md) of the project placed in it. The room never changes a design.
 
 ## Use
 
@@ -41,6 +41,33 @@ The plan draws a door with its swing into the room, hinged at the side nearer th
 
 Sockets, switches, pipes, radiators and other things on a wall that furniture must leave room for. Each is a box: **from the start of the wall**, **above the floor** (to its bottom), **width**, **height**, and how far it comes **out of the wall**. **Add obstacle** adds a socket of 80 × 80, 300 above the floor.
 
+### Furniture
+
+The designs of the project stand in the room as **pieces**. A piece is an instance of a design: change the design, and every piece of it changes.
+
+1. Choose the design in the main window, and the wall in the room window.
+2. **Place the current design at this wall** puts it with its back to that wall, after the last piece already there, or at the start of the wall.
+3. Choose a piece in the list or click it in the plan, and set:
+
+| Field | Meaning |
+|---|---|
+| **Design** | Which design it shows |
+| **Against wall** | The wall it stands against, or **Free, anywhere** |
+| **From the start of the wall** | From the corner where the wall starts, along its inner face, to the side of the piece nearer to that corner |
+| **From the wall to its back** | A gap behind the piece, 0 for none |
+| **x**, **y** of its front left corner, **Turned** | For a free piece: where the front left corner of its body is on the plan, and how far it is turned counterclockwise. 0 has its front to the bottom of the plan, 180 to the top, as against wall 1 |
+| **Lowest point above the floor** | 0 stands on the floor, its legs or plinth included. A wall unit hangs at, for example, 1400 |
+
+- **Edit its design** shows the design of the piece in the main window.
+- **Make unique** gives this piece its own copy of the design, for example to make it narrower than the others. The copy becomes the current design.
+- **Remove** takes the piece out of the room; the design stays.
+
+The plan shows each piece by its outline, doors and back included, with a thick line at its front and the name of its design. The 3D view shows all their parts.
+
+**Example:** a room of 4000 × 3000. The cabinet of 800 × 720 × 560 is placed at wall 1, 100 from its start: it takes 100 to 900 along the wall, and with its doors (18) and back (3) it comes 581 into the room.
+
+A piece against a wall follows the wall: measure the wall again, and the piece stays at the same distance from its start. A wall with a piece against it cannot be removed; splitting it keeps the piece where it is.
+
 ### Colors
 
 Walls, floor and ceiling each have a few colors to choose from. They are used in the plan and in 3D; the ceiling is not drawn yet, so that the room can be seen from above.
@@ -58,6 +85,7 @@ Walls, floor and ceiling each have a few colors to choose from. They are used in
 - One room for each project, with its walls, openings and obstacles. Columns, niches, beams and sloped ceilings (P2), several rooms (P3) and a floor plan image to trace over (P3) are not possible yet.
 - Doors and windows are rectangular openings; their frames are not drawn.
 - Obstacles are boxes on a wall, not free-standing.
-- The room has no furniture yet: that is step 5.2.
+- Pieces are placed by typing, not yet by dragging in the plan, and the program does not yet warn when pieces overlap each other, a wall or an obstacle (step 5.2b).
+- A piece is the design as it is; changing its size only for this one place ("overrides") is not possible. Use **Make unique**.
 
-By prompt: `createRoom`, `setRoom`, `setWall`, `splitWall`, `removeWall`, `addOpening`, `setOpening`, `removeOpening`, `addObstacle`, `setObstacle`, `removeObstacle`, `removeRoom`; `show` lists the room. See [Designing by prompt](furn-guide.md).
+By prompt: `createRoom`, `setRoom`, `setWall`, `splitWall`, `removeWall`, `addOpening`, `setOpening`, `removeOpening`, `addObstacle`, `setObstacle`, `removeObstacle`, `removeRoom`, `addInstance`, `setInstance`, `removeInstance`, `makeUnique`; `show` lists the room with its pieces. See [Designing by prompt](furn-guide.md).

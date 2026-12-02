@@ -134,7 +134,7 @@ public sealed class RoomEditingTests : IDisposable
         _vm.AddWindowCommand.Execute(null);
         _dialogs.Path = Path.Combine(_folder, "room.furn");
         _vm.SaveAsCommand.Execute(null);
-        Assert.Single(ProjectStore.Load(_dialogs.Path).Cabinet.Room!.Openings);
+        Assert.Single(ProjectStore.Load(_dialogs.Path).Room!.Openings);
     }
 
     /// <summary>The real window: the plan draws, a click on a wall selects it, and the 3D view has floor, walls and obstacles.</summary>

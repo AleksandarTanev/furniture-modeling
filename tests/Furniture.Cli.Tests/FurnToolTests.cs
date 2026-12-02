@@ -448,10 +448,10 @@ public sealed class FurnToolTests : IDisposable
         var (a, b) = (Show(), JsonNode.Parse(brief)!["project"]!);
         foreach (var name in new[] { "cabinet", "outsideWithDoorsAndBack", "inside", "partList", "warnings", "totals", "panels" })
             Assert.Equal(a[name]!.ToJsonString(), b[name]!.ToJsonString());
-        Assert.Equal(12, b.AsObject().Count);
+        Assert.Equal(13, b.AsObject().Count);
 
         var result = Ok(Bookcase, "apply", FilePath, "-", "--brief", "--try");
-        Assert.Equal((false, 12), ((bool)result["saved"]!, result["project"]!.AsObject().Count));
+        Assert.Equal((false, 13), ((bool)result["saved"]!, result["project"]!.AsObject().Count));
         Assert.Equal(2, Run("[]", "apply", FilePath, "-", "--try", "--try").Code);
     }
 
@@ -718,6 +718,50 @@ public sealed class FurnToolTests : IDisposable
         Assert.Empty(room["obstacles"]!.AsArray());
         Assert.Null(Apply("""[{"do": "removeRoom"}]""")["room"]);
         Assert.Equal("noRoom", (string)Fails("""[{"do": "setRoom", "height": 2500}]""", "apply", FilePath, "-")["code"]!);
+    }
+
+    // Cabinet 1 (800 × 720 × 560) against wall 1 of 4000 × 3000, 100 from its start: x 100 to 900, its doors 581 into
+    // the room. Made unique and narrowed to 500: x 100 to 600.
+    [Fact]
+    public void A_room_is_furnished_with_designs()
+    {
+        New();
+        var project = Apply("""
+            [{"do": "createRoom", "width": 4000, "depth": 3000},
+             {"do": "addInstance", "wall": 1, "along": 100},
+             {"do": "addDesign", "name": "Wardrobe", "template": "wardrobe"},
+             {"do": "addInstance", "wall": 3, "along": 500},
+             {"do": "addInstance", "design": 1, "x": 2000, "y": 1500, "angle": 90, "elevation": 1400}]
+            """);
+        var instances = project["room"]!["instances"]!.AsArray();
+        Assert.Equal([1, 2, 1], instances.Select(i => (int)i!["design"]!));
+        Assert.Equal("""[{"x":900,"y":581},{"x":100,"y":581},{"x":100,"y":0},{"x":900,"y":0}]""", instances[0]!["footprint"]!.ToJsonString());
+        Assert.Equal((180m, 0m, 720m), ((decimal)instances[0]!["angle"]!, (decimal)instances[0]!["bottom"]!, (decimal)instances[0]!["top"]!));
+        Assert.Equal(1400m, (decimal)instances[2]!["bottom"]!);
+        Assert.Equal(["Cabinet 1", "Wardrobe"], project["designs"]!.AsArray().Select(d => (string)d!["name"]!));
+
+        // Every apply starts with design 1; useDesign changes another one.
+        project = Apply("""
+            [{"do": "useDesign", "design": "wardrobe"}, {"do": "renameDesign", "value": "Hall wardrobe"},
+             {"do": "useDesign", "design": 1}, {"do": "setWidth", "value": 600},
+             {"do": "makeUnique", "instance": 1, "name": "Narrow"}, {"do": "setWidth", "value": 500}]
+            """);
+        Assert.Equal(["Cabinet 1", "Hall wardrobe", "Narrow"], project["designs"]!.AsArray().Select(d => (string)d!["name"]!));
+        // "cabinet" is the current design: the copy.
+        Assert.Equal((500m, 600m, true), ((decimal)project["cabinet"]!["width"]!, (decimal)project["designs"]![0]!["width"]!,
+            (bool)project["designs"]![2]!["current"]!));
+        instances = project["room"]!["instances"]!.AsArray();
+        Assert.Equal([3, 2, 1], instances.Select(i => (int)i!["design"]!));
+        Assert.Equal("""[{"x":600,"y":581},{"x":100,"y":581},{"x":100,"y":0},{"x":600,"y":0}]""", instances[0]!["footprint"]!.ToJsonString());
+
+        Assert.Equal("designInUse", (string)Fails("""[{"do": "removeDesign", "design": 2}]""", "apply", FilePath, "-")["code"]!);
+        Assert.Equal("designNotFound", (string)Fails("""[{"do": "useDesign", "design": "nope"}]""", "apply", FilePath, "-")["code"]!);
+        Assert.Equal("designNameInvalid", (string)Fails("""[{"do": "addDesign", "name": "narrow"}]""", "apply", FilePath, "-")["code"]!);
+        Assert.Equal("wallInUse", (string)Fails("""[{"do": "removeWall", "wall": 1}]""", "apply", FilePath, "-")["code"]!);
+
+        project = Apply("""[{"do": "setInstance", "instance": 3, "wall": 2, "along": 0}, {"do": "removeInstance", "instance": 2}, {"do": "removeDesign", "design": 2}]""");
+        Assert.Equal(2, project["designs"]!.AsArray().Count);
+        Assert.Equal(2, (int)project["room"]!["instances"]![1]!["wall"]!);
     }
 
     [Fact]

@@ -2,7 +2,7 @@
 
 This file records the order of work and its progress. What to build, and why, is in the design document, `FurnitureProgram_Design.md`. Section numbers below refer to that document.
 
-**Current step: 5.2 (not started). 4.3 only if a CNC or cutting service is used. Stop point C is still open: build a real cabinet using only the output; drill the samples of joint, hinge and slide first**
+**Current step: 5.2a (built, waiting for the user to try it). Then 5.2b. 4.3 only if a CNC or cutting service is used. Stop point C is still open: build a real cabinet using only the output; drill the samples of joint, hinge and slide first**
 
 ## Approach
 
@@ -150,8 +150,10 @@ The program can be used for production from here.
 
 - [x] **5.1 Room:** walls, openings, obstacles, basic materials.
   Done when a real measured room can be drawn.
-- [ ] **5.2 Placement:** instances, snapping, distances, collision warning, edit in place, "Make unique".
+- [ ] **5.2a Designs and instances:** several designs in a project; instances against a wall or free, with exact distances; edit in place; "Make unique".
   Done when that room is furnished with own designs and editing a design updates its instances.
+- [ ] **5.2b Dragging, snapping and collision warning** of instances in the plan.
+  Done when a piece can be dragged to a wall or another piece exactly, and overlaps with pieces, walls and obstacles are reported.
 
 **Version 1.0.** Before release, check that every P1 feature in the design document is covered.
 
@@ -351,3 +353,12 @@ P2 and P3 features are planned after version 1.0, according to what the workshop
 | 2026-12-02 | Room > Edit room... is a window beside the cabinet with plan and 3D, on the same document: one undo history. furn has the room commands; walls, openings and obstacles are numbered from 1. Project file format 14 |
 | 2026-12-02 | Known: the UI test MarkTests.A_real_click_finds_the_hole_the_part_or_nothing fails in about half of the full runs, and also on the commit before 2.5a (3 of 3 runs), so it is not caused by 2.5a or 5.1. It passes alone. It hit-tests the real 3D view; to be investigated |
 | 2026-12-02 | Step 5.1 accepted by the user. A real measured room is still to be drawn |
+| 2026-12-02 | Step 5.2 started by the user. Split in 5.2a (designs, instances, distances, edit in place, make unique) and 5.2b (dragging with snapping, collision warning), because it does not fit in one session |
+| 2026-12-02 | A project has one or more designs and one set of standards for all of them. The document state is the whole project: designs with their parts, standards and room. Which design is current is not part of the history; undo and redo show the design they change |
+| 2026-12-02 | The room moved from the cabinet to the project. Room commands are commands of the room (IRoomCommand), checked with the designs of the project |
+| 2026-12-02 | An instance stands against a wall (wall, distance from its start to the near side, gap behind) and follows that wall, or free (front left corner of the body and an angle). Its elevation is that of its lowest point, base included. Its size is that of all its parts and fittings, doors and back included |
+| 2026-12-02 | Against a wall a piece is turned so that its front looks into the room; seen from the front, its right side is at the start of the wall |
+| 2026-12-02 | A copy of a design ("Copy", "Make unique") gets new part IDs, also for shelves and dividers; changes of single parts and free panels follow. Make unique is one undo step. A design in the room, the last design, and a wall with a piece against it cannot be removed |
+| 2026-12-02 | Project file format 15: the first design stays where version 14 had the cabinet, with its ID and name; the others follow; the room is part of the project. Older files open with one design, "Cabinet 1" |
+| 2026-12-02 | furn: addDesign, useDesign, renameDesign, removeDesign, copyDesign, addInstance, setInstance, removeInstance, makeUnique. Every apply starts with design 1 |
+| 2026-12-02 | The cutting plan can cut all designs of the project, each as often as it stands in the room and at least once; added project files bring all their designs |

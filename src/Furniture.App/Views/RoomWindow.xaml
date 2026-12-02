@@ -55,6 +55,48 @@
                     <TextBlock AutomationProperties.AutomationId="RoomSummary" Text="{Binding RoomSummary}" TextWrapping="Wrap" Foreground="#555555" Margin="0,0,0,6" />
                     <Button Content="{r:Loc RoomRemove}" Command="{Binding RemoveRoomCommand}" HorizontalAlignment="Left" />
 
+                    <TextBlock Style="{StaticResource Heading}" Text="{r:Loc RoomPiecesHeading}" />
+                    <Button AutomationProperties.AutomationId="PlaceDesign" Content="{r:Loc RoomPlaceDesign}" Command="{Binding PlaceDesignCommand}"
+                            HorizontalAlignment="Left" />
+                    <StackPanel IsEnabled="{Binding HasInstance}">
+                        <v:ChoiceBox AutomationProperties.AutomationId="RoomInstance" ItemsSource="{Binding RoomInstances}" DisplayMemberPath="Name" Choice="{Binding SelectedInstance}" />
+                        <WrapPanel>
+                            <Button Content="{r:Loc RoomEditDesign}" Command="{Binding EditInstanceDesignCommand}" />
+                            <Button Content="{r:Loc RoomMakeUnique}" Command="{Binding MakeUniqueCommand}" />
+                            <Button Content="{r:Loc RoomRemoveItem}" Command="{Binding RemoveInstanceCommand}" />
+                        </WrapPanel>
+                        <TextBlock Text="{r:Loc RoomInstanceDesign}" />
+                        <v:ChoiceBox ItemsSource="{Binding DesignChoices}" DisplayMemberPath="Name" Choice="{Binding InstanceDesign}" />
+                        <TextBlock Text="{r:Loc RoomInstanceWall}" />
+                        <v:ChoiceBox ItemsSource="{Binding InstanceWalls}" DisplayMemberPath="Name" Choice="{Binding InstanceWall}" />
+                        <UniformGrid Columns="2" Visibility="{Binding IsInstanceOnWall, Converter={StaticResource Visible}}">
+                            <StackPanel Margin="0,0,6,0">
+                                <TextBlock Text="{r:Loc RoomInstanceAlong}" TextWrapping="Wrap" />
+                                <TextBox AutomationProperties.AutomationId="InstanceAlong" DataContext="{Binding InstanceAlong}" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel>
+                                <TextBlock Text="{r:Loc RoomInstanceGap}" TextWrapping="Wrap" />
+                                <TextBox DataContext="{Binding InstanceGap}" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                        </UniformGrid>
+                        <StackPanel Visibility="{Binding IsInstanceFree, Converter={StaticResource Visible}}">
+                            <UniformGrid Columns="2">
+                                <StackPanel Margin="0,0,6,0">
+                                    <TextBlock Text="{r:Loc RoomInstanceX}" TextWrapping="Wrap" />
+                                    <TextBox DataContext="{Binding InstanceX}" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+                                <StackPanel>
+                                    <TextBlock Text="{r:Loc RoomInstanceY}" TextWrapping="Wrap" />
+                                    <TextBox DataContext="{Binding InstanceY}" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+                            </UniformGrid>
+                            <TextBlock Text="{r:Loc RoomInstanceAngle}" TextWrapping="Wrap" />
+                            <TextBox DataContext="{Binding InstanceAngle}" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+                        <TextBlock Text="{r:Loc RoomInstanceElevation}" />
+                        <TextBox DataContext="{Binding InstanceElevation}" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
+                    </StackPanel>
+
                     <TextBlock Style="{StaticResource Heading}" Text="{r:Loc RoomWallHeading}" />
                     <v:ChoiceBox AutomationProperties.AutomationId="RoomWall" ItemsSource="{Binding RoomWalls}" DisplayMemberPath="Name" Choice="{Binding SelectedWall}" />
                     <TextBlock Text="{r:Loc RoomWallLength}" />
@@ -136,12 +178,13 @@
         <TabControl Margin="0,8,8,8">
             <TabItem Header="{r:Loc RoomPlan}">
                 <v:RoomPlanView x:Name="Plan" Room="{Binding Room}" SelectedWall="{Binding SelectedWall}"
+                                Pieces="{Binding RoomPieces}" SelectedInstance="{Binding SelectedInstance}"
                                 SelectedOpening="{Binding SelectedOpening}" SelectedObstacle="{Binding SelectedObstacle}" />
             </TabItem>
             <TabItem Header="{r:Loc Room3D}">
                 <DockPanel>
                     <Button DockPanel.Dock="Top" HorizontalAlignment="Left" Margin="6" Content="{r:Loc ZoomToFit}" Click="OnFit" />
-                    <v:RoomView3D x:Name="View3D" Room="{Binding Room}" />
+                    <v:RoomView3D x:Name="View3D" Room="{Binding Room}" Pieces="{Binding RoomPieces}" />
                 </DockPanel>
             </TabItem>
         </TabControl>

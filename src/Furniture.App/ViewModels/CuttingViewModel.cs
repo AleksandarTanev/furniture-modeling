@@ -27,6 +27,10 @@ public sealed record CuttingPieceRow(
 
     public static CuttingPieceRow Of(int number, string name, CabinetDocument d, bool canRemove) =>
         new(number, name, d.Parts, d.Parameters, d.Standards, canRemove);
+
+    /// <summary>One design of a project.</summary>
+    public static CuttingPieceRow Of(int number, string name, CabinetDocument d, DesignId design, bool canRemove) =>
+        new(number, name, d.PartsOf(design), d.Designs.First(x => x.Id == design).Parameters, d.Standards, canRemove);
 }
 
 /// <summary>
@@ -62,7 +66,25 @@ public sealed partial class CuttingViewModel : ObservableObject
         _dialogs = dialogs;
         _fonts = fonts;
         _paper = PaperOptions[0];
-        Pieces.Add(CuttingPieceRow.Of(1, projectName, document, canRemove: false));
+        var name = document.Designs.Count > 1 ? document.Design.Name : projectName;
+        Pieces.Add(CuttingPieceRow.Of(1, name, document, canRemove: false));
+
+        // Each design as often as it stands in the room, and at least once.
+        _project = document.Designs.SelectMany(d => Enumerable.Repeat(d, Math.Max(1, document.Room?.Instances.Count(i => i.Design == d.Id) ?? 0)))
+            .Select(d => CuttingPieceRow.Of(0, d.Name, document, d.Id, canRemove: true)).ToList();
+        Update();
+    }
+
+    /// <summary>The designs of the project, as they were when the window opened.</summary>
+    private readonly IReadOnlyList<CuttingPieceRow> _project;
+
+    /// <summary>Cuts every design of the project: as many times as it stands in the room, at least once.</summary>
+    [RelayCommand]
+    private void AddProjectDesigns()
+    {
+        Pieces.Clear();
+        foreach (var (row, i) in _project.Select((r, i) => (r, i)))
+            Pieces.Add(row with { Number = i + 1, CanRemove = i > 0 });
         Update();
     }
 
@@ -96,8 +118,12 @@ public sealed partial class CuttingViewModel : ObservableObject
         {
             try
             {
+                // Every design of the file, named after the file and the design if it has several.
                 var document = ProjectStore.Load(path).ToDocument();
-                Pieces.Add(CuttingPieceRow.Of(Pieces.Count + 1, Path.GetFileNameWithoutExtension(path), document, canRemove: true));
+                var file = Path.GetFileNameWithoutExtension(path);
+                foreach (var design in document.Designs)
+                    Pieces.Add(CuttingPieceRow.Of(Pieces.Count + 1, document.Designs.Count > 1 ? $"{file}: {design.Name}" : file,
+                        document, design.Id, canRemove: true));
                 added = true;
             }
             catch (ProjectFileException e)

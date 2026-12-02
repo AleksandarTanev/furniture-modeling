@@ -6,7 +6,7 @@ Shows how the parts are cut from whole sheets on a panel saw: which part lies wh
 
 1. Set the sheet in the **Standards** tab (see below).
 2. **File > Cutting plan...** opens a window with the pages. The open project does not change; the window shows the cabinet as it was when it opened.
-3. **Add projects...** adds other project files, to cut them on the same sheets. Choose several at once if you like. A file added twice is two cabinets. **Remove** takes an added project out again; the open project always stays.
+3. **All designs of this project** cuts every [design](designs.md) of the project: as many times as it stands in the room, and at least once. **Add projects...** adds other project files, with all their designs, to cut them on the same sheets. Choose several at once if you like. A file added twice is two of each. **Remove** takes an added piece out again; the first one always stays.
 4. At the top right: the number of sheets and the waste of all of them.
 5. **Paper:** A4 or A3, landscape. **Print...** or **Save as PDF...**.
 

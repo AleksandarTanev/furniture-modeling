@@ -84,7 +84,7 @@ public sealed partial class MainViewModel
     private IEnumerable<FieldViewModel> RoomFields =>
     [
         RoomHeight, WallLength, WallAngle, WallThickness, OpeningOffset, OpeningWidth, OpeningHeight, OpeningSill,
-        ObstacleOffset, ObstacleElevation, ObstacleWidth, ObstacleHeight, ObstacleDepth,
+        ObstacleOffset, ObstacleElevation, ObstacleWidth, ObstacleHeight, ObstacleDepth, .. InstanceFields,
     ];
 
     public IReadOnlyList<KindChoice<OpeningKind>> OpeningKinds { get; } =
@@ -130,9 +130,10 @@ public sealed partial class MainViewModel
         ObstacleWidth = RoomField(() => Obstacle?.Width, v => Obstacle is { } o ? new SetObstacle(o with { Width = v }) : null);
         ObstacleHeight = RoomField(() => Obstacle?.Height, v => Obstacle is { } o ? new SetObstacle(o with { Height = v }) : null);
         ObstacleDepth = RoomField(() => Obstacle?.Depth, v => Obstacle is { } o ? new SetObstacle(o with { Depth = v }) : null);
+        CreateInstanceFields();
     }
 
-    private FieldViewModel RoomField(Func<decimal?> read, Func<decimal, ICabinetCommand?> command) =>
+    private FieldViewModel RoomField(Func<decimal?> read, Func<decimal, IRoomCommand?> command) =>
         new(() => _document, () => read() is { } value ? Format(value) : "",
             text => !TryParse(text, out var value) ? Text.Get("ErrorNotANumber")
                 : command(value) is { } c ? Execute(c) : Text.Get("ErrorNoRoom"),
@@ -227,12 +228,13 @@ public sealed partial class MainViewModel
     /// <summary>Shows the room of the document. Called after every change.</summary>
     private void ShowRoom()
     {
-        Room = _document.Parameters.Room;
+        Room = _document.Room;
         if (Room is not { } room)
         {
             RoomWalls = WallOpenings = WallObstacles = [];
             RoomSummary = WallNote = "";
             SelectRoomItems(null, null, null);
+            ShowInstances();
             return;
         }
 
@@ -250,6 +252,7 @@ public sealed partial class MainViewModel
         // Keep what is selected if it still exists.
         var wall = room.Walls.Any(w => w.Id == _selectedWall) ? _selectedWall : room.Walls[0].Id;
         SelectRoomItems(wall, _selectedOpening, _selectedObstacle, keep: true);
+        ShowInstances();
     }
 
     /// <summary>
@@ -284,7 +287,7 @@ public sealed partial class MainViewModel
             OnPropertyChanged(name);
 
         if (changed || !keep)
-            foreach (var field in RoomFields.Where(f => f.Error is null)) field.Restore();
+            foreach (var field in RoomFields.Except(InstanceFields).Where(f => f.Error is null)) field.Restore();
         else
         {
             // The calculated corner of the first and last wall follows the other walls.
@@ -357,6 +360,17 @@ public sealed partial class MainViewModel
     private void RemoveObstacle()
     {
         if (Obstacle is { } o) Do(new RemoveObstacle(o.Id));
+    }
+
+    private string? Execute(IRoomCommand command) =>
+        _document.Execute(command) is { } error ? Describe(error) : null;
+
+    private void Do(IRoomCommand command)
+    {
+        CommitEdits();
+        var error = Execute(command);
+        CommitEdits();
+        if (error is not null) ErrorMessage = error;
     }
 
     /// <summary>Opens the window of the room.</summary>

@@ -67,6 +67,24 @@ public enum CabinetError
 
     /// <summary>The wall, opening or obstacle does not exist.</summary>
     RoomItemNotFound,
+
+    /// <summary>A piece of furniture stands against the wall.</summary>
+    WallInUse,
+
+    /// <summary>There is no such design.</summary>
+    DesignNotFound,
+
+    /// <summary>The name of a design is empty, too long, or already used by another design.</summary>
+    DesignNameInvalid,
+
+    /// <summary>The design is placed in the room.</summary>
+    DesignInUse,
+
+    /// <summary>A project keeps at least one design.</summary>
+    LastDesign,
+
+    /// <summary>A project has at most 200 designs.</summary>
+    TooManyDesigns,
 }
 
 public static class CabinetValidator
@@ -75,7 +93,6 @@ public static class CabinetValidator
     public static CabinetError? Validate(CabinetParameters p, WorkshopStandards s)
     {
         if (p.Doors.Any(d => d.Count < 0)) return CabinetError.InvalidCount;
-        if (p.Room is { } room && Rooms.RoomValidator.Validate(room) is { } roomError) return roomError;
         if (p.FreePanels.Count > Panels.FreePanel.MaxCount
             || p.FreePanels.Select(x => x.Id).Distinct().Count() != p.FreePanels.Count) return CabinetError.PanelInvalid;
         foreach (var panel in p.FreePanels)

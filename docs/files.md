@@ -49,6 +49,7 @@ Files of every older version open, and are stored in the newest format when you 
 | 12 | 1.6a | Free panels |
 | 13 | 4.1 | Saw kerf and sheet trim. Older files get the examples 4 and 10 |
 | 14 | 5.1 | The room, if there is one |
+| 15 | 5.2a | Several named designs; the room belongs to the project and holds pieces of furniture |
 
 ## Where things are
 
