@@ -43,4 +43,7 @@ public interface IDialogs
 
     /// <summary>Shows the labels in a window of their own.</summary>
     void ShowLabels(LabelsViewModel labels);
+
+    /// <summary>Shows the cutting plan in a window of its own.</summary>
+    void ShowCutting(CuttingViewModel cutting);
 }

@@ -47,6 +47,10 @@ public sealed class FakeDialogs : IDialogs
 
     public void ShowLabels(LabelsViewModel labels) => Labels = labels;
 
+    public CuttingViewModel? Cutting { get; private set; }
+
+    public void ShowCutting(CuttingViewModel cutting) => Cutting = cutting;
+
     public string? PickSave(string suggestedName) => Path;
 
     public bool Overwrite { get; set; }

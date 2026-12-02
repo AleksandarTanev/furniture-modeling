@@ -319,6 +319,8 @@ public sealed partial class MainViewModel
             Create("BandAllowance", s => s.BandAllowance, (s, v) => s with { BandAllowance = v }),
             Create("SheetLength", s => s.SheetLength, (s, v) => s with { SheetLength = v }),
             Create("SheetWidth", s => s.SheetWidth, (s, v) => s with { SheetWidth = v }),
+            Create("Kerf", s => s.Kerf, (s, v) => s with { Kerf = v }),
+            Create("SheetTrim", s => s.SheetTrim, (s, v) => s with { SheetTrim = v }),
         ];
 
         StandardField Create(

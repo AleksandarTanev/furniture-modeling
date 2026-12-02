@@ -9,7 +9,7 @@ public enum WarningKind
     /// <summary>Two parts are at the same place. What is in a groove or rebate of the other does not count.</summary>
     PartsOverlap,
 
-    /// <summary>The part cannot be cut from one sheet, with its grain along the sheet.</summary>
+    /// <summary>The part cannot be cut from one sheet without its trim, with its grain along the sheet.</summary>
     LargerThanSheet,
 
     /// <summary>A hole or groove of the user meets another hole or groove of the part.</summary>
@@ -42,11 +42,11 @@ public static class CabinetChecks
         return warnings;
     }
 
-    /// <summary>The cut size, with the grain along the length of the sheet.</summary>
+    /// <summary>The cut size fits on a sheet without its trim, with the grain along the length of the sheet.</summary>
     public static bool FitsSheet(Part part, WorkshopStandards s)
     {
         var cut = CutSizeCalculator.Calculate(part.Size, part.Banding, s.PreMilling);
-        bool Fits(decimal alongSheet, decimal across) => alongSheet <= s.SheetLength && across <= s.SheetWidth;
+        bool Fits(decimal alongSheet, decimal across) => alongSheet <= s.UsableSheetLength && across <= s.UsableSheetWidth;
         return part.Grain switch
         {
             GrainDirection.AlongLength => Fits(cut.Length, cut.Width),

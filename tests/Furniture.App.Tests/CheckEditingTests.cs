@@ -30,7 +30,7 @@ public class CheckEditingTests
         Assert.Empty(_vm.Warnings);
         Visit(_vm.Height, "2900");
         Assert.Equal(5, _vm.Warnings.Count); // sides, doors and back
-        Assert.Equal("Left side is larger than a sheet of 2800 × 2070, with its grain along the sheet.", _vm.Warnings[0].Text);
+        Assert.Equal("Left side is larger than a sheet of 2800 × 2070 without 10 trim on every edge, with its grain along the sheet.", _vm.Warnings[0].Text);
         Visit(_vm.StandardFields.Single(f => f.Id == "SheetLength").Field, "3000");
         Assert.Empty(_vm.Warnings);
     }

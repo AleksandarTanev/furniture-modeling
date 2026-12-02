@@ -45,7 +45,7 @@ A name that starts with `=`, `+`, `-` or `@` gets a `'` in front of it in a CSV 
 
 ## Limits
 
-- The area is that of the parts, not of the sheets you need. Sheets, kerf and waste come with the cutting plans (phase 4).
+- The area is that of the parts, not of the sheets you need. Sheets, kerf and waste are in the [cutting plan](cutting.md).
 - Rows are not sorted by material or size yet; they are in the order of the [parts](parts.md).
 - There are no prices. The program is for the workshop only.
 - The drilling of a part is not in the cut list. It is on the [part drawings](part-drawings.md), which use the same part numbers.

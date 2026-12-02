@@ -58,7 +58,8 @@ public static class ProjectView
                 ["doorGap"] = N(s.DoorGap), ["doorMargin"] = N(s.DoorMargin),
                 ["shelfWidthClearance"] = N(s.ShelfWidthClearance), ["shelfDepthReduction"] = N(s.ShelfDepthReduction),
                 ["backMargin"] = N(s.BackMargin), ["preMilling"] = N(s.PreMilling), ["bandAllowance"] = N(s.BandAllowance),
-                ["sheetLength"] = N(s.SheetLength), ["sheetWidth"] = N(s.SheetWidth),
+                ["sheetLength"] = N(s.SheetLength), ["sheetWidth"] = N(s.SheetWidth), ["kerf"] = N(s.Kerf),
+                ["sheetTrim"] = N(s.SheetTrim),
                 ["joints"] = Joints(s.Joints),
                 ["fittings"] = Fittings(s.Fittings),
                 ["hinges"] = Hinges(s.Hinges),
@@ -377,7 +378,7 @@ public static class ProjectView
     };
 
     /// <summary>471.0 becomes 471.</summary>
-    private static JsonNode N(decimal value) => JsonValue.Create(value / 1.0000000000000000000000000000m);
+    internal static JsonNode N(decimal value) => JsonValue.Create(value / 1.0000000000000000000000000000m);
 
     private static JsonObject Size(PanelSize size) => new() { ["length"] = N(size.Length), ["width"] = N(size.Width) };
 

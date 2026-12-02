@@ -73,6 +73,19 @@ public sealed record DrawingWords(
         ["LabelCut"] = "Cut {0} × {1}",
         ["LabelOf"] = "{0} of {1}",
         ["LabelFormat"] = "{0} × {1} labels of {2} × {3} mm",
+        ["CuttingTitle"] = "Cutting plan",
+        ["CuttingSheet"] = "Sheet",
+        ["CuttingSheetSize"] = "Sheet size",
+        ["CuttingKerf"] = "Saw kerf",
+        ["CuttingTrim"] = "Edge trim",
+        ["CuttingWaste"] = "Waste",
+        ["CuttingPercent"] = "{0} %",
+        ["CuttingNote"] = "Sizes in mm. Parts are shown with their cut size, length × width as on the sheet. Positions are measured from the lower left corner of the sheet, before trimming. The grain runs from left to right. Gray is waste.",
+        ["CuttingNotPlaced"] = "Larger than a sheet, not placed: {0}",
+        ["CuttingColumnPosition"] = "Position",
+        ["CuttingTurned"] = "turned",
+        ["CuttingNoParts"] = "No parts to cut.",
+        ["CuttingSummary"] = "{0} sheets, waste {1} %",
     };
 
     /// <summary>The names of fittings, in English.</summary>

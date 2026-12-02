@@ -70,6 +70,18 @@ public sealed record WorkshopStandards
     /// <summary>Width of the sheets that parts are cut from.</summary>
     public decimal SheetWidth { get; init; } = 2070m;
 
+    /// <summary>Width of the saw cut. Example until the workshop gives its own.</summary>
+    public decimal Kerf { get; init; } = 4m;
+
+    /// <summary>What is cut off every edge of a sheet before parts are cut from it. Example until the workshop gives its own.</summary>
+    public decimal SheetTrim { get; init; } = 10m;
+
+    /// <summary>The length of a sheet that parts can be cut from: without the trim at both ends.</summary>
+    public decimal UsableSheetLength => SheetLength - 2 * SheetTrim;
+
+    /// <summary>The width of a sheet that parts can be cut from: without the trim at both sides.</summary>
+    public decimal UsableSheetWidth => SheetWidth - 2 * SheetTrim;
+
     /// <summary>The boxes of drawers.</summary>
     public Material DrawerBoard { get; init; } = new("Drawer 16", 16m, HasGrain: false);
 

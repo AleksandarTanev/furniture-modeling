@@ -58,7 +58,7 @@ public sealed partial class MainViewModel
         var items = CabinetChecks.Find(Parts, s).Select(w => new WarningItem(w.Part.Id, w.Operation, w.Kind switch
         {
             WarningKind.PartsOverlap => string.Format(Text.Get("WarningPartsOverlap"), NameOf(w.Part), NameOf(w.Other!)),
-            WarningKind.LargerThanSheet => string.Format(Text.Get("WarningLargerThanSheet"), NameOf(w.Part), Format(s.SheetLength), Format(s.SheetWidth)),
+            WarningKind.LargerThanSheet => string.Format(Text.Get("WarningLargerThanSheet"), NameOf(w.Part), Format(s.SheetLength), Format(s.SheetWidth), Format(s.SheetTrim)),
             _ => string.Format(Text.Get("WarningOperationsMeet"), NameOf(w.Part)),
         })).ToList();
         if (!items.SequenceEqual(Warnings)) Warnings = items;

@@ -83,7 +83,7 @@ public static class Messages
     {
         WarningKind.PartsOverlap => $"{ProjectView.RefOf(w.Part)} and {ProjectView.RefOf(w.Other!)} are at the same place.",
         WarningKind.LargerThanSheet =>
-            $"{ProjectView.RefOf(w.Part)} cannot be cut from a sheet of {Format(s.SheetLength)} x {Format(s.SheetWidth)} mm, with its grain along the sheet.",
+            $"{ProjectView.RefOf(w.Part)} cannot be cut from a sheet of {Format(s.SheetLength)} x {Format(s.SheetWidth)} mm without {Format(s.SheetTrim)} mm trim on every edge, with its grain along the sheet.",
         _ => $"A hole or groove of {ProjectView.RefOf(w.Part)} that was added by hand meets another one (operation {w.Operation!.Value.Value}).",
     };
 
@@ -133,6 +133,19 @@ public static class Messages
                                                       (default 70x37, 3 x 8): its number as on the drawings, name, sizes,
                                                       material, bands and grain. --start skips used labels of the first
                                                       sheet. --outlines draws the labels, to test on plain paper.
+          furn cutting <file.furn>                    Shows how the parts are cut from sheets, for a panel saw: each
+                                                      material on its own sheets (sheetLength x sheetWidth), sheetTrim
+                                                      off every edge, kerf between parts. A part with grain keeps it
+                                                      along the sheet; one without may be "turned". x and y are from the
+                                                      corner of the sheet before trimming, x along its length; length
+                                                      and width are the cut size as it lies. "cuts" are in an order a
+                                                      panel saw can make them: "across" at x = position from y = from to
+                                                      to, "along" at y = position; the saw takes kerf after position.
+                                                      "number" is that of the drawings. "notPlaced": parts larger than
+                                                      a sheet. waste is in percent, of the whole sheets.
+          furn cutting <file.furn> <out.pdf> [--paper a4|a3]
+                                                      Writes the cutting plan as PDF: a page for every sheet.
+                                                      An existing file is never replaced.
 
         RESULT
           JSON on standard output, except help and CSV. {"ok": true, ...} and exit code 0, or
@@ -258,7 +271,8 @@ public static class Messages
                                           body), shelfWidthClearance and shelfDepthReduction (how much a loose shelf is
                                           narrower and shallower), backMargin (how much the back is smaller on every
                                           side), preMilling (what the banding machine removes from an edge),
-                                          sheetLength and sheetWidth (the grain runs along the length),
+                                          sheetLength and sheetWidth (the grain runs along the length), kerf
+                                          (width of the saw cut), sheetTrim (cut off every edge of a sheet first),
                                           bandAllowance (added to the band of every edge in "totals"), and the
                                           measurements of joints, which "show" lists under standards.joints: jointFront,
                                           jointBack, jointMaxSpacing, jointOppositeShift, dowelDiameter, dowelFaceDepth,

@@ -64,6 +64,8 @@ public sealed class ProjectStoreTests : IDisposable
                 new DrawerStandards { Type = SlideType.Side, Corners = BoxCorners.Dowels }, (s, x) => x.f.Write(s, x.f.Read(s) + 0.01m * (x.i + 1))),
             SheetLength = 2440.5m,
             BandAllowance = 25.5m,
+            Kerf = 3.2m,
+            SheetTrim = 12.5m,
             SheetWidth = 1220.5m,
         });
 
@@ -194,6 +196,29 @@ public sealed class ProjectStoreTests : IDisposable
             ],
             "changes": [],
             """);
+
+    /// <summary>A file of format version 13. It must stay readable forever; never edit it.</summary>
+    private static readonly string Version13 = Version12
+        .Replace("\"formatVersion\": 12", "\"formatVersion\": 13")
+        .Replace("\"sheetLength\": 2500,", "\"sheetLength\": 2500, \"kerf\": 3.2, \"sheetTrim\": 15,");
+
+    [Fact]
+    public void Version_13_files_stay_readable()
+    {
+        WriteRaw(Version13);
+        var project = ProjectStore.Load(FilePath);
+        Assert.Equal((3.2m, 15m), (project.Standards.Kerf, project.Standards.SheetTrim));
+        SaveAndCheckIdentical(project.ToDocument());
+        WriteRaw(Version13.Replace("\"kerf\": 3.2,", ""));
+        Assert.Equal(ProjectFileError.Damaged, Assert.Throws<ProjectFileException>(() => ProjectStore.Load(FilePath)).Error);
+        WriteRaw(Version13.Replace("\"sheetTrim\": 15,", "\"sheetTrim\": 1000,"));
+        Assert.Equal(ProjectFileError.Damaged, Assert.Throws<ProjectFileException>(() => ProjectStore.Load(FilePath)).Error);
+
+        // Older files get the examples.
+        WriteRaw(Version12);
+        project = ProjectStore.Load(FilePath);
+        Assert.Equal((4m, 10m), (project.Standards.Kerf, project.Standards.SheetTrim));
+    }
 
     [Fact]
     public void Version_12_files_stay_readable()
@@ -1023,7 +1048,7 @@ public sealed class ProjectStoreTests : IDisposable
     }
 
     [Theory]
-    [InlineData("\"formatVersion\": 1", "\"formatVersion\": 13", ProjectFileError.NewerVersion)]
+    [InlineData("\"formatVersion\": 1", "\"formatVersion\": 14", ProjectFileError.NewerVersion)]
     [InlineData("\"formatVersion\": 1", "\"formatVersion\": 0", ProjectFileError.Damaged)]
     [InlineData("\"width\": 800", "\"width\": 10", ProjectFileError.Damaged)]
     [InlineData("\"width\": 800", "\"width\": 1e28", ProjectFileError.Damaged)]

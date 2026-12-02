@@ -605,6 +605,45 @@ public sealed class FurnToolTests : IDisposable
         Assert.Equal("fileExists", (string)Fails("", "labels", FilePath, target)["code"]!);
     }
 
+    // The cabinet of section 5.3: Board 18 and Back 3 on a sheet each; waste 1 - 3 203 112 / 11 592 000 = 72.4 %.
+    [Fact]
+    public void The_cutting_plan_shows_every_part_on_a_sheet()
+    {
+        New();
+        var plan = Ok("", "cutting", FilePath);
+        Assert.Equal((2, 72.4m, 4m, 10m), ((int)plan["sheets"]!, (decimal)plan["waste"]!, (decimal)plan["kerf"]!, (decimal)plan["sheetTrim"]!));
+        var board = plan["materials"]![0]!;
+        Assert.Equal("Board 18", (string)board["material"]!);
+        var parts = board["sheets"]![0]!["parts"]!.AsArray();
+        Assert.Equal(7, parts.Count);
+        Assert.Equal((10m, 10m), ((decimal)parts[0]!["x"]!, (decimal)parts[0]!["y"]!));
+        Assert.Contains(parts, p => (string)p!["part"]! == "door:1" && (decimal)p["length"]! == 714m && (decimal)p["width"]! == 394.5m);
+        Assert.NotEmpty(board["sheets"]![0]!["cuts"]!.AsArray());
+        Assert.Empty(plan["notPlaced"]!.AsArray());
+
+        var project = Apply("""[{"do": "setStandard", "name": "kerf", "value": 3.2}, {"do": "setStandard", "name": "sheetTrim", "value": 0}]""");
+        Assert.Equal((3.2m, 0m), ((decimal)project["standards"]!["kerf"]!, (decimal)project["standards"]!["sheetTrim"]!));
+        Assert.Equal("standardInvalid",
+            (string)Fails("""[{"do": "setStandard", "name": "kerf", "value": 21}]""", "apply", FilePath, "-")["code"]!);
+
+        // Sides of 2000 high and 2060 deep do not fit across a sheet of 2070 without 2 × 10 of trim.
+        Apply("""[{"do": "setStandard", "name": "sheetTrim", "value": 10}, {"do": "setHeight", "value": 2000}, {"do": "setDepth", "value": 2060}]""");
+        Assert.Contains("leftSide", Ok("", "cutting", FilePath)["notPlaced"]!.AsArray().Select(p => (string)p!));
+    }
+
+    [Fact]
+    public void The_cutting_plan_is_written_as_pdf()
+    {
+        New();
+        var target = Path.Combine(_folder, "cutting.pdf");
+        Assert.Equal((2, 2), ((int)Ok("", "cutting", FilePath, target)["sheets"]!, (int)Ok("", "cutting", FilePath, Path.Combine(_folder, "b.pdf"))["pages"]!));
+        Assert.Contains("/MediaBox [0 0 841.89 595.276]", File.ReadAllText(target, System.Text.Encoding.Latin1));
+        Ok("", "cutting", FilePath, Path.Combine(_folder, "c.pdf"), "--paper", "a3");
+        Assert.Equal(2, Run("", "cutting", FilePath, Path.Combine(_folder, "d.pdf"), "--only", "parts").Code);
+        Assert.Equal("fileExists", (string)Fails("", "cutting", FilePath, target)["code"]!);
+        Assert.Equal("badName", (string)Fails("", "cutting", FilePath, Path.Combine(_folder, "e.txt"))["code"]!);
+    }
+
     [Fact]
     public void Free_panels_are_added_moved_and_removed()
     {

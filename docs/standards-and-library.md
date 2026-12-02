@@ -20,6 +20,7 @@ In the **Standards** tab. Every change recalculates the whole cabinet and can be
 | **Loose shelf: how much shallower** | |
 | **Back: how much smaller on every side** | |
 | **Sheet: length, along the grain** and **Sheet: width** | Parts that do not fit get a [warning](templates-and-warnings.md) |
+| **Sheet: saw kerf** and **Sheet: trim on every edge** | Used by the [cutting plan](cutting.md). Kerf from 0 to 20; the sheet must stay larger than twice the trim. Examples 4 and 10 |
 | **Edge band: extra per edge in the totals** | Added to every banded edge in the [cut list](cut-list.md), for what is trimmed off. Example 0 |
 | **Pre-milling of the banding machine** | What the machine removes from an edge before it glues the band. It is added to the cut size of every banded edge |
 
@@ -52,7 +53,7 @@ A project that already uses a material keeps the old one. To use the changed one
 
 ## Limits
 
-- After a newer program has opened the library, older programs refuse it, because they would lose the newer standards (joints since 2.2, back, pins and base since 2.3).
+- After a newer program has opened the library, older programs refuse it, because they would lose the newer standards (joints since 2.2, back, pins and base since 2.3, kerf and trim since 4.1).
 - The first start has **example** materials and gaps. Replace them with your own.
 - Any material can be chosen as the board, even a 3 mm one, without a warning.
-- Standards for saw kerf and sheet sizes come with step 4.1.
+- One sheet size for all materials.

@@ -52,13 +52,14 @@ public class CheckTests
         Assert.Empty(Warnings);
     }
 
-    // --- Sheets: 2800 x 2070. Sides have their grain along their length and a band on the front edge.
+    // --- Sheets: 2800 x 2070 without 10 of trim on every edge: 2780 x 2050. Sides have their grain along their length and
+    // a band on the front edge.
 
     [Theory]
-    [InlineData(2800, 600, false)]
-    [InlineData(2801, 600, true)]
-    [InlineData(2000, 2071, false)] // 2071 wide with a 1 mm band: cut 2070
-    [InlineData(2000, 2072, true)]
+    [InlineData(2780, 600, false)]
+    [InlineData(2781, 600, true)]
+    [InlineData(2000, 2051, false)] // 2051 wide with a 1 mm band: cut 2050
+    [InlineData(2000, 2052, true)]
     public void A_part_larger_than_the_sheet_is_reported(double height, double depth, bool reported)
     {
         Do(new SetDoorCount(0));

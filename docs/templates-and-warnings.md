@@ -25,12 +25,12 @@ Below the parts on the left, in orange. They never stop a change. **Click a warn
 | Warning | When |
 |---|---|
 | **… and … are at the same place** | Two parts overlap. What is in a groove or rebate of the other part (a back, the bottom of a drawer) does not count. Touching faces do not count |
-| **… is larger than a sheet** | The cut size does not fit on a sheet, with the grain of the part along the length of the sheet. A part without grain may be turned |
+| **… is larger than a sheet** | The cut size does not fit on a sheet without its trim, with the grain of the part along the length of the sheet. A part without grain may be turned. Such a part is left out of the [cutting plan](cutting.md) |
 | **A hole or groove that you added meets another one** | Your own hole or groove meets another hole or groove of the same part: yours, a joint, a pin, a hinge, a slide or a groove for the back |
 
-The size of the sheet is in the **Standards** tab: **Sheet: length, along the grain** and **Sheet: width**. Example: 2800 × 2070.
+The size of the sheet is in the **Standards** tab: **Sheet: length, along the grain**, **Sheet: width** and **Sheet: trim on every edge**. Example: 2800 × 2070 with 10 trim, so parts must fit in 2780 × 2050.
 
-**Example:** set the height to 2900. The sides, the doors and the back are reported, because they are longer than 2800.
+**Example:** set the height to 2900. The sides, the doors and the back are reported, because they are longer than 2780.
 
 ## Rules
 
@@ -39,8 +39,7 @@ The size of the sheet is in the **Standards** tab: **Sheet: length, along the gr
 
 ## Limits
 
-- One sheet size for all materials. Different sheets come with the cutting plans (phase 4).
-- Edge trim and saw kerf are not taken into account yet. A part that just fits may not fit in the cutting plan.
+- One sheet size for all materials.
 - Hardware is not checked against parts: a slide can meet a hinge without a warning, unless their holes meet.
 - The program does not judge whether a cabinet is sensible: long shelves, heavy doors and the weight of drawers are not checked.
 

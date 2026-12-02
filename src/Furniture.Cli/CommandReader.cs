@@ -387,6 +387,8 @@ public sealed class CommandReader(CabinetDocument document, WorkshopStandards li
             "sheetLength" => s with { SheetLength = value },
             "bandAllowance" => s with { BandAllowance = value },
             "sheetWidth" => s with { SheetWidth = value },
+            "kerf" => s with { Kerf = value },
+            "sheetTrim" => s with { SheetTrim = value },
             _ when JointStandards.Fields.FirstOrDefault(f => f.Name == name) is { } field =>
                 s with { Joints = field.Write(s.Joints, value) },
             _ when FittingStandards.Fields.FirstOrDefault(f => f.Name == name) is { } field =>

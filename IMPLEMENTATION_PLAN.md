@@ -2,7 +2,7 @@
 
 This file records the order of work and its progress. What to build, and why, is in the design document, `FurnitureProgram_Design.md`. Section numbers below refer to that document.
 
-**Current step: stop point C (build a real cabinet using only the output; drill the samples of joint, hinge and slide first). Next code step after it: 4.1**
+**Current step: 4.1 (built, waiting for the user to try it). Stop point C is still open: build a real cabinet using only the output; drill the samples of joint, hinge and slide first**
 
 ## Approach
 
@@ -171,7 +171,7 @@ P2 and P3 features are planned after version 1.0, according to what the workshop
 | 2.4 | Hinge datasheets | Open |
 | 2.5 | Drawer slide datasheets | Open |
 | 3.4 | Label size and printer type | A4 sheets of sticky labels in a normal printer (2026-12-02); the exact sheet is chosen when printing |
-| 4.1 | Sheet sizes, saw kerf, edge trim | Open |
+| 4.1 | Sheet sizes, saw kerf, edge trim | Open: examples 2800 × 2070, kerf 4, trim 10 are used until then |
 | 4.3 | CNC or cutting service, and its file format | Open |
 | 1.10 | Which AI program will be used (Claude or another), and whether a prompt box inside the app is wanted | Open |
 
@@ -324,3 +324,10 @@ P2 and P3 features are planned after version 1.0, according to what the workshop
 | 2026-12-02 | Mirror images only left to right, across the middle of the body. A panel attached to a part is attached to the part at the mirrored place, or else to the body. Holes, grooves and bands are mirrored |
 | 2026-12-02 | A dragged panel that does not snap stays attached to what it was attached to (before: the body), so that a member of a group stays in it |
 | 2026-12-02 | Step 1.6b accepted by the user. All steps before phase 4 are done |
+| 2026-12-02 | Step 4.1 started by the user before stop point C |
+| 2026-12-02 | Saw kerf and trim on every edge of a sheet are standards (examples 4 and 10). Parts are cut from the sheet without its trim; the warning "larger than a sheet" uses that size too. Project file format 13, library schema 8. Older files get the examples |
+| 2026-12-02 | Still one sheet size for all materials. Each material (name and thickness) has its own sheets |
+| 2026-12-02 | The cutting plan is calculated, not stored, in the new project Furniture.Cutting. Guillotine cuts: each cut runs from edge to edge of the piece it divides, and the cuts are listed in an order a panel saw can make them. A part with grain keeps it along the sheet; one without may be turned |
+| 2026-12-02 | Layout: several orders and rules are tried; fewest sheets wins, then the largest offcut, then the fewest cuts. A good approximation, not proven best. 400 parts take about 0.4 s, so it runs when the window opens, not in the background |
+| 2026-12-02 | Waste is everything of the used sheets that is not a part: trim, kerf, offcuts and the rest of the last sheet |
+| 2026-12-02 | File > Cutting plan... shows a page for each sheet, with print and PDF from the drawing pages. furn cutting gives JSON or PDF. Cut order on paper, totals and the whole project remain for 4.2 |

@@ -47,6 +47,7 @@ Files of every older version open, and are stored in the newest format when you 
 | 10 | 2.6 | Dowels in drawer corners, sheet size |
 | 11 | 3.1 | Edge band: extra per edge in the totals |
 | 12 | 1.6a | Free panels |
+| 13 | 4.1 | Saw kerf and sheet trim. Older files get the examples 4 and 10 |
 
 ## Where things are
 

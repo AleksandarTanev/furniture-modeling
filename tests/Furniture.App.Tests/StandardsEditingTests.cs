@@ -62,15 +62,17 @@ public sealed class StandardsEditingTests : IDisposable
     }
 
     public static TheoryData<string> FieldIds =>
-        new("DoorGap", "DoorMargin", "ShelfWidthClearance", "ShelfDepthReduction", "BackMargin", "PreMilling", "BandAllowance", "SheetLength", "SheetWidth");
+        new("DoorGap", "DoorMargin", "ShelfWidthClearance", "ShelfDepthReduction", "BackMargin", "PreMilling", "BandAllowance", "SheetLength", "SheetWidth", "Kerf", "SheetTrim");
 
     [Theory]
     [MemberData(nameof(FieldIds))]
     public void Every_field_changes_exactly_its_own_rule(string id)
     {
-        Visit(Field(id), "7");
-        Assert.Equal("7", Field(id).Text);
-        Assert.Equal(1, _vm.StandardFields.Count(f => f.Field.Text == "7"));
+        // A sheet must be larger than its trim on both edges.
+        var value = id is "SheetLength" or "SheetWidth" ? "77" : "7";
+        Visit(Field(id), value);
+        Assert.Equal(value, Field(id).Text);
+        Assert.Equal(1, _vm.StandardFields.Count(f => f.Field.Text == value));
         _vm.UndoCommand.Execute(null);
         Assert.False(_vm.IsModified);
     }

@@ -11,6 +11,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Furniture.Core.Cabinets;
 using Furniture.Core.Editing;
+using Furniture.Cutting;
 using Furniture.Storage;
 
 namespace Furniture.Cli;
@@ -59,6 +60,11 @@ public sealed class FurnTool(TextWriter output, TextReader input, ILibraryStore 
                     return Drawings(file, target, o.Paper, o.Content);
                 case ["labels", var file, var target, .. var options] when LabelOptions(options) is { } l:
                     return Labels(file, target, l.Format, l.Start, l.Outlines);
+                case ["cutting", var file]:
+                    return Cutting(file);
+                case ["cutting", var file, var target, .. var options]
+                    when !options.Contains("--only") && DrawingOptions(options) is { } c:
+                    return CuttingPdf(file, target, c.Paper);
                 default:
                     return Fail(2, "usage", "Wrong usage. Run \"furn help\".", null);
             }
@@ -225,6 +231,64 @@ public sealed class FurnTool(TextWriter output, TextReader input, ILibraryStore 
         return Write(new JsonObject
         {
             ["ok"] = true, ["file"] = Path.GetFullPath(target), ["labels"] = labels.Count, ["sheets"] = pages.Count,
+        });
+    }
+
+    private int Cutting(string file)
+    {
+        var document = Load(file).ToDocument();
+        var plan = SheetLayout.Calculate(document.Parts, document.Standards);
+        var labels = CabinetDrawing.From(document.Parts, document.Parameters, document.Standards).Labels;
+        static JsonNode Percent(decimal waste) => ProjectView.N(Math.Round(waste * 100m, 1));
+        return Write(new JsonObject
+        {
+            ["ok"] = true,
+            ["sheets"] = plan.SheetCount,
+            ["waste"] = Percent(plan.Waste),
+            ["sheetLength"] = ProjectView.N(plan.SheetLength), ["sheetWidth"] = ProjectView.N(plan.SheetWidth),
+            ["kerf"] = ProjectView.N(plan.Kerf), ["sheetTrim"] = ProjectView.N(plan.Trim),
+            ["materials"] = new JsonArray(plan.Materials.Select(m => (JsonNode)new JsonObject
+            {
+                ["material"] = m.Material.Name, ["thickness"] = ProjectView.N(m.Material.Thickness),
+                ["waste"] = Percent(m.Waste),
+                ["sheets"] = new JsonArray(m.Sheets.Select(sheet => (JsonNode)new JsonObject
+                {
+                    ["waste"] = Percent(1m - sheet.PartArea / (plan.SheetLength * plan.SheetWidth)),
+                    ["parts"] = new JsonArray(sheet.Parts.Select(p => (JsonNode)new JsonObject
+                    {
+                        ["part"] = ProjectView.RefOf(p.Part), ["number"] = labels[p.Part.Id],
+                        ["x"] = ProjectView.N(p.X), ["y"] = ProjectView.N(p.Y),
+                        ["length"] = ProjectView.N(p.Length), ["width"] = ProjectView.N(p.Width), ["turned"] = p.Turned,
+                    }).ToArray()),
+                    ["cuts"] = new JsonArray(sheet.Cuts.Select(c => (JsonNode)new JsonObject
+                    {
+                        ["direction"] = c.Direction == CutDirection.Across ? "across" : "along",
+                        ["position"] = ProjectView.N(c.Position), ["from"] = ProjectView.N(c.From), ["to"] = ProjectView.N(c.To),
+                    }).ToArray()),
+                }).ToArray()),
+            }).ToArray()),
+            ["notPlaced"] = new JsonArray(plan.NotPlaced.Select(p => (JsonNode)ProjectView.RefOf(p)).ToArray()),
+        });
+    }
+
+    private int CuttingPdf(string file, string target, PaperSize paper)
+    {
+        if (!target.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase))
+            throw new ToolException("badName", "The PDF file must end with .pdf.");
+        if (File.Exists(target)) throw new ToolException("fileExists", "This file already exists. Choose another name.");
+
+        var document = Load(file).ToDocument();
+        var fonts = DrawingFonts.Windows;
+        var now = DateTimeOffset.Now;
+        var plan = SheetLayout.Calculate(document.Parts, document.Standards);
+        var pages = CuttingSheets.Layout(plan, CabinetDrawing.From(document.Parts, document.Parameters, document.Standards),
+            new SheetInfo(Path.GetFileNameWithoutExtension(file), paper, now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)),
+            DrawingWords.English, fonts);
+        using (var stream = File.Create(target))
+            PdfWriter.Write(stream, pages, fonts, Path.GetFileNameWithoutExtension(file), now);
+        return Write(new JsonObject
+        {
+            ["ok"] = true, ["file"] = Path.GetFullPath(target), ["sheets"] = plan.SheetCount, ["pages"] = pages.Count,
         });
     }
 

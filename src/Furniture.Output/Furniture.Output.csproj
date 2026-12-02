@@ -4,5 +4,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Furniture.Core/Furniture.Core.csproj" />
+    <ProjectReference Include="../Furniture.Cutting/Furniture.Cutting.csproj" />
   </ItemGroup>
 </Project>

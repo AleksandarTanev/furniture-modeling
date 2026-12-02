@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Furniture.App.Resources;
 using Furniture.Core.Cabinets;
+using Furniture.Cutting;
 using Furniture.Output;
 using Furniture.Output.Drawings;
 
@@ -77,6 +78,23 @@ public sealed partial class MainViewModel
             _dialogs.ShowLabels(new LabelsViewModel(
                 CabinetDrawing.From(_document.Parts, _document.Parameters, _document.Standards), ProjectName, SelectedPartId,
                 _dialogs, Fonts()));
+        }
+        catch (Exception e) when (e is IOException or InvalidDataException)
+        {
+            _dialogs.ShowError(string.Format(Text.Get("DrawingsFontMissing"), e.Message));
+        }
+    }
+
+    /// <summary>The cutting plan of the cabinet as it is now.</summary>
+    [RelayCommand]
+    private void ShowCutting()
+    {
+        CommitEdits();
+        try
+        {
+            _dialogs.ShowCutting(new CuttingViewModel(
+                SheetLayout.Calculate(_document.Parts, _document.Standards),
+                CabinetDrawing.From(_document.Parts, _document.Parameters, _document.Standards), ProjectName, _dialogs, Fonts()));
         }
         catch (Exception e) when (e is IOException or InvalidDataException)
         {

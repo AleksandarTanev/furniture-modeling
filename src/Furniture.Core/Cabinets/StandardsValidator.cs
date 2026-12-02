@@ -9,6 +9,7 @@ public static class StandardsValidator
     public const decimal MaxThickness = 100m;
     public const decimal MaxCabinet = 100_000m;
     public const int MaxNameLength = 60;
+    public const decimal MaxKerf = 20m;
 
     public static bool IsValid(WorkshopStandards s) =>
         IsValid(s.Board) && IsValid(s.BackPanel) && IsValid(s.DrawerBoard) && IsValid(s.DrawerBottom) && IsValid(s.Band)
@@ -18,6 +19,8 @@ public static class StandardsValidator
         && s.Joints.IsValid && s.Fittings.IsValid && s.Hinges.IsValid && s.Drawers.IsValid
         && s.SheetLength is > 0m and <= MaxCabinet && s.SheetWidth is > 0m and <= MaxCabinet
         && HasTwoDecimals(s.SheetLength) && HasTwoDecimals(s.SheetWidth)
+        && s.Kerf is >= 0m and <= MaxKerf && HasTwoDecimals(s.Kerf)
+        && s.SheetTrim >= 0m && HasTwoDecimals(s.SheetTrim) && s.UsableSheetLength > 0m && s.UsableSheetWidth > 0m
         && s.SizeStep is >= 0.01m and <= 10m && s.MaxDimension is > 0m and <= MaxCabinet;
 
     public static bool IsValid(Material m) => IsName(m.Name) && IsThickness(m.Thickness);
