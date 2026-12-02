@@ -2,7 +2,7 @@
 
 This file records the order of work and its progress. What to build, and why, is in the design document, `FurnitureProgram_Design.md`. Section numbers below refer to that document.
 
-**Current step: 4.2 (built, waiting for the user to try it). Stop point C is still open: build a real cabinet using only the output; drill the samples of joint, hinge and slide first**
+**Current step: 4.3 (not started; only if a CNC or cutting service is used). Stop point C is still open: build a real cabinet using only the output; drill the samples of joint, hinge and slide first**
 
 ## Approach
 
@@ -134,7 +134,7 @@ A command that is added in a later step (drilling, joints, doors, drawers, room)
 
 - [x] **4.1 Sheet layout:** kerf, edge trim, grain and guillotine cuts.
   Done when every part is placed, nothing overlaps and grain is correct.
-- [ ] **4.2 Printed plan and material totals** for one piece or the whole project.
+- [x] **4.2 Printed plan and material totals** for one piece or the whole project.
   Done when a real project is cut from the plan.
 - [ ] **4.3 DXF export.** Only if a CNC or cutting service is used.
   Done when the machine or service accepts the file.
@@ -336,3 +336,4 @@ P2 and P3 features are planned after version 1.0, according to what the workshop
 | 2026-12-02 | The plan starts with a page of totals: pieces, sheets, parts and waste of each material, edge bands and hardware of all pieces |
 | 2026-12-02 | A project file still holds one cabinet. "The whole project" is done by adding other project files to the plan: all share the sheets, the same file twice is two cabinets. Sheet, kerf and trim are those of the open project (first file); others are named if theirs differ. Part numbers get the piece first (2-3a) when there are several |
 | 2026-12-02 | furn cutting takes several project files, then an optional PDF file. notPlaced lists objects with piece and part. Cuts have "size" |
+| 2026-12-02 | Step 4.2 accepted by the user. The program can be used for production; a real project cut from the plan is still to be done |
