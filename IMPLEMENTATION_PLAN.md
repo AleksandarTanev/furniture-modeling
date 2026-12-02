@@ -2,7 +2,7 @@
 
 This file records the order of work and its progress. What to build, and why, is in the design document, `FurnitureProgram_Design.md`. Section numbers below refer to that document.
 
-**Current step: 4.1 (built, waiting for the user to try it). Stop point C is still open: build a real cabinet using only the output; drill the samples of joint, hinge and slide first**
+**Current step: 4.2 (not started). Stop point C is still open: build a real cabinet using only the output; drill the samples of joint, hinge and slide first**
 
 ## Approach
 
@@ -132,7 +132,7 @@ A command that is added in a later step (drilling, joints, doors, drawers, room)
 
 ## Phase 4: Cutting
 
-- [ ] **4.1 Sheet layout:** kerf, edge trim, grain and guillotine cuts.
+- [x] **4.1 Sheet layout:** kerf, edge trim, grain and guillotine cuts.
   Done when every part is placed, nothing overlaps and grain is correct.
 - [ ] **4.2 Printed plan and material totals** for one piece or the whole project.
   Done when a real project is cut from the plan.
@@ -331,3 +331,4 @@ P2 and P3 features are planned after version 1.0, according to what the workshop
 | 2026-12-02 | Layout: several orders and rules are tried; fewest sheets wins, then the largest offcut, then the fewest cuts. A good approximation, not proven best. 400 parts take about 0.4 s, so it runs when the window opens, not in the background |
 | 2026-12-02 | Waste is everything of the used sheets that is not a part: trim, kerf, offcuts and the rest of the last sheet |
 | 2026-12-02 | File > Cutting plan... shows a page for each sheet, with print and PDF from the drawing pages. furn cutting gives JSON or PDF. Cut order on paper, totals and the whole project remain for 4.2 |
+| 2026-12-02 | Step 4.1 accepted by the user |
