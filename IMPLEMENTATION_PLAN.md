@@ -2,7 +2,7 @@
 
 This file records the order of work and its progress. What to build, and why, is in the design document, `FurnitureProgram_Design.md`. Section numbers below refer to that document.
 
-**Current step: 5.2a (built, waiting for the user to try it). Then 5.2b. 4.3 only if a CNC or cutting service is used. Stop point C is still open: build a real cabinet using only the output; drill the samples of joint, hinge and slide first**
+**Current step: 5.2b (not started). 4.3 only if a CNC or cutting service is used. Stop point C is still open: build a real cabinet using only the output; drill the samples of joint, hinge and slide first**
 
 ## Approach
 
@@ -150,7 +150,7 @@ The program can be used for production from here.
 
 - [x] **5.1 Room:** walls, openings, obstacles, basic materials.
   Done when a real measured room can be drawn.
-- [ ] **5.2a Designs and instances:** several designs in a project; instances against a wall or free, with exact distances; edit in place; "Make unique".
+- [x] **5.2a Designs and instances:** several designs in a project; instances against a wall or free, with exact distances; edit in place; "Make unique".
   Done when that room is furnished with own designs and editing a design updates its instances.
 - [ ] **5.2b Dragging, snapping and collision warning** of instances in the plan.
   Done when a piece can be dragged to a wall or another piece exactly, and overlaps with pieces, walls and obstacles are reported.
@@ -362,3 +362,4 @@ P2 and P3 features are planned after version 1.0, according to what the workshop
 | 2026-12-02 | Project file format 15: the first design stays where version 14 had the cabinet, with its ID and name; the others follow; the room is part of the project. Older files open with one design, "Cabinet 1" |
 | 2026-12-02 | furn: addDesign, useDesign, renameDesign, removeDesign, copyDesign, addInstance, setInstance, removeInstance, makeUnique. Every apply starts with design 1 |
 | 2026-12-02 | The cutting plan can cut all designs of the project, each as often as it stands in the room and at least once; added project files bring all their designs |
+| 2026-12-02 | Step 5.2a accepted by the user. A real room furnished with own designs is still to be done |
