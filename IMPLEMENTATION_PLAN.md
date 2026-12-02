@@ -2,7 +2,7 @@
 
 This file records the order of work and its progress. What to build, and why, is in the design document, `FurnitureProgram_Design.md`. Section numbers below refer to that document.
 
-**Current step: 1.6b (built, waiting for the user to try it). Stop point C is still open: build a real cabinet using only the output; drill the samples of joint, hinge and slide first**
+**Current step: stop point C (build a real cabinet using only the output; drill the samples of joint, hinge and slide first). Next code step after it: 4.1**
 
 ## Approach
 
@@ -127,7 +127,7 @@ A command that is added in a later step (drilling, joints, doors, drawers, room)
 
 - [x] **1.6a Free panels:** add a panel of any size, move it by typing or dragging, snap to faces, edges and centers. A panel stays attached to the part it was snapped to when the cabinet is resized.
   Done when a free panel can be placed exactly without typing every coordinate.
-- [ ] **1.6b Copy, mirror, array and group** for free panels.
+- [x] **1.6b Copy, mirror, array and group** for free panels.
   Done when copies have their own permanent IDs and stay exact.
 
 ## Phase 4: Cutting
@@ -323,3 +323,4 @@ P2 and P3 features are planned after version 1.0, according to what the workshop
 | 2026-12-02 | Copies of a panel and its group get new IDs and are attached like the originals, further along one axis, so they stay exact. Names, materials, bands and holes are copied, with new IDs for the holes |
 | 2026-12-02 | Mirror images only left to right, across the middle of the body. A panel attached to a part is attached to the part at the mirrored place, or else to the body. Holes, grooves and bands are mirrored |
 | 2026-12-02 | A dragged panel that does not snap stays attached to what it was attached to (before: the body), so that a member of a group stays in it |
+| 2026-12-02 | Step 1.6b accepted by the user. All steps before phase 4 are done |
