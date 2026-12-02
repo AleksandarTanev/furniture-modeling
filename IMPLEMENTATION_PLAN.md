@@ -2,7 +2,7 @@
 
 This file records the order of work and its progress. What to build, and why, is in the design document, `FurnitureProgram_Design.md`. Section numbers below refer to that document.
 
-**Current step: 3.4 (built, waiting for the user to try it; real samples of joint, hinge and slide are still open, before stop point C)**
+**Current step: stop point C (build a real cabinet using only the output; drill the samples of joint, hinge and slide first). Next code step: 1.6a**
 
 ## Approach
 
@@ -118,7 +118,7 @@ A command that is added in a later step (drilling, joints, doors, drawers, room)
   Done when a part can be drilled using only the page.
 - [x] **3.3 Overall and assembly drawings.**
   Done when a person who did not design the piece can assemble it.
-- [ ] **3.4 Labels.**
+- [x] **3.4 Labels.**
   Done when every label matches its drawing and cut list entry.
 
 > **Stop point C.** Build a real cabinet using only the program's output. Fix every error found before phase 4.
@@ -311,3 +311,4 @@ P2 and P3 features are planned after version 1.0, according to what the workshop
 | 2026-12-02 | Labels on A4 sheets, the user's choice. Five common sheets are built in (default 3 × 8 of 70 × 37 mm) and chosen when printing; nothing is stored in the project or the library |
 | 2026-12-02 | One label for each part, with the number of its part drawing, name, finished size with thickness, cut size, material, project, short ID and "n of m", and a diagram of banded edges and grain |
 | 2026-12-02 | Labels can start at any label of the first sheet, and can be printed with outlines to test on plain paper |
+| 2026-12-02 | Step 3.4 accepted by the user. Phase 3 is complete |
