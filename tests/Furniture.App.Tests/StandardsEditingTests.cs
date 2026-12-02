@@ -62,7 +62,7 @@ public sealed class StandardsEditingTests : IDisposable
     }
 
     public static TheoryData<string> FieldIds =>
-        new("DoorGap", "DoorMargin", "ShelfWidthClearance", "ShelfDepthReduction", "BackMargin", "PreMilling");
+        new("DoorGap", "DoorMargin", "ShelfWidthClearance", "ShelfDepthReduction", "BackMargin", "PreMilling", "SheetLength", "SheetWidth");
 
     [Theory]
     [MemberData(nameof(FieldIds))]

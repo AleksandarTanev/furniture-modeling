@@ -8,10 +8,26 @@ public enum SlideType
     Side,
 }
 
+public enum BoxCorners
+{
+    /// <summary>Not drilled: joined as the workshop is used to.</summary>
+    None,
+
+    /// <summary>Dowels from the sides into the ends of the box front and back, with the dowel measurements of the joints.</summary>
+    Dowels,
+}
+
 /// <summary>Drawers and slides. The measurements are EXAMPLES, like those of joints. No slide is drilled unless chosen.</summary>
 public sealed record DrawerStandards
 {
     public SlideType Type { get; init; }
+
+    public BoxCorners Corners { get; init; }
+
+    /// <summary>From the lower and upper edge of the box to the nearest dowel of a corner.</summary>
+    public decimal CornerDowelEnd { get; init; } = 30m;
+
+    public decimal CornerDowelMaxSpacing { get; init; } = 150m;
 
     /// <summary>From the lower edge of the front, or of the opening, to the box.</summary>
     public decimal Below { get; init; } = 15m;
@@ -98,12 +114,14 @@ public sealed record DrawerStandards
         new("frontScrewDistance", true, s => s.FrontScrewDistance, (s, v) => s with { FrontScrewDistance = v }),
         new("frontScrewDiameter", true, s => s.FrontScrewDiameter, (s, v) => s with { FrontScrewDiameter = v }),
         new("frontPilotDiameter", true, s => s.FrontPilotDiameter, (s, v) => s with { FrontPilotDiameter = v }),
+        new("cornerDowelEnd", true, s => s.CornerDowelEnd, (s, v) => s with { CornerDowelEnd = v }),
+        new("cornerDowelMaxSpacing", true, s => s.CornerDowelMaxSpacing, (s, v) => s with { CornerDowelMaxSpacing = v }),
         new("frontPilotDepth", true, s => s.FrontPilotDepth, (s, v) => s with { FrontPilotDepth = v }),
     ];
 
     public bool IsValid => Fields.All(f => f.Read(this) is var v
         && v is >= 0m and <= 2000m && (v > 0m || !f.IsPositive) && v * 100m % 1m == 0m)
-        && SlideMaxLength >= SlideMinLength && SlideLengthStep >= 5m && SlideHoleSpacing >= 10m && Enum.IsDefined(Type);
+        && SlideMaxLength >= SlideMinLength && SlideLengthStep >= 5m && SlideHoleSpacing >= 10m && CornerDowelMaxSpacing >= 10m && Enum.IsDefined(Type) && Enum.IsDefined(Corners);
 }
 
 /// <param name="Name">Stored in project files. Never change it.</param>

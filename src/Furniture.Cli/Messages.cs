@@ -1,5 +1,6 @@
 using System.Globalization;
 using Furniture.Core.Cabinets;
+using Furniture.Core.Checks;
 using Furniture.Core.Fittings;
 using Furniture.Core.Joints;
 
@@ -73,6 +74,14 @@ public static class Messages
             : $"The screws of {panel} in {board} must be driven in before the panel on the other side is put on.";
     }
 
+    public static string Of(CabinetWarning w, WorkshopStandards s) => w.Kind switch
+    {
+        WarningKind.PartsOverlap => $"{ProjectView.RefOf(w.Part)} and {ProjectView.RefOf(w.Other!)} are at the same place.",
+        WarningKind.LargerThanSheet =>
+            $"{ProjectView.RefOf(w.Part)} cannot be cut from a sheet of {Format(s.SheetLength)} x {Format(s.SheetWidth)} mm, with its grain along the sheet.",
+        _ => $"A hole or groove of {ProjectView.RefOf(w.Part)} that was added by hand meets another one (operation {w.Operation!.Value.Value}).",
+    };
+
     public static string Of(FittingNotice notice)
     {
         var shelf = ProjectView.RefOf(notice.Part);
@@ -91,9 +100,10 @@ public static class Messages
 
         USAGE
           furn help
-          furn new <file.furn>                        Creates a project: 800 wide, 720 high, 560 deep, 1 shelf, 2 doors.
+          furn new <file.furn> [--template <name>]    Creates a project: 800 wide, 720 high, 560 deep, 1 shelf, 2 doors.
                                                       Standards, materials and bands come from the library of the
-                                                      workshop. An existing file is never replaced.
+                                                      workshop. An existing file is never replaced. Templates:
+                                                      baseCabinet, wallCabinet, bookcase, chestOfDrawers, wardrobe.
           furn show <file.furn> [--brief]             Shows the project as JSON. The full output is long; --brief leaves
                                                       out the single parts, standards, materials and bands.
           furn apply <file.furn> <commands.json> [--try] [--brief]
@@ -167,6 +177,7 @@ public static class Messages
           setDrawerHeights                section, value: heights of the fronts from the bottom, null for automatic, such as
                                           [null, null, 140]. At least one must be null. [] makes all automatic.
           setSlides                       value: none or side. Drills boards and boxes.
+          setDrawerCorners                value: none or dowels. Dowels in the corners of the boxes.
           setDrawerBoard, setDrawerBottom value: name of a material, for the boxes and for their bottoms
           setHinges                       value: none or cup. Drills doors and boards.
           setShelves                      section, value: number of shelves in this section. Keeps the content of the
@@ -202,7 +213,8 @@ public static class Messages
           setStandard                     name, value: doorGap, doorMargin (distance of the doors to the outside of the
                                           body), shelfWidthClearance and shelfDepthReduction (how much a loose shelf is
                                           narrower and shallower), backMargin (how much the back is smaller on every
-                                          side), preMilling (what the banding machine removes from an edge), and the
+                                          side), preMilling (what the banding machine removes from an edge),
+                                          sheetLength and sheetWidth (the grain runs along the length), and the
                                           measurements of joints, which "show" lists under standards.joints: jointFront,
                                           jointBack, jointMaxSpacing, jointOppositeShift, dowelDiameter, dowelFaceDepth,
                                           dowelEdgeDepth, confirmatFaceDiameter, confirmatEdgeDiameter,
@@ -218,7 +230,7 @@ public static class Messages
                                           hingePlateSpacing, hingeEnd, hingeMaxSpacing, hingeClearance. Those of drawers are
                                           under standards.drawers: drawerBelow, drawerAbove, drawerInnerSetback,
                                           drawerGrooveDistance, drawerGrooveDepth, drawerGrooveExtra,
-                                          drawerBottomClearance, slideWidth, slideHeight, slideFront, slideBackGap,
+                                          drawerBottomClearance, cornerDowelEnd, cornerDowelMaxSpacing, slideWidth, slideHeight, slideFront, slideBackGap,
                                           slideMinLength, slideLengthStep, slideMaxLength, slideFirstHole,
                                           slideBoxFirstHole, slideHoleSpacing, slideHoleDiameter, slideHoleDepth,
                                           frontScrewDistance, frontScrewDiameter, frontPilotDiameter, frontPilotDepth
@@ -246,6 +258,10 @@ public static class Messages
           boxes are sized for these examples. A box is as long as the longest slide that fits. The corners of the box are
           not drilled. "hardware" lists pairs of slides with their length. Their parts are drawer:1:front, drawer:1:left,
           drawer:1:right, drawer:1:boxFront, drawer:1:boxBack and drawer:1:bottom, numbered from the bottom of each section.
+
+          WARNINGS
+          "warnings" lists what can be built but is probably a mistake: partsOverlap, largerThanSheet, operationsMeet (a
+          hole or groove added by hand meets another). Pass them on; they never stop a command.
 
           HOLES AND GROOVES
           Measured on the finished part. A face is named by where it is in the cabinet. The faces of a part are its two

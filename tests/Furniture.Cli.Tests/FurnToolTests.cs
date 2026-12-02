@@ -446,12 +446,12 @@ public sealed class FurnToolTests : IDisposable
         var (full, brief) = (Run("", "show", FilePath).Text, Run("", "show", FilePath, "--brief").Text);
         Assert.True(brief.Length * 3 < full.Length, $"{brief.Length} {full.Length}");
         var (a, b) = (Show(), JsonNode.Parse(brief)!["project"]!);
-        foreach (var name in new[] { "cabinet", "outsideWithDoorsAndBack", "inside", "partList" })
+        foreach (var name in new[] { "cabinet", "outsideWithDoorsAndBack", "inside", "partList", "warnings" })
             Assert.Equal(a[name]!.ToJsonString(), b[name]!.ToJsonString());
-        Assert.Equal(8, b.AsObject().Count);
+        Assert.Equal(9, b.AsObject().Count);
 
         var result = Ok(Bookcase, "apply", FilePath, "-", "--brief", "--try");
-        Assert.Equal((false, 8), ((bool)result["saved"]!, result["project"]!.AsObject().Count));
+        Assert.Equal((false, 9), ((bool)result["saved"]!, result["project"]!.AsObject().Count));
         Assert.Equal(2, Run("[]", "apply", FilePath, "-", "--try", "--try").Code);
     }
 
@@ -592,6 +592,65 @@ public sealed class FurnToolTests : IDisposable
             New();
             return Fails("""[{"do": "x"}]""", "apply", FilePath, "-");
         }
+    }
+
+    [Theory]
+    [InlineData("baseCabinet", 8)]     // 2 sides, top, bottom, shelf, 2 doors, back
+    [InlineData("wallCabinet", 9)]     // 2 shelves
+    [InlineData("bookcase", 10)]       // 5 shelves, no doors
+    [InlineData("chestOfDrawers", 29)] // 4 body parts, back, 4 drawers of 6 parts
+    [InlineData("wardrobe", 29)]       // 4, back, divider, 6 shelves, 2 doors, 3 inner drawers of 5 parts
+    public void A_new_project_can_start_from_a_template(string template, int parts)
+    {
+        var project = Ok("", "new", FilePath, "--template", template)["project"]!;
+        Assert.Equal(parts, Show()["parts"]!.AsArray().Count);
+        Assert.Empty(project["warnings"]!.AsArray());
+    }
+
+    [Fact]
+    public void An_unknown_template_is_explained()
+    {
+        var error = Fails("", "new", FilePath, "--template", "desk");
+        Assert.Equal("templateNotFound", (string)error["code"]!);
+        Assert.Contains("wardrobe", (string)error["message"]!);
+        Assert.False(File.Exists(FilePath));
+    }
+
+    [Fact]
+    public void A_template_that_the_library_does_not_allow_is_explained()
+    {
+        _library.Save(WorkshopStandards.Default with
+        {
+            Hinges = new() { Type = Furniture.Core.Doors.HingeType.Cup }, Fittings = new() { Pins = Furniture.Core.Fittings.PinMode.Around },
+        }, 0);
+        Assert.Equal("pinsDoNotFit", (string)Fails("", "new", FilePath, "--template", "wardrobe")["code"]!);
+        Assert.False(File.Exists(FilePath));
+    }
+
+    [Fact]
+    public void Warnings_are_listed()
+    {
+        New();
+        var project = Apply("""
+            [
+              {"do": "setHeight", "value": 2900},
+              {"do": "setStandard", "name": "sheetLength", "value": 2850}
+            ]
+            """);
+        var warnings = Show()["warnings"]!.AsArray();
+        // 2896 high doors, and a back of 2896, are larger as well.
+        Assert.Equal(["leftSide", "rightSide", "door:1", "door:2", "back"], warnings.Select(w => (string)w!["part"]!));
+        Assert.All(warnings, w => Assert.Equal("largerThanSheet", (string)w!["kind"]!));
+        Assert.Contains("2850 x 2070", (string)warnings[0]!["message"]!);
+    }
+
+    [Fact]
+    public void Corner_dowels_can_be_chosen()
+    {
+        New();
+        Apply("""[{"do": "setShelves", "section": "inside", "value": 0}, {"do": "setDrawers", "section": "inside", "value": 2}, {"do": "setDrawerCorners", "value": "dowels"}]""");
+        Assert.Equal("dowels", (string)Show()["standards"]!["drawers"]!["corners"]!);
+        Assert.Contains("\"item\":\"dowel\"", Show()["hardware"]!.ToJsonString());
     }
 
     [Fact]

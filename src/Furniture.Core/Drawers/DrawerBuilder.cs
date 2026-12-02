@@ -56,6 +56,9 @@ public static class DrawerBuilder
                     s.DrawerBottom.Thickness + s.Drawers.GrooveExtra, s.Drawers.GrooveDepth));
             }
 
+            if (s.Drawers.Corners == BoxCorners.Dowels)
+                foreach (var (part, hole) in CornerHoles(drawer, bySlot, s)) added[part.Id].Add(hole);
+
             if (s.Drawers.Type == SlideType.None) continue;
             foreach (var (part, hole) in SlideHoles(drawer, parts, bySlot, s).Concat(FrontHoles(drawer, bySlot, s)))
                 added[part.Id].Add(hole);
@@ -90,6 +93,43 @@ public static class DrawerBuilder
 
         Hole HoleAt(Part part, PartFace face, Point3 at) =>
             Drill(part, face, at, d.SlideHoleDiameter, d.SlideHoleDepth, HolePurpose.Slide);
+    }
+
+    /// <summary>The heights of the dowels of a corner: spread evenly, at most the largest distance apart.</summary>
+    public static IReadOnlyList<decimal> CornerHeights(PlacedDrawer drawer, DrawerStandards d)
+    {
+        var (low, high) = (drawer.Outside.Min.Z + d.CornerDowelEnd, drawer.Outside.Max.Z - d.CornerDowelEnd);
+        if (low >= high) return [Math.Round((drawer.Outside.Min.Z + drawer.Outside.Max.Z) / 2, 2)];
+
+        var spaces = (int)Math.Ceiling((high - low) / d.CornerDowelMaxSpacing);
+        return Enumerable.Range(0, spaces + 1).Select(i => i == spaces ? high : Math.Round(low + i * (high - low) / spaces, 2)).ToList();
+    }
+
+    /// <summary>Each corner: the center of the dowel at the joint, the side, its inner face, the end and its face.</summary>
+    public static IEnumerable<(Point3 At, Part Side, PartFace SideFace, Part End, PartFace EndFace)> Corners(
+        PlacedDrawer drawer, Dictionary<PartSlot, Part> bySlot, WorkshopStandards s)
+    {
+        var t = s.DrawerBoard.Thickness;
+        foreach (var (role, y) in new[] { (PartRole.DrawerBoxFront, drawer.Outside.Min.Y + t / 2), (PartRole.DrawerBoxBack, drawer.Outside.Max.Y - t / 2) })
+        {
+            var end = bySlot[drawer.Slot(role)];
+            foreach (var z in CornerHeights(drawer, s.Drawers))
+            {
+                yield return (new(drawer.Outside.Min.X + t, Math.Round(y, 2), z), bySlot[drawer.Slot(PartRole.DrawerLeft)], PartFace.High, end, PartFace.Start);
+                yield return (new(drawer.Outside.Max.X - t, Math.Round(y, 2), z), bySlot[drawer.Slot(PartRole.DrawerRight)], PartFace.Low, end, PartFace.End);
+            }
+        }
+    }
+
+    private static IEnumerable<(Part Part, Hole Hole)> CornerHoles(
+        PlacedDrawer drawer, Dictionary<PartSlot, Part> bySlot, WorkshopStandards s)
+    {
+        var j = s.Joints;
+        foreach (var (at, side, sideFace, end, endFace) in Corners(drawer, bySlot, s))
+        {
+            yield return (side, Drill(side, sideFace, at, j.DowelDiameter, j.DowelFaceDepth, HolePurpose.Dowel));
+            yield return (end, Drill(end, endFace, at, j.DowelDiameter, j.DowelEdgeDepth, HolePurpose.Dowel));
+        }
     }
 
     /// <summary>Two screws through the box front into the front.</summary>

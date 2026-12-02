@@ -19,6 +19,19 @@ public sealed partial class MainViewModel
 
     public IReadOnlyList<FittingOption> SlideOptions { get; } = OptionsOf<SlideType>("Slides");
 
+    public IReadOnlyList<FittingOption> CornerOptions { get; } = OptionsOf<BoxCorners>("Corners");
+
+    public FittingOption? CornerChoice
+    {
+        get => CornerOptions.First(o => o.Value.Equals(_document.Standards.Drawers.Corners));
+        set
+        {
+            var s = _document.Standards;
+            if (value is not null && !value.Value.Equals(s.Drawers.Corners))
+                SetStandards(s with { Drawers = s.Drawers with { Corners = (BoxCorners)value.Value } });
+        }
+    }
+
     /// <summary>The measurements of drawers and slides.</summary>
     public IReadOnlyList<StandardField> DrawerFields { get; private set; } = [];
 

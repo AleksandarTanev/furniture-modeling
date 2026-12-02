@@ -60,7 +60,9 @@ public sealed class ProjectStoreTests : IDisposable
             DrawerBoard = new Material("Бреза", 15.5m, HasGrain: true),
             DrawerBottom = new Material("Фазер", 5.5m, HasGrain: true),
             Drawers = DrawerStandards.Fields.Select((f, i) => (f, i)).Aggregate(
-                new DrawerStandards { Type = SlideType.Side }, (s, x) => x.f.Write(s, x.f.Read(s) + 0.01m * (x.i + 1))),
+                new DrawerStandards { Type = SlideType.Side, Corners = BoxCorners.Dowels }, (s, x) => x.f.Write(s, x.f.Read(s) + 0.01m * (x.i + 1))),
+            SheetLength = 2440.5m,
+            SheetWidth = 1220.5m,
         });
 
     /// <summary>A file of format version 8. It must stay readable forever; never edit it.</summary>
@@ -162,6 +164,49 @@ public sealed class ProjectStoreTests : IDisposable
     private static string DrawerParts(string section, int index, int count) => string.Concat(
         new[] { "drawerLeft", "drawerRight", "drawerBoxFront", "drawerBoxBack", "drawerBottom", "drawerFront" }.Take(count).Select((role, i) =>
             $"{{ \"role\": \"{role}\", \"index\": {index}, \"id\": \"00000000-0000-0000-0000-0000000{section}{index}d{i}\", \"section\": \"00000000-0000-0000-0000-0000000000{section}\" }},\n"));
+
+    /// <summary>A file of format version 10. It must stay readable forever; never edit it.</summary>
+    private static readonly string Version10 = Version9
+        .Replace("\"formatVersion\": 9", "\"formatVersion\": 10")
+        .Replace("\"maxDimension\": 5000,", "\"maxDimension\": 5000, \"sheetLength\": 2500, \"sheetWidth\": 1250,")
+        .Replace("\"slides\": \"side\",", "\"slides\": \"side\", \"corners\": \"dowels\",")
+        .Replace("\"frontPilotDepth\": 9", "\"frontPilotDepth\": 9, \"cornerDowelEnd\": 31, \"cornerDowelMaxSpacing\": 140");
+
+    [Fact]
+    public void Version_10_files_stay_readable()
+    {
+        WriteRaw(Version10);
+        var project = ProjectStore.Load(FilePath);
+        Assert.Equal((2500m, 1250m), (project.Standards.SheetLength, project.Standards.SheetWidth));
+        Assert.Equal((BoxCorners.Dowels, 31m, 140m),
+            (project.Standards.Drawers.Corners, project.Standards.Drawers.CornerDowelEnd, project.Standards.Drawers.CornerDowelMaxSpacing));
+        SaveAndCheckIdentical(project.ToDocument());
+    }
+
+    [Theory]
+    [InlineData("\"sheetLength\": 2500, ", "")]
+    [InlineData("\"sheetWidth\": 1250,", "")]
+    [InlineData("\"sheetWidth\": 1250,", "\"sheetWidth\": 0,")]
+    [InlineData("\"corners\": \"dowels\",", "")]
+    [InlineData("\"corners\": \"dowels\",", "\"corners\": \"screws\",")]
+    [InlineData(", \"cornerDowelEnd\": 31", "")]
+    public void Invalid_sheets_and_corners_are_rejected(string find, string replace)
+    {
+        Assert.Contains(find, Version10);
+        WriteRaw(Version10.Replace(find, replace));
+        Assert.Equal(ProjectFileError.Damaged, Assert.Throws<ProjectFileException>(() => ProjectStore.Load(FilePath)).Error);
+    }
+
+    [Fact]
+    public void Older_files_have_the_example_sheet_and_no_corner_dowels()
+    {
+        foreach (var file in new[] { Version1, Version5, Version8, Version9 })
+        {
+            WriteRaw(file);
+            var project = ProjectStore.Load(FilePath);
+            Assert.Equal((2800m, 2070m, BoxCorners.None), (project.Standards.SheetLength, project.Standards.SheetWidth, project.Standards.Drawers.Corners));
+        }
+    }
 
     [Fact]
     public void Version_9_files_stay_readable()
@@ -919,7 +964,7 @@ public sealed class ProjectStoreTests : IDisposable
     }
 
     [Theory]
-    [InlineData("\"formatVersion\": 1", "\"formatVersion\": 10", ProjectFileError.NewerVersion)]
+    [InlineData("\"formatVersion\": 1", "\"formatVersion\": 11", ProjectFileError.NewerVersion)]
     [InlineData("\"formatVersion\": 1", "\"formatVersion\": 0", ProjectFileError.Damaged)]
     [InlineData("\"width\": 800", "\"width\": 10", ProjectFileError.Damaged)]
     [InlineData("\"width\": 800", "\"width\": 1e28", ProjectFileError.Damaged)]

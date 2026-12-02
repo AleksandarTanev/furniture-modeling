@@ -35,10 +35,24 @@ public static partial class FittingBuilder
             shapes.Add(new(hinge.Kind, new([hinge.Door.Id, hinge.Board!.Id]),
                 new(HingeBuilder.HolesOf(hinge, s.Hinges).Select(x => Filling(x.Part, x.Hole)))));
 
-        if (s.Drawers.Type != SlideType.None)
+        if (s.Drawers.Type != SlideType.None || s.Drawers.Corners != BoxCorners.None)
         {
             var bySlot = parts.ToDictionary(x => x.Slot);
-            foreach (var drawer in DrawerLayout.For(p, s)) AddDrawer(shapes, drawer, parts, bySlot, s);
+            foreach (var drawer in DrawerLayout.For(p, s))
+            {
+                if (s.Drawers.Type != SlideType.None) AddDrawer(shapes, drawer, parts, bySlot, s);
+                if (s.Drawers.Corners == BoxCorners.None) continue;
+
+                // Into the side and into the end, along the width of the cabinet.
+                var j = s.Joints;
+                foreach (var (at, side, _, end, endFace) in DrawerBuilder.Corners(drawer, bySlot, s))
+                {
+                    var inward = endFace == PartFace.Start;
+                    var low = at.X - (inward ? j.DowelFaceDepth : j.DowelEdgeDepth);
+                    shapes.Add(new(HardwareKind.Dowel, new([side.Id, end.Id]),
+                        new([new Cylinder(at with { X = low }, Axis.X, j.DowelFaceDepth + j.DowelEdgeDepth, j.DowelDiameter)])));
+                }
+            }
         }
 
         var bottom = parts.First(x => x.Slot.Role == PartRole.Bottom);

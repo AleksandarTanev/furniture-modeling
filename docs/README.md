@@ -14,6 +14,7 @@ For the people in the workshop who use the program. All sizes are in millimeters
 | [View](view.md) | Views, dimensions, measuring, hiding, transparent display | 1.6c |
 | [Doors and hinges](doors.md) | Doors of the whole front or of one section, overlay and inset, hinges | 2.4 |
 | [Drawers and slides](drawers.md) | Fronts, boxes, inner drawers, slides | 2.5 |
+| [Templates and warnings](templates-and-warnings.md) | New from template, warnings about overlaps, sheet size and holes | 2.6 |
 | [Standards and library](standards-and-library.md) | Gaps, boards, materials, bands, your defaults | 1.7 |
 | [Files](files.md) | Saving, autosave, recovery, locks, versions | 1.3, 1.9 |
 | [Designing by prompt](furn-guide.md) | The `furn` tool | 1.9 |

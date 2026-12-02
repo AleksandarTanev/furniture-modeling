@@ -61,6 +61,12 @@ public sealed record WorkshopStandards
     /// <summary>Inset doors and hinges. No hinges unless the workshop has chosen them.</summary>
     public HingeStandards Hinges { get; init; } = new();
 
+    /// <summary>Length of the sheets that parts are cut from. The grain runs along it.</summary>
+    public decimal SheetLength { get; init; } = 2800m;
+
+    /// <summary>Width of the sheets that parts are cut from.</summary>
+    public decimal SheetWidth { get; init; } = 2070m;
+
     /// <summary>The boxes of drawers.</summary>
     public Material DrawerBoard { get; init; } = new("Drawer 16", 16m, HasGrain: false);
 

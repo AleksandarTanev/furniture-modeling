@@ -1,3 +1,5 @@
+using Furniture.Core.Sections;
+using Furniture.Core.Templates;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -32,7 +34,9 @@ public sealed class FurnTool(TextWriter output, TextReader input, ILibraryStore 
                     output.WriteLine(Messages.Help);
                     return 0;
                 case ["new", var file]:
-                    return New(file);
+                    return New(file, null);
+                case ["new", var file, "--template", var template]:
+                    return New(file, template);
                 case ["show", var file]:
                     return Write(Result(file, Load(file).ToDocument()));
                 case ["show", var file, "--brief"]:
@@ -62,13 +66,28 @@ public sealed class FurnTool(TextWriter output, TextReader input, ILibraryStore 
         }
     }
 
-    private int New(string file)
+    private int New(string file, string? templateId)
     {
+        var template = templateId is null ? null : CabinetTemplate.All.FirstOrDefault(t => t.Id == templateId)
+            ?? throw new ToolException("templateNotFound", $"There is no template \"{templateId}\". The templates are: "
+                + string.Join(", ", CabinetTemplate.All.Select(t => t.Id)) + ".");
         CheckExtension(file);
         using var reserved = Lock(file);
         if (File.Exists(file)) throw new ToolException("fileExists", "This file already exists. Choose another name.");
 
-        var document = new CabinetDocument(new CabinetParameters(800m, 720m, 560m), LoadLibrary());
+        var library = LoadLibrary();
+        CabinetParameters cabinet;
+        try
+        {
+            cabinet = template?.Create(library) ?? new CabinetParameters(800m, 720m, 560m);
+        }
+        catch (CabinetCommandException e)
+        {
+            throw new ToolException(CommandReader.Camel(e.Error.ToString()),
+                "The template cannot be built with the standards of the library: " + Messages.Of(e.Error, library));
+        }
+
+        var document = new CabinetDocument(cabinet, library);
         ProjectStore.Save(file, Project.From(document));
         return Write(Result(file, document));
     }

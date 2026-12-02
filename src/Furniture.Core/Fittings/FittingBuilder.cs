@@ -118,7 +118,10 @@ public static partial class FittingBuilder
         if (s.Fittings.Pins != PinMode.None) count[HardwareKind.ShelfPin] = 4 * loose.Count;
         foreach (var hinge in HingeBuilder.Find(parts, s).Where(h => h.Board is not null)) count[hinge.Kind]++;
         count[HardwareKind.Leg] = Legs(p, s).Count;
-        var drawers = s.Drawers.Type == SlideType.None ? [] : DrawerLayout.For(p, s);
+        var all = DrawerLayout.For(p, s);
+        if (s.Drawers.Corners == BoxCorners.Dowels)
+            count[HardwareKind.Dowel] += all.Sum(d => 4 * DrawerBuilder.CornerHeights(d, s.Drawers).Count);
+        var drawers = s.Drawers.Type == SlideType.None ? [] : all;
         count[HardwareKind.FrontScrew] = drawers.Sum(d => DrawerBuilder.FrontScrews(d, s).Count());
         return count.Where(c => c.Value > 0).Select(c => new HardwareItem(c.Key, c.Value))
             .Concat(drawers.GroupBy(d => d.SlideLength).OrderBy(g => g.Key)

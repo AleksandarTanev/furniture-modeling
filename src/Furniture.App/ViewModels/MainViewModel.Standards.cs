@@ -240,6 +240,7 @@ public sealed partial class MainViewModel
         OnPropertyChanged(nameof(BaseChoice));
         OnPropertyChanged(nameof(HingeChoice));
         OnPropertyChanged(nameof(SlideChoice));
+        OnPropertyChanged(nameof(CornerChoice));
     }
 
     /// <summary>The measurements of joints.</summary>
@@ -314,6 +315,8 @@ public sealed partial class MainViewModel
             Create("ShelfDepthReduction", s => s.ShelfDepthReduction, (s, v) => s with { ShelfDepthReduction = v }),
             Create("BackMargin", s => s.BackMargin, (s, v) => s with { BackMargin = v }),
             Create("PreMilling", s => s.PreMilling, (s, v) => s with { PreMilling = v }),
+            Create("SheetLength", s => s.SheetLength, (s, v) => s with { SheetLength = v }),
+            Create("SheetWidth", s => s.SheetWidth, (s, v) => s with { SheetWidth = v }),
         ];
 
         StandardField Create(

@@ -61,6 +61,19 @@ A wardrobe: divide it with **Dividers**, give one space drawers, choose **inner*
 | **Front screws:** from the ends of the box front | 50 |
 | **Front screws:** hole through the box front; diameter and depth in the front | 4; 2.5, 10 |
 
+## Corners of the box
+
+**Corners of the boxes** in the **Standards** tab: **Not drilled** (join them as you are used to) or **Dowels**.
+
+Dowels go from the inner face of each side into the end of the box front and back, in the middle of their thickness. They use the dowel measurements of [joints](joints.md) (example: Ø8, 12 into the side, 20 into the end).
+
+| Measurement | Example |
+|---|---|
+| **Corner dowels: from the lower and upper edge of the box** | 30 |
+| **Corner dowels: largest distance between them** | 150. More are added evenly |
+
+**Example:** a box 180.6 high gets dowels at 30 and 150.6 above its lower edge in each corner, 8 in the drawer. A dowel that meets the groove of the bottom is refused.
+
 ## Drilling
 
 With **Slides: at the sides of the box**:
@@ -81,7 +94,6 @@ The parts of drawers are in the **Parts** list, inside their space. **Show doors
 ## Limits
 
 - Only slides at the sides of the box. Undermount slides need another box, and come later.
-- **The corners of the box are not drilled.** Join them as you are used to.
 - All drawers have the same slides and the same box. The box is always as high as its front allows.
 - Drawers cannot be next to each other without a divider between them. At most 50 in a space.
 - A space with drawers cannot be divided. Set its drawers to 0 first.

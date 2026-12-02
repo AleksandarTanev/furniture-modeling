@@ -472,7 +472,7 @@ public class DrawerTests
     [Fact]
     public void Every_measurement_is_its_own()
     {
-        Assert.Equal(23, DrawerStandards.Fields.Select(f => f.Name).Distinct().Count());
+        Assert.Equal(25, DrawerStandards.Fields.Select(f => f.Name).Distinct().Count());
         foreach (var field in DrawerStandards.Fields)
         {
             var changed = field.Write(new DrawerStandards(), 7.25m);

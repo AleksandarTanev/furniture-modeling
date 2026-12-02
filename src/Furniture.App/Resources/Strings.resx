@@ -383,4 +383,21 @@ Cancel: ask again at the next start.</value></data>
   <data name="StandardfrontScrewDiameter"><value>Front screws: hole through the box front</value></data>
   <data name="StandardfrontPilotDiameter"><value>Front screws: diameter in the front</value></data>
   <data name="StandardfrontPilotDepth"><value>Front screws: depth in the front</value></data>
+  <data name="MenuNewFromTemplate"><value>New from template</value></data>
+  <data name="TemplatebaseCabinet"><value>Base cabinet</value></data>
+  <data name="TemplatewallCabinet"><value>Wall cabinet</value></data>
+  <data name="Templatebookcase"><value>Bookcase</value></data>
+  <data name="TemplatechestOfDrawers"><value>Chest of drawers</value></data>
+  <data name="Templatewardrobe"><value>Wardrobe with drawers</value></data>
+  <data name="TemplateNotPossible"><value>This template cannot be built with your standards: {0}</value></data>
+  <data name="WarningPartsOverlap"><value>{0} and {1} are at the same place.</value></data>
+  <data name="WarningLargerThanSheet"><value>{0} is larger than a sheet of {1} × {2}, with its grain along the sheet.</value></data>
+  <data name="WarningOperationsMeet"><value>{0}: a hole or groove that you added meets another one.</value></data>
+  <data name="StandardSheetLength"><value>Sheet: length, along the grain</value></data>
+  <data name="StandardSheetWidth"><value>Sheet: width</value></data>
+  <data name="CornerChoiceLabel"><value>Corners of the boxes</value></data>
+  <data name="FittingCornersNone"><value>Not drilled</value></data>
+  <data name="FittingCornersDowels"><value>Dowels</value></data>
+  <data name="StandardcornerDowelEnd"><value>Corner dowels: from the lower and upper edge of the box</value></data>
+  <data name="StandardcornerDowelMaxSpacing"><value>Corner dowels: largest distance between them</value></data>
 </root>

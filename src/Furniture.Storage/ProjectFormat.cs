@@ -16,7 +16,7 @@ namespace Furniture.Storage;
 /// </summary>
 internal static class ProjectFormat
 {
-    public const int CurrentVersion = 9;
+    public const int CurrentVersion = 10;
 
     /// <summary>Upper limits that keep a damaged file from exhausting memory or time.</summary>
     private const decimal MaxSize = 100_000m;
@@ -140,10 +140,18 @@ internal static class ProjectFormat
         decimal ShelfDepthReduction, decimal DoorMargin, decimal DoorGap, decimal PreMilling, decimal SizeStep,
         decimal MaxDimension, MaterialDto[] Materials, BandDto[] Bands, JointsDto? Joints = null,
         FittingsDto? Fittings = null, HingesDto? Hinges = null,
-        MaterialDto? DrawerBoard = null, MaterialDto? DrawerBottom = null, DrawerRulesDto? Drawers = null);
+        MaterialDto? DrawerBoard = null, MaterialDto? DrawerBottom = null, DrawerRulesDto? Drawers = null,
+        decimal? SheetLength = null, decimal? SheetWidth = null);
 
     /// <summary>Since version 9. The measurements by name; all of them must be there.</summary>
-    private sealed record DrawerRulesDto(SlideTypeDto Slides, Dictionary<string, decimal> Measurements);
+    private sealed record DrawerRulesDto(SlideTypeDto Slides, Dictionary<string, decimal> Measurements, BoxCornersDto? Corners = null);
+
+    /// <summary>Since version 10.</summary>
+    private enum BoxCornersDto
+    {
+        None,
+        Dowels,
+    }
 
     private enum SlideTypeDto
     {
@@ -284,6 +292,10 @@ internal static class ProjectFormat
             || file.Standards.DrawerBoard is null || file.Standards.DrawerBottom is null))
             throw Invalid("drawers");
 
+        if (ReadVersion(json) >= 10 && (file.Standards.SheetLength is null || file.Standards.SheetWidth is null
+            || file.Standards.Drawers!.Corners is null))
+            throw Invalid("sheets");
+
         // Checked before the cabinet is built, so that a wrong count cannot create millions of parts.
         if (file.Parts.Length > MaxParts || file.Parts.Length != 5L + cabinet.Doors.Sum(d => (long)d.Count)
             + cabinet.Drawers.Sum(d => (long)d.Count * (d.Front == DrawerFront.Inner ? 5 : 6)) + (standards.Fittings.HasPlinth ? 1 : 0))
@@ -352,14 +364,23 @@ internal static class ProjectFormat
                 HingeStandards.Fields.ToDictionary(f => f.Name, f => f.Read(s.Hinges))),
             ToDto(s.DrawerBoard), ToDto(s.DrawerBottom),
             new DrawerRulesDto(Enum.Parse<SlideTypeDto>(s.Drawers.Type.ToString()),
-                DrawerStandards.Fields.ToDictionary(f => f.Name, f => f.Read(s.Drawers))));
+                DrawerStandards.Fields.ToDictionary(f => f.Name, f => f.Read(s.Drawers)), Enum.Parse<BoxCornersDto>(s.Drawers.Corners.ToString())),
+            s.SheetLength, s.SheetWidth);
 
     private static DrawerStandards FromDto(DrawerRulesDto? dto)
     {
         if (dto is null) return new DrawerStandards();
-        if (dto.Measurements.Count != DrawerStandards.Fields.Count) throw Invalid("drawers");
 
-        return DrawerStandards.Fields.Aggregate(new DrawerStandards { Type = Enum.Parse<SlideType>(dto.Slides.ToString()) },
+        // Version 9 had no dowels in the corners of the box.
+        var fields = DrawerStandards.Fields.Where(f => dto.Corners is not null || !f.Name.StartsWith("cornerDowel")).ToList();
+        if (dto.Measurements.Count != fields.Count) throw Invalid("drawers");
+
+        var start = new DrawerStandards
+        {
+            Type = Enum.Parse<SlideType>(dto.Slides.ToString()),
+            Corners = Enum.Parse<BoxCorners>((dto.Corners ?? BoxCornersDto.None).ToString()),
+        };
+        return fields.Aggregate(start,
             (current, field) => dto.Measurements.TryGetValue(field.Name, out var value)
                 ? field.Write(current, value) : throw Invalid("drawers"));
     }
@@ -431,6 +452,8 @@ internal static class ProjectFormat
             Fittings = FromDto(s.Fittings),
             Hinges = FromDto(s.Hinges),
             Drawers = FromDto(s.Drawers),
+            SheetLength = s.SheetLength ?? WorkshopStandards.Default.SheetLength,
+            SheetWidth = s.SheetWidth ?? WorkshopStandards.Default.SheetWidth,
             DrawerBoard = s.DrawerBoard is { } board ? FromDto(board) : WorkshopStandards.Default.DrawerBoard,
             DrawerBottom = s.DrawerBottom is { } bottom ? FromDto(bottom) : WorkshopStandards.Default.DrawerBottom,
         };

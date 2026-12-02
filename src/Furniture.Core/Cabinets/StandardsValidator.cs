@@ -16,6 +16,8 @@ public static class StandardsValidator
         && IsGap(s.BackMargin) && IsGap(s.ShelfWidthClearance) && IsGap(s.ShelfDepthReduction)
         && IsGap(s.DoorMargin) && IsGap(s.DoorGap) && IsGap(s.PreMilling)
         && s.Joints.IsValid && s.Fittings.IsValid && s.Hinges.IsValid && s.Drawers.IsValid
+        && s.SheetLength is > 0m and <= MaxCabinet && s.SheetWidth is > 0m and <= MaxCabinet
+        && HasTwoDecimals(s.SheetLength) && HasTwoDecimals(s.SheetWidth)
         && s.SizeStep is >= 0.01m and <= 10m && s.MaxDimension is > 0m and <= MaxCabinet;
 
     public static bool IsValid(Material m) => IsName(m.Name) && IsThickness(m.Thickness);

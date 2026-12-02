@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Furniture.Core.Cabinets;
+using Furniture.Core.Checks;
 using Furniture.Core.Doors;
 using Furniture.Core.Drawers;
 using Furniture.Core.Editing;
@@ -29,6 +30,12 @@ public static class ProjectView
             ["partList"] = Array(PartList.From(document.Parts, s).Select(Row)),
             ["jointWarnings"] = Array(JointBuilder.FindWarnings(document.Parts, CabinetBuilder.LooseShelves(p, s), s.Joints)
                 .Select(w => JsonValue.Create(Messages.Of(w)))),
+            ["warnings"] = Array(CabinetChecks.Find(document.Parts, s).Select(w => new JsonObject
+            {
+                ["kind"] = CommandReader.Camel(w.Kind.ToString()), ["part"] = RefOf(w.Part),
+                ["other"] = w.Other is { } other ? RefOf(other) : null,
+                ["operation"] = w.Operation is { } id ? id.Value.ToString() : null, ["message"] = Messages.Of(w, s),
+            })),
             ["fittingNotices"] = Array(FittingBuilder.FindNotices(document.Parts, p, s)
                 .Select(n => JsonValue.Create(Messages.Of(n)))),
             ["hardware"] = Array(FittingBuilder.Hardware(document.Parts, p, s).Select(h => new JsonObject
@@ -49,6 +56,7 @@ public static class ProjectView
                 ["doorGap"] = N(s.DoorGap), ["doorMargin"] = N(s.DoorMargin),
                 ["shelfWidthClearance"] = N(s.ShelfWidthClearance), ["shelfDepthReduction"] = N(s.ShelfDepthReduction),
                 ["backMargin"] = N(s.BackMargin), ["preMilling"] = N(s.PreMilling),
+                ["sheetLength"] = N(s.SheetLength), ["sheetWidth"] = N(s.SheetWidth),
                 ["joints"] = Joints(s.Joints),
                 ["fittings"] = Fittings(s.Fittings),
                 ["hinges"] = Hinges(s.Hinges),
@@ -99,7 +107,10 @@ public static class ProjectView
 
     private static JsonObject DrawerRules(DrawerStandards drawers)
     {
-        var result = new JsonObject { ["slides"] = CommandReader.Camel(drawers.Type.ToString()) };
+        var result = new JsonObject
+        {
+            ["slides"] = CommandReader.Camel(drawers.Type.ToString()), ["corners"] = CommandReader.Camel(drawers.Corners.ToString()),
+        };
         foreach (var field in DrawerStandards.Fields) result[field.Name] = N(field.Read(drawers));
         return result;
     }

@@ -20,7 +20,7 @@ This file says how to work. **`furn help` says what the tool can do, and it is a
 ## Workflow
 
 1. `furn help`
-2. Existing project: `furn show <file> --brief`. New project: `furn new <file>`.
+2. Existing project: `furn show <file> --brief`. New project: `furn new <file>`, or `furn new <file> --template <name>` when a template is close to the wish (see `furn help`). Always tell the user about "warnings".
 3. If materials, bands or standards matter: `furn show <file>` (long output) lists them.
 4. Write the commands as a JSON list into a file, in UTF-8. Do not pipe them through Windows PowerShell, which garbles letters that are not English.
 5. `furn apply <file> <commands.json> --try --brief`. Check `ok`, the sections in `inside`, `partList` and `outsideWithDoorsAndBack`.

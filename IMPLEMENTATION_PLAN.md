@@ -2,7 +2,7 @@
 
 This file records the order of work and its progress. What to build, and why, is in the design document, `FurnitureProgram_Design.md`. Section numbers below refer to that document.
 
-**Current step: 2.6**
+**Current step: 2.6 (built, waiting for the user to try it)**
 
 ## Approach
 
@@ -278,3 +278,8 @@ P2 and P3 features are planned after version 1.0, according to what the workshop
 | 2026-12-02 | Project file format 9, library schema 5 |
 | 2026-12-02 | 2.4: deliberate-break checks stopped early, after one of them used up the memory of the PC. 2.5: none, by decision of the user. Such checks need a memory limit and a timeout |
 | 2026-12-02 | Step 2.5 accepted by the user. Recommendations accepted: box corners with dowels, and 2.6 before 2.5a. The slide measurements are not compared with a datasheet yet |
+| 2026-12-02 | Warnings never stop a change. What the program makes itself is refused instead, so warnings are about what the user changed by hand and about sizes |
+| 2026-12-02 | One sheet size in the standards (example 2800 x 2070), with the grain along its length. Kerf and trim come with phase 4 |
+| 2026-12-02 | Templates are only shapes; the standards stay those of the library. A template is refused if the standards do not allow it, also because of drilling |
+| 2026-12-02 | Open: with pins and hinges, a hinge of the wardrobe is where a shelf rests. The user decides whether hinges should move away from shelf pins |
+| 2026-12-02 | Box corners: dowels with the dowel measurements of joints, off until chosen. Project file format 10, library schema 6 |

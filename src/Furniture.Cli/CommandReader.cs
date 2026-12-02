@@ -27,7 +27,7 @@ public sealed class CommandReader(CabinetDocument document, WorkshopStandards li
     [
         "setWidth", "setHeight", "setDepth", "setDoors", "setDoorMount", "setDoorHinges", "setDrawers", "setDrawerFront", "setDrawerHeights", "setShelves", "setDividers", "setSectionSize", "setShelfFixed",
         "removeBoard", "setPartName", "setPartMaterial", "setPartGrain", "setPartBand", "resetPart",
-        "addHole", "addGroove", "removeOperation", "setJoint", "setBack", "setPins", "setBase", "setHinges", "setSlides", "setBoard", "setBackPanel", "setDrawerBoard", "setDrawerBottom", "setBand", "setStandard",
+        "addHole", "addGroove", "removeOperation", "setJoint", "setBack", "setPins", "setBase", "setHinges", "setSlides", "setDrawerCorners", "setBoard", "setBackPanel", "setDrawerBoard", "setDrawerBottom", "setBand", "setStandard",
     ];
 
     private JsonElement _command;
@@ -105,6 +105,7 @@ public sealed class CommandReader(CabinetDocument document, WorkshopStandards li
             "setDrawers" => Do(new SetDrawerCount(Section(), Count("value"))),
             "setDrawerFront" => Do(new SetDrawerFront(Section(), Choice<DrawerFront>())),
             "setDrawerHeights" => Do(new SetDrawerHeights(Section(), Heights())),
+            "setDrawerCorners" => Do(s with { Drawers = s.Drawers with { Corners = Choice<BoxCorners>() } }),
             "setSlides" => Do(s with { Drawers = s.Drawers with { Type = Choice<SlideType>() } }),
             "setDrawerBoard" => Do(s with { DrawerBoard = Material("value") }),
             "setDrawerBottom" => Do(s with { DrawerBottom = Material("value") }),
@@ -278,6 +279,8 @@ public sealed class CommandReader(CabinetDocument document, WorkshopStandards li
             "shelfDepthReduction" => s with { ShelfDepthReduction = value },
             "backMargin" => s with { BackMargin = value },
             "preMilling" => s with { PreMilling = value },
+            "sheetLength" => s with { SheetLength = value },
+            "sheetWidth" => s with { SheetWidth = value },
             _ when JointStandards.Fields.FirstOrDefault(f => f.Name == name) is { } field =>
                 s with { Joints = field.Write(s.Joints, value) },
             _ when FittingStandards.Fields.FirstOrDefault(f => f.Name == name) is { } field =>
@@ -287,7 +290,7 @@ public sealed class CommandReader(CabinetDocument document, WorkshopStandards li
             _ when DrawerStandards.Fields.FirstOrDefault(f => f.Name == name) is { } field =>
                 s with { Drawers = field.Write(s.Drawers, value) },
             _ => throw new ToolException("badValue", $"There is no standard \"{name}\". The standards are: "
-                + "doorGap, doorMargin, shelfWidthClearance, shelfDepthReduction, backMargin, preMilling, "
+                + "doorGap, doorMargin, shelfWidthClearance, shelfDepthReduction, backMargin, preMilling, sheetLength, sheetWidth, "
                 + string.Join(", ", JointStandards.Fields.Select(f => f.Name).Concat(FittingStandards.Fields.Select(f => f.Name))
                     .Concat(HingeStandards.Fields.Select(f => f.Name)).Concat(DrawerStandards.Fields.Select(f => f.Name))) + "."),
         });

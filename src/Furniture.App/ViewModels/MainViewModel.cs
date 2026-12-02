@@ -127,6 +127,7 @@ public sealed partial class MainViewModel : ObservableObject
         ShowSections();
         ShowViewOfCabinet();
         ShowStandards();
+        ShowWarnings();
     }
 
     private void Refresh()
