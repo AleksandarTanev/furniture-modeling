@@ -2,7 +2,7 @@
 
 This file records the order of work and its progress. What to build, and why, is in the design document, `FurnitureProgram_Design.md`. Section numbers below refer to that document.
 
-**Current step: 5.2b (built, waiting for the user to try it). 4.3 only if a CNC or cutting service is used. Stop point C is still open: build a real cabinet using only the output; drill the samples of joint, hinge and slide first**
+**Current step: check that every P1 feature of the design document is covered, before version 1.0. 4.3 only if a CNC or cutting service is used. Stop point C is still open: build a real cabinet using only the output; drill the samples of joint, hinge and slide first**
 
 ## Approach
 
@@ -152,7 +152,7 @@ The program can be used for production from here.
   Done when a real measured room can be drawn.
 - [x] **5.2a Designs and instances:** several designs in a project; instances against a wall or free, with exact distances; edit in place; "Make unique".
   Done when that room is furnished with own designs and editing a design updates its instances.
-- [ ] **5.2b Dragging, snapping and collision warning** of instances in the plan.
+- [x] **5.2b Dragging, snapping and collision warning** of instances in the plan.
   Done when a piece can be dragged to a wall or another piece exactly, and overlaps with pieces, walls and obstacles are reported.
 
 **Version 1.0.** Before release, check that every P1 feature in the design document is covered.
@@ -366,3 +366,4 @@ P2 and P3 features are planned after version 1.0, according to what the workshop
 | 2026-12-02 | Dragging a piece in the plan: near a wall (14 pixels) it stands against it and snaps along it to the ends of the wall and the sides of the pieces there; elsewhere it stands free, turned as it was, on whole mm. One drag is one undo step |
 | 2026-12-02 | Warnings, never refusals: pieces that overlap (outline and height), a piece in or through a wall or outside the room, a piece that meets an obstacle. Overlaps under 0.5 mm do not count, so touching is allowed. Shown in the room window, red in the plan, and in furn show (room.warnings) |
 | 2026-12-02 | Clearance of doors, drawers and walkways (P2) and turning by dragging are left out |
+| 2026-12-02 | Step 5.2b accepted by the user. Phase 5 is built; a real room furnished with own designs is still to be done |
