@@ -7,6 +7,7 @@ using Furniture.Core.Fittings;
 using Furniture.Core.Joints;
 using Furniture.Core.Panels;
 using Furniture.Core.Parts;
+using Furniture.Core.Rooms;
 using Furniture.Core.Sections;
 
 namespace Furniture.Storage;
@@ -17,7 +18,7 @@ namespace Furniture.Storage;
 /// </summary>
 internal static class ProjectFormat
 {
-    public const int CurrentVersion = 13;
+    public const int CurrentVersion = 14;
 
     /// <summary>Upper limits that keep a damaged file from exhausting memory or time.</summary>
     private const decimal MaxSize = 100_000m;
@@ -40,7 +41,53 @@ internal static class ProjectFormat
     private sealed record CabinetDto(
         decimal Width, decimal Height, decimal Depth, SectionDto Interior, int Doors, OverrideDto[] Changes,
         DoorMountDto? DoorMount = null, DoorSideDto? DoorHinges = null, DoorsDto[]? SectionDoors = null,
-        DrawersDto[]? Drawers = null, PanelDto[]? Panels = null);
+        DrawersDto[]? Drawers = null, PanelDto[]? Panels = null, RoomDto? Room = null);
+
+    /// <summary>The measured room. Since version 14, and only if there is one.</summary>
+    private sealed record RoomDto(decimal Height, WallDto[] Walls, OpeningDto[] Openings, ObstacleDto[] Obstacles, ColorsDto Colors);
+
+    private sealed record WallDto(Guid Id, decimal Length, decimal Angle, decimal Thickness);
+
+    private sealed record OpeningDto(Guid Id, Guid Wall, OpeningKindDto Kind, decimal Offset, decimal Width, decimal Height, decimal Sill);
+
+    private sealed record ObstacleDto(
+        Guid Id, Guid Wall, ObstacleKindDto Kind, decimal Offset, decimal Elevation, decimal Width, decimal Height, decimal Depth);
+
+    private sealed record ColorsDto(string Walls, string Floor, string Ceiling);
+
+    private enum OpeningKindDto
+    {
+        Door,
+        Window,
+    }
+
+    private enum ObstacleKindDto
+    {
+        Socket,
+        Switch,
+        Pipe,
+        Radiator,
+        Other,
+    }
+
+    private static RoomDto ToDto(Room r) => new(
+        r.Height,
+        r.Walls.Select(w => new WallDto(w.Id.Value, w.Length, w.Angle, w.Thickness)).ToArray(),
+        r.Openings.Select(o => new OpeningDto(o.Id.Value, o.Wall.Value, Enum.Parse<OpeningKindDto>(o.Kind.ToString()),
+            o.Offset, o.Width, o.Height, o.Sill)).ToArray(),
+        r.Obstacles.Select(o => new ObstacleDto(o.Id.Value, o.Wall.Value, Enum.Parse<ObstacleKindDto>(o.Kind.ToString()),
+            o.Offset, o.Elevation, o.Width, o.Height, o.Depth)).ToArray(),
+        new ColorsDto(r.Colors.Walls, r.Colors.Floor, r.Colors.Ceiling));
+
+    private static Room FromDto(RoomDto r) => new Room(
+        new(Limited(r.Walls).Select(w => new Wall(new RoomItemId(w.Id), w.Length, w.Angle, w.Thickness))), r.Height)
+    {
+        Openings = new(Limited(r.Openings).Select(o => new Opening(new RoomItemId(o.Id), new RoomItemId(o.Wall),
+            Enum.Parse<OpeningKind>(o.Kind.ToString()), o.Offset, o.Width, o.Height, o.Sill))),
+        Obstacles = new(Limited(r.Obstacles).Select(o => new Obstacle(new RoomItemId(o.Id), new RoomItemId(o.Wall),
+            Enum.Parse<ObstacleKind>(o.Kind.ToString()), o.Offset, o.Elevation, o.Width, o.Height, o.Depth))),
+        Colors = new RoomColors(r.Colors.Walls, r.Colors.Floor, r.Colors.Ceiling),
+    };
 
     /// <summary>A free panel. Since version 12.</summary>
     private sealed record PanelDto(
@@ -273,7 +320,8 @@ internal static class ProjectFormat
                     .Select(d => new DoorsDto(d.Section!.Value.Value, d.Count, ToDto(d.Mount), ToDto(d.Hinges))).ToArray(),
                 c.Drawers.Select(d => new DrawersDto(d.Section.Value, d.Count, Enum.Parse<DrawerFrontDto>(d.Front.ToString()),
                     d.Heights.ToArray())).ToArray(),
-                c.FreePanels.Select(ToDto).ToArray()),
+                c.FreePanels.Select(ToDto).ToArray(),
+                c.Room is { } room ? ToDto(room) : null),
             ToDto(s),
             project.PartIds
                 .OrderBy(p => p.Key.Role).ThenBy(p => p.Key.Section?.Value).ThenBy(p => p.Key.Index)
@@ -305,7 +353,9 @@ internal static class ProjectFormat
             Interior = FromDto(file.Cabinet.Interior, sectionIds),
             Overrides = ReadChanges(file.Cabinet.Changes),
             FreePanels = new(Limited(file.Cabinet.Panels ?? []).Select(FromDto)),
+            Room = file.Cabinet.Room is { } room ? FromDto(room) : null,
         };
+        if (ReadVersion(json) < 14 && file.Cabinet.Room is not null) throw Invalid("room");
         if (file.Cabinet.Interior.Size is not null) throw Invalid("interior size");
         var standards = FromDto(file.Standards);
         if (ReadVersion(json) >= 6 && file.Standards.Joints is null) throw Invalid("joints");

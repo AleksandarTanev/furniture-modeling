@@ -448,10 +448,10 @@ public sealed class FurnToolTests : IDisposable
         var (a, b) = (Show(), JsonNode.Parse(brief)!["project"]!);
         foreach (var name in new[] { "cabinet", "outsideWithDoorsAndBack", "inside", "partList", "warnings", "totals", "panels" })
             Assert.Equal(a[name]!.ToJsonString(), b[name]!.ToJsonString());
-        Assert.Equal(11, b.AsObject().Count);
+        Assert.Equal(12, b.AsObject().Count);
 
         var result = Ok(Bookcase, "apply", FilePath, "-", "--brief", "--try");
-        Assert.Equal((false, 11), ((bool)result["saved"]!, result["project"]!.AsObject().Count));
+        Assert.Equal((false, 12), ((bool)result["saved"]!, result["project"]!.AsObject().Count));
         Assert.Equal(2, Run("[]", "apply", FilePath, "-", "--try", "--try").Code);
     }
 
@@ -669,6 +669,55 @@ public sealed class FurnToolTests : IDisposable
         Assert.Equal(2, Run("", "cutting", FilePath, "--paper", "a3").Code);
         Assert.Equal("fileExists", (string)Fails("", "cutting", FilePath, target)["code"]!);
         Assert.Equal("badName", (string)Fails("", "cutting", FilePath, Path.Combine(_folder, "e.txt"))["code"]!);
+    }
+
+    // A measured L-shaped room: 4000 along x, up 1500, back 1500, up 2000 (a corner of 270), back 2500, and the last
+    // wall down to the start: 3500, measured 3510. Area 4000 × 1500 + 2500 × 2000 = 11 m².
+    [Fact]
+    public void A_measured_room_is_drawn_from_its_walls()
+    {
+        New();
+        var project = Apply("""[{"do": "createRoom", "width": 4000, "depth": 3500}]""");
+        Assert.Equal((2600m, 4, 14m), ((decimal)project["room"]!["height"]!, project["room"]!["walls"]!.AsArray().Count, (decimal)project["room"]!["area"]!));
+
+        var room = Apply("""
+            [{"do": "setWall", "wall": 2, "length": 1500},
+             {"do": "splitWall", "wall": 3},
+             {"do": "splitWall", "wall": 3},
+             {"do": "setWall", "wall": 3, "length": 1500, "angle": 90},
+             {"do": "setWall", "wall": 4, "length": 2000, "angle": 270},
+             {"do": "setWall", "wall": 5, "length": 2500, "angle": 90},
+             {"do": "setWall", "wall": 6, "length": 3510},
+             {"do": "addOpening", "wall": 1, "kind": "door", "offset": 500, "width": 900, "height": 2000},
+             {"do": "addOpening", "wall": 5, "kind": "window", "offset": 700, "width": 1200, "height": 1200, "sill": 900},
+             {"do": "addObstacle", "wall": 2, "kind": "radiator", "offset": 200, "elevation": 150, "width": 1000, "height": 600, "depth": 100},
+             {"do": "setRoom", "height": 2500, "floorColor": "#a0a0a0"}]
+            """)["room"]!;
+        Assert.Equal((11m, 2500m, "#A0A0A0"), ((decimal)room["area"]!, (decimal)room["height"]!, (string)room["floorColor"]!));
+        var walls = room["walls"]!.AsArray();
+        Assert.Equal([4000m, 1500m, 1500m, 2000m, 2500m, 3500m], walls.Select(w => (decimal)w!["length"]!));
+        Assert.Equal("{\"x\":2500,\"y\":1500}", walls[3]!["start"]!.ToJsonString());
+        Assert.Equal(-10m, (decimal)room["lastWallDifference"]!);
+        Assert.Equal(("window", 5), ((string)room["openings"]![1]!["kind"]!, (int)room["openings"]![1]!["wall"]!));
+        Assert.Equal("radiator", (string)room["obstacles"]![0]!["kind"]!);
+
+        Assert.Equal("openingDoesNotFit",
+            (string)Fails("""[{"do": "setOpening", "opening": 1, "width": 3600}]""", "apply", FilePath, "-")["code"]!);
+        Assert.Equal("roomDoesNotClose",
+            (string)Fails("""[{"do": "setWall", "wall": 4, "angle": 90}]""", "apply", FilePath, "-")["code"]!);
+        Assert.Equal("roomItemNotFound",
+            (string)Fails("""[{"do": "removeWall", "wall": 9}]""", "apply", FilePath, "-")["code"]!);
+        Assert.Equal("badValue",
+            (string)Fails("""[{"do": "setRoom", "wallColor": "white"}]""", "apply", FilePath, "-")["code"]!);
+
+        // Without wall 4 the walls would cross. Without the last wall, the room closes from 2500, 3500 to the start.
+        Assert.Equal("roomDoesNotClose", (string)Fails("""[{"do": "removeWall", "wall": 4}]""", "apply", FilePath, "-")["code"]!);
+        room = Apply("""[{"do": "removeOpening", "opening": 1}, {"do": "removeObstacle", "obstacle": 1}, {"do": "removeWall", "wall": 6}]""")["room"]!;
+        Assert.Equal(5, room["walls"]!.AsArray().Count);
+        Assert.Equal("window", (string)Assert.Single(room["openings"]!.AsArray())!["kind"]!);
+        Assert.Empty(room["obstacles"]!.AsArray());
+        Assert.Null(Apply("""[{"do": "removeRoom"}]""")["room"]);
+        Assert.Equal("noRoom", (string)Fails("""[{"do": "setRoom", "height": 2500}]""", "apply", FilePath, "-")["code"]!);
     }
 
     [Fact]

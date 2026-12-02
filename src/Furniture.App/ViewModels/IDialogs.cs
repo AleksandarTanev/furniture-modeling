@@ -52,4 +52,7 @@ public interface IDialogs
 
     /// <summary>Shows the models of fittings in a window beside the cabinet.</summary>
     void ShowModels(FittingModelsViewModel models);
+
+    /// <summary>Shows the room of the project in a window beside the cabinet. One window at a time.</summary>
+    void ShowRoom(MainViewModel viewModel);
 }

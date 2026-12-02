@@ -7,6 +7,7 @@ using Furniture.Core.Fittings;
 using Furniture.Core.Joints;
 using Furniture.Core.Panels;
 using Furniture.Core.Parts;
+using Furniture.Core.Rooms;
 
 namespace Furniture.Cli;
 
@@ -30,6 +31,8 @@ public sealed class CommandReader(CabinetDocument document, WorkshopStandards li
         "removeBoard", "setPartName", "setPartMaterial", "setPartGrain", "setPartBand", "resetPart",
         "addHole", "addGroove", "removeOperation", "setJoint", "setBack", "setPins", "setBase", "setHinges", "setSlides", "setDrawerCorners", "setBoard", "setBackPanel", "setDrawerBoard", "setDrawerBottom", "setBand", "setStandard",
         "addPanel", "setPanel", "removePanel", "copyPanel", "mirrorPanel", "joinPanel", "leavePanel",
+        "createRoom", "removeRoom", "setRoom", "setWall", "splitWall", "removeWall", "addOpening", "setOpening", "removeOpening",
+        "addObstacle", "setObstacle", "removeObstacle",
     ];
 
     private JsonElement _command;
@@ -141,9 +144,116 @@ public sealed class CommandReader(CabinetDocument document, WorkshopStandards li
             "mirrorPanel" => Do(new MirrorFreePanels(Panel().Id, document.Parts)),
             "joinPanel" => JoinPanel(),
             "leavePanel" => Do(new LeavePanelGroup(Panel().Id, document.Parts)),
+            "createRoom" => Do(new CreateRoom(Number("width"), Number("depth"),
+                Peek("height") is null ? 2600m : Number("height"), Peek("thickness") is null ? 100m : Number("thickness"))),
+            "removeRoom" => Do(new RemoveRoom()),
+            "setRoom" => SetRoom(),
+            "setWall" => SetWall(),
+            "splitWall" => Do(new InsertWall(Wall("wall").Id, RoomItemId.New())),
+            "removeWall" => Do(new RemoveWall(Wall("wall").Id)),
+            "addOpening" => AddOpening(),
+            "setOpening" => SetOpening(),
+            "removeOpening" => Do(new RemoveOpening(Opening().Id)),
+            "addObstacle" => AddObstacle(),
+            "setObstacle" => SetObstacle(),
+            "removeObstacle" => Do(new RemoveObstacle(Obstacle().Id)),
             _ => throw new ToolException("unknownCommand",
                 $"There is no command \"{name}\". The commands are: {string.Join(", ", Names)}."),
         };
+    }
+
+    private Room Room => document.Parameters.Room
+        ?? throw new ToolException("noRoom", "There is no room yet. Create one with createRoom.");
+
+    /// <summary>A wall by its number, from 1, in the order around the room.</summary>
+    private Wall Wall(string field)
+    {
+        var number = Count(field);
+        var walls = Room.Walls;
+        return number >= 1 && number <= walls.Count ? walls[number - 1]
+            : throw new ToolException("roomItemNotFound", $"There is no wall {number}. The walls are 1 to {walls.Count}.");
+    }
+
+    private Opening Opening()
+    {
+        var number = Count("opening");
+        var list = Room.Openings;
+        return number >= 1 && number <= list.Count ? list[number - 1]
+            : throw new ToolException("roomItemNotFound", $"There is no opening {number}. \"show\" lists them under room.openings.");
+    }
+
+    private Obstacle Obstacle()
+    {
+        var number = Count("obstacle");
+        var list = Room.Obstacles;
+        return number >= 1 && number <= list.Count ? list[number - 1]
+            : throw new ToolException("roomItemNotFound", $"There is no obstacle {number}. \"show\" lists them under room.obstacles.");
+    }
+
+    private decimal Or(string field, decimal current) => Peek(field) is null ? current : Number(field);
+
+    private string Color(string field, string current)
+    {
+        if (Peek(field) is null) return current;
+        var text = Text(field);
+        return RoomValidator.IsColor(text) ? text.ToUpperInvariant()
+            : throw new ToolException("badValue", $"\"{field}\" must be a color such as \"#F2EFE9\".");
+    }
+
+    /// <summary>Changes only what is given.</summary>
+    private CabinetError? SetRoom()
+    {
+        var room = Room;
+        var colors = new RoomColors(Color("wallColor", room.Colors.Walls), Color("floorColor", room.Colors.Floor),
+            Color("ceilingColor", room.Colors.Ceiling));
+        var height = Or("height", room.Height);
+        CheckUnused();
+        var error = colors == room.Colors ? null : document.Execute(new SetRoomColors(colors));
+        return error ?? (height == room.Height ? null : document.Execute(new SetRoomHeight(height)));
+    }
+
+    private CabinetError? SetWall()
+    {
+        var wall = Wall("wall");
+        return Do(new SetWall(wall.Id, Or("length", wall.Length), Or("angle", wall.Angle), Or("thickness", wall.Thickness)));
+    }
+
+    /// <summary>A door has no sill by default.</summary>
+    private CabinetError? AddOpening()
+    {
+        var wall = Wall("wall");
+        return Do(new AddOpening(new Opening(RoomItemId.New(), wall.Id, Named<OpeningKind>("kind"), Number("offset"),
+            Number("width"), Number("height"), Or("sill", 0m))));
+    }
+
+    private CabinetError? SetOpening()
+    {
+        var o = Opening();
+        return Do(new SetOpening(o with
+        {
+            Wall = Peek("wall") is null ? o.Wall : Wall("wall").Id,
+            Kind = Peek("kind") is null ? o.Kind : Named<OpeningKind>("kind"),
+            Offset = Or("offset", o.Offset), Width = Or("width", o.Width), Height = Or("height", o.Height), Sill = Or("sill", o.Sill),
+        }));
+    }
+
+    private CabinetError? AddObstacle()
+    {
+        var wall = Wall("wall");
+        return Do(new AddObstacle(new Obstacle(RoomItemId.New(), wall.Id, Named<ObstacleKind>("kind"), Number("offset"),
+            Number("elevation"), Number("width"), Number("height"), Number("depth"))));
+    }
+
+    private CabinetError? SetObstacle()
+    {
+        var o = Obstacle();
+        return Do(new SetObstacle(o with
+        {
+            Wall = Peek("wall") is null ? o.Wall : Wall("wall").Id,
+            Kind = Peek("kind") is null ? o.Kind : Named<ObstacleKind>("kind"),
+            Offset = Or("offset", o.Offset), Elevation = Or("elevation", o.Elevation), Width = Or("width", o.Width),
+            Height = Or("height", o.Height), Depth = Or("depth", o.Depth),
+        }));
     }
 
     /// <summary>By default lying, of the normal board, centered across the body, at its front, on the bottom.</summary>

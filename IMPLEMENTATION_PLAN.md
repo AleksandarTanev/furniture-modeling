@@ -2,7 +2,7 @@
 
 This file records the order of work and its progress. What to build, and why, is in the design document, `FurnitureProgram_Design.md`. Section numbers below refer to that document.
 
-**Current step: 4.3 (not started; only if a CNC or cutting service is used), else 5.1. Stop point C is still open: build a real cabinet using only the output; drill the samples of joint, hinge and slide first**
+**Current step: 5.1 (built, waiting for the user to try it). 4.3 only if a CNC or cutting service is used. Stop point C is still open: build a real cabinet using only the output; drill the samples of joint, hinge and slide first**
 
 ## Approach
 
@@ -343,3 +343,10 @@ P2 and P3 features are planned after version 1.0, according to what the workshop
 | 2026-12-02 | Library > Fitting models... is a window beside the cabinet: Apply saves to the library and shows the models at once. The view draws a model once for each frame on the graphics card (instancing); a model that cannot be read keeps the simple shape |
 | 2026-12-02 | Limits: 32 MB and 200 000 triangles for each model |
 | 2026-12-02 | Step 2.5a accepted by the user |
+| 2026-12-02 | Step 5.1 started by the user |
+| 2026-12-02 | The room is kept in the document state (in CabinetParameters for now), so that it is undone and saved with the project. It does not change the cabinet. Step 5.2 will restructure the project for several pieces in a room |
+| 2026-12-02 | Walls go counterclockwise with the room on the left, wall 1 from 0, 0 along X. Each wall has its measured inner length and the corner at its start; the last wall closes the room, so its length and both of its corners are calculated, and the measured last length is only compared |
+| 2026-12-02 | Doors, windows and obstacles belong to a wall, measured from its start along the inner face. Obstacles are boxes on a wall. Wall thickness is only for drawing, outward, with mitred corners. Splitting a wall keeps the room; removing one closes it again |
+| 2026-12-02 | Colors of walls, floor and ceiling from presets (#RRGGBB in the file). The ceiling is not drawn in 3D, so that the room can be seen from above |
+| 2026-12-02 | Room > Edit room... is a window beside the cabinet with plan and 3D, on the same document: one undo history. furn has the room commands; walls, openings and obstacles are numbered from 1. Project file format 14 |
+| 2026-12-02 | Known: the UI test MarkTests.A_real_click_finds_the_hole_the_part_or_nothing fails in about half of the full runs, and also on the commit before 2.5a (3 of 3 runs), so it is not caused by 2.5a or 5.1. It passes alone. It hit-tests the real 3D view; to be investigated |

@@ -1,0 +1,149 @@
+<Window x:Class="Furniture.App.Views.RoomWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:r="clr-namespace:Furniture.App.Resources"
+        xmlns:v="clr-namespace:Furniture.App.Views"
+        Title="{r:Loc RoomTitle}" Width="1250" Height="850" MinWidth="800" MinHeight="500"
+        WindowStartupLocation="CenterOwner">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="Visible" />
+        <Style x:Key="Field" TargetType="TextBox">
+            <Setter Property="Margin" Value="0,2,0,8" />
+            <Setter Property="Padding" Value="3" />
+            <Setter Property="IsUndoEnabled" Value="False" />
+            <EventSetter Event="GotFocus" Handler="OnFieldGotFocus" />
+            <EventSetter Event="LostFocus" Handler="OnFieldLostFocus" />
+        </Style>
+        <Style TargetType="TextBox" BasedOn="{StaticResource Field}" />
+        <Style x:Key="Heading" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,14,0,6" />
+        </Style>
+        <Style TargetType="Button">
+            <Setter Property="Padding" Value="8,3" />
+            <Setter Property="Margin" Value="0,0,6,6" />
+        </Style>
+        <Style TargetType="v:ChoiceBox">
+            <Setter Property="Margin" Value="0,2,0,8" />
+        </Style>
+    </Window.Resources>
+    <DockPanel>
+        <ScrollViewer DockPanel.Dock="Left" Width="320" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="14,10,14,14">
+                <WrapPanel>
+                    <Button AutomationProperties.AutomationId="RoomUndo" Content="{r:Loc Undo}" Command="{Binding UndoCommand}" ToolTip="Ctrl+Z" Focusable="False" />
+                    <Button AutomationProperties.AutomationId="RoomRedo" Content="{r:Loc Redo}" Command="{Binding RedoCommand}" ToolTip="Ctrl+Y" Focusable="False" />
+                </WrapPanel>
+                <TextBlock Text="{Binding ErrorMessage}" Foreground="#B00020" TextWrapping="Wrap" />
+
+                <StackPanel Visibility="{Binding HasNoRoom, Converter={StaticResource Visible}}">
+                    <TextBlock Text="{r:Loc RoomNone}" TextWrapping="Wrap" Margin="0,10,0,10" />
+                    <Button AutomationProperties.AutomationId="CreateRoom" Content="{r:Loc RoomCreate}" Command="{Binding CreateRoomCommand}"
+                            HorizontalAlignment="Left" />
+                </StackPanel>
+
+                <StackPanel Visibility="{Binding HasRoom, Converter={StaticResource Visible}}">
+                    <TextBlock Style="{StaticResource Heading}" Text="{r:Loc RoomHeading}" />
+                    <TextBlock Text="{r:Loc RoomHeight}" />
+                    <TextBox AutomationProperties.AutomationId="RoomHeight" DataContext="{Binding RoomHeight}" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
+                    <TextBlock Text="{r:Loc RoomWallColor}" />
+                    <v:ChoiceBox ItemsSource="{Binding WallColors}" DisplayMemberPath="Name" Choice="{Binding WallColor}" />
+                    <TextBlock Text="{r:Loc RoomFloorColor}" />
+                    <v:ChoiceBox ItemsSource="{Binding FloorColors}" DisplayMemberPath="Name" Choice="{Binding FloorColor}" />
+                    <TextBlock Text="{r:Loc RoomCeilingColor}" />
+                    <v:ChoiceBox ItemsSource="{Binding CeilingColors}" DisplayMemberPath="Name" Choice="{Binding CeilingColor}" />
+                    <TextBlock AutomationProperties.AutomationId="RoomSummary" Text="{Binding RoomSummary}" TextWrapping="Wrap" Foreground="#555555" Margin="0,0,0,6" />
+                    <Button Content="{r:Loc RoomRemove}" Command="{Binding RemoveRoomCommand}" HorizontalAlignment="Left" />
+
+                    <TextBlock Style="{StaticResource Heading}" Text="{r:Loc RoomWallHeading}" />
+                    <v:ChoiceBox AutomationProperties.AutomationId="RoomWall" ItemsSource="{Binding RoomWalls}" DisplayMemberPath="Name" Choice="{Binding SelectedWall}" />
+                    <TextBlock Text="{r:Loc RoomWallLength}" />
+                    <TextBox AutomationProperties.AutomationId="WallLength" DataContext="{Binding WallLength}" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
+                    <TextBlock Text="{r:Loc RoomWallAngle}" />
+                    <TextBox AutomationProperties.AutomationId="WallAngle" IsEnabled="{Binding DataContext.IsWallAngleEditable, RelativeSource={RelativeSource AncestorType=Window}}"
+                             DataContext="{Binding WallAngle}" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
+                    <TextBlock Text="{r:Loc RoomWallThickness}" />
+                    <TextBox AutomationProperties.AutomationId="WallThickness" DataContext="{Binding WallThickness}" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
+                    <TextBlock Text="{Binding WallNote}" TextWrapping="Wrap" Foreground="#555555" Margin="0,0,0,6" />
+                    <WrapPanel>
+                        <Button Content="{r:Loc RoomSplitWall}" Command="{Binding SplitWallCommand}" />
+                        <Button Content="{r:Loc RoomRemoveWall}" Command="{Binding RemoveWallCommand}" />
+                    </WrapPanel>
+
+                    <TextBlock Style="{StaticResource Heading}" Text="{r:Loc RoomOpeningsHeading}" />
+                    <WrapPanel>
+                        <Button AutomationProperties.AutomationId="AddDoor" Content="{r:Loc RoomAddDoor}" Command="{Binding AddDoorCommand}" />
+                        <Button AutomationProperties.AutomationId="AddWindow" Content="{r:Loc RoomAddWindow}" Command="{Binding AddWindowCommand}" />
+                        <Button Content="{r:Loc RoomRemoveItem}" Command="{Binding RemoveOpeningCommand}" IsEnabled="{Binding HasOpening}" />
+                    </WrapPanel>
+                    <StackPanel IsEnabled="{Binding HasOpening}">
+                        <v:ChoiceBox ItemsSource="{Binding WallOpenings}" DisplayMemberPath="Name" Choice="{Binding SelectedOpening}" />
+                        <v:ChoiceBox ItemsSource="{Binding OpeningKinds}" DisplayMemberPath="Name" Choice="{Binding SelectedOpeningKind}" />
+                        <UniformGrid Columns="2">
+                            <StackPanel Margin="0,0,6,0">
+                                <TextBlock Text="{r:Loc RoomOffset}" />
+                                <TextBox DataContext="{Binding OpeningOffset}" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel>
+                                <TextBlock Text="{r:Loc RoomItemWidth}" />
+                                <TextBox DataContext="{Binding OpeningWidth}" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Margin="0,0,6,0">
+                                <TextBlock Text="{r:Loc RoomItemHeight}" />
+                                <TextBox DataContext="{Binding OpeningHeight}" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel>
+                                <TextBlock Text="{r:Loc RoomSill}" />
+                                <TextBox DataContext="{Binding OpeningSill}" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                        </UniformGrid>
+                    </StackPanel>
+
+                    <TextBlock Style="{StaticResource Heading}" Text="{r:Loc RoomObstaclesHeading}" />
+                    <WrapPanel>
+                        <Button AutomationProperties.AutomationId="AddObstacle" Content="{r:Loc RoomAddObstacle}" Command="{Binding AddObstacleCommand}" />
+                        <Button Content="{r:Loc RoomRemoveItem}" Command="{Binding RemoveObstacleCommand}" IsEnabled="{Binding HasObstacle}" />
+                    </WrapPanel>
+                    <StackPanel IsEnabled="{Binding HasObstacle}">
+                        <v:ChoiceBox ItemsSource="{Binding WallObstacles}" DisplayMemberPath="Name" Choice="{Binding SelectedObstacle}" />
+                        <v:ChoiceBox ItemsSource="{Binding ObstacleKinds}" DisplayMemberPath="Name" Choice="{Binding SelectedObstacleKind}" />
+                        <UniformGrid Columns="2">
+                            <StackPanel Margin="0,0,6,0">
+                                <TextBlock Text="{r:Loc RoomOffset}" />
+                                <TextBox DataContext="{Binding ObstacleOffset}" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel>
+                                <TextBlock Text="{r:Loc RoomElevation}" />
+                                <TextBox DataContext="{Binding ObstacleElevation}" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Margin="0,0,6,0">
+                                <TextBlock Text="{r:Loc RoomItemWidth}" />
+                                <TextBox DataContext="{Binding ObstacleWidth}" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel>
+                                <TextBlock Text="{r:Loc RoomItemHeight}" />
+                                <TextBox DataContext="{Binding ObstacleHeight}" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Margin="0,0,6,0">
+                                <TextBlock Text="{r:Loc RoomDepth}" />
+                                <TextBox DataContext="{Binding ObstacleDepth}" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                        </UniformGrid>
+                    </StackPanel>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+        <TabControl Margin="0,8,8,8">
+            <TabItem Header="{r:Loc RoomPlan}">
+                <v:RoomPlanView x:Name="Plan" Room="{Binding Room}" SelectedWall="{Binding SelectedWall}"
+                                SelectedOpening="{Binding SelectedOpening}" SelectedObstacle="{Binding SelectedObstacle}" />
+            </TabItem>
+            <TabItem Header="{r:Loc Room3D}">
+                <DockPanel>
+                    <Button DockPanel.Dock="Top" HorizontalAlignment="Left" Margin="6" Content="{r:Loc ZoomToFit}" Click="OnFit" />
+                    <v:RoomView3D x:Name="View3D" Room="{Binding Room}" />
+                </DockPanel>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</Window>

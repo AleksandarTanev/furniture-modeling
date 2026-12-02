@@ -1,3 +1,4 @@
+using Furniture.Core.Rooms;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
@@ -201,6 +202,53 @@ public sealed class ProjectStoreTests : IDisposable
     private static readonly string Version13 = Version12
         .Replace("\"formatVersion\": 12", "\"formatVersion\": 13")
         .Replace("\"sheetLength\": 2500,", "\"sheetLength\": 2500, \"kerf\": 3.2, \"sheetTrim\": 15,");
+
+    /// <summary>A file of format version 14, with a room. It must stay readable forever; never edit it.</summary>
+    private static readonly string Version14 = Version13
+        .Replace("\"formatVersion\": 13", "\"formatVersion\": 14")
+        .Replace("\"changes\": [],", """
+            "room": {
+              "height": 2600,
+              "walls": [
+                { "id": "00000000-0000-0000-0000-0000000000a1", "length": 4200, "angle": 90, "thickness": 100 },
+                { "id": "00000000-0000-0000-0000-0000000000a2", "length": 3100, "angle": 90, "thickness": 100 },
+                { "id": "00000000-0000-0000-0000-0000000000a3", "length": 4200, "angle": 90, "thickness": 120.5 },
+                { "id": "00000000-0000-0000-0000-0000000000a4", "length": 3110, "angle": 90, "thickness": 100 }
+              ],
+              "openings": [
+                { "id": "00000000-0000-0000-0000-0000000000b1", "wall": "00000000-0000-0000-0000-0000000000a1", "kind": "door",
+                  "offset": 500, "width": 900, "height": 2000, "sill": 0 }
+              ],
+              "obstacles": [
+                { "id": "00000000-0000-0000-0000-0000000000c1", "wall": "00000000-0000-0000-0000-0000000000a2", "kind": "radiator",
+                  "offset": 300, "elevation": 150, "width": 1000, "height": 600, "depth": 100 }
+              ],
+              "colors": { "walls": "#F2EFE9", "floor": "#C8A97E", "ceiling": "#FFFFFF" }
+            },
+            "changes": [],
+            """);
+
+    [Fact]
+    public void Version_14_files_stay_readable()
+    {
+        WriteRaw(Version14);
+        var project = ProjectStore.Load(FilePath);
+        var room = project.Cabinet.Room!;
+        Assert.Equal((2600m, 4, 120.5m, 3110m), (room.Height, room.Walls.Count, room.Walls[2].Thickness, room.Walls[3].Length));
+        Assert.Equal((OpeningKind.Door, 900m), (room.Openings[0].Kind, room.Openings[0].Width));
+        Assert.Equal((ObstacleKind.Radiator, room.Walls[1].Id), (room.Obstacles[0].Kind, room.Obstacles[0].Wall));
+        SaveAndCheckIdentical(project.ToDocument());
+
+        // A door wider than its wall, an unknown wall, and a room in an older version are refused.
+        WriteRaw(Version14.Replace("\"width\": 900", "\"width\": 3901"));
+        Assert.Equal(ProjectFileError.Damaged, Assert.Throws<ProjectFileException>(() => ProjectStore.Load(FilePath)).Error);
+        WriteRaw(Version14.Replace("\"wall\": \"00000000-0000-0000-0000-0000000000a2\"", "\"wall\": \"00000000-0000-0000-0000-0000000000a9\""));
+        Assert.Equal(ProjectFileError.Damaged, Assert.Throws<ProjectFileException>(() => ProjectStore.Load(FilePath)).Error);
+        WriteRaw(Version14.Replace("\"formatVersion\": 14", "\"formatVersion\": 13"));
+        Assert.Equal(ProjectFileError.Damaged, Assert.Throws<ProjectFileException>(() => ProjectStore.Load(FilePath)).Error);
+        WriteRaw(Version13);
+        Assert.Null(ProjectStore.Load(FilePath).Cabinet.Room);
+    }
 
     [Fact]
     public void Version_13_files_stay_readable()
@@ -1048,7 +1096,7 @@ public sealed class ProjectStoreTests : IDisposable
     }
 
     [Theory]
-    [InlineData("\"formatVersion\": 1", "\"formatVersion\": 14", ProjectFileError.NewerVersion)]
+    [InlineData("\"formatVersion\": 1", "\"formatVersion\": 15", ProjectFileError.NewerVersion)]
     [InlineData("\"formatVersion\": 1", "\"formatVersion\": 0", ProjectFileError.Damaged)]
     [InlineData("\"width\": 800", "\"width\": 10", ProjectFileError.Damaged)]
     [InlineData("\"width\": 800", "\"width\": 1e28", ProjectFileError.Damaged)]

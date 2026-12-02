@@ -59,6 +59,10 @@ public sealed class FakeDialogs : IDialogs
 
     public void ShowModels(FittingModelsViewModel models) => Models = models;
 
+    public int RoomWindows { get; private set; }
+
+    public void ShowRoom(MainViewModel viewModel) => RoomWindows++;
+
     public string? PickSave(string suggestedName) => Path;
 
     public bool Overwrite { get; set; }

@@ -64,8 +64,9 @@ public sealed partial class MainViewModel : ObservableObject
         CreateStandardFields();
         CreateOperationFields();
         CreatePanelFields();
+        CreateRoomFields();
         CreateMarks();
-        _fields = [Width, Height, Depth, Doors, Shelves, Dividers, SectionSize, SectionDoors, SectionDrawers, DrawerHeights, PartName, .. StandardFields.Concat(JointFields).Concat(FittingFields).Concat(HingeFields).Concat(DrawerFields).Concat(HoleFields).Concat(GrooveFields).Select(f => f.Field), .. PanelFields];
+        _fields = [Width, Height, Depth, Doors, Shelves, Dividers, SectionSize, SectionDoors, SectionDrawers, DrawerHeights, PartName, .. StandardFields.Concat(JointFields).Concat(FittingFields).Concat(HingeFields).Concat(DrawerFields).Concat(HoleFields).Concat(GrooveFields).Select(f => f.Field), .. PanelFields, .. RoomFields];
 
         _document.Changed += OnDocumentChanged;
         ShowCabinet();
@@ -130,6 +131,7 @@ public sealed partial class MainViewModel : ObservableObject
         ShowStandards();
         ShowWarnings();
         ShowCutListTotals();
+        ShowRoom();
     }
 
     private void Refresh()

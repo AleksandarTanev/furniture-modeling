@@ -7,6 +7,7 @@ using Furniture.Core.Editing;
 using Furniture.Core.Fittings;
 using Furniture.Core.Joints;
 using Furniture.Core.Parts;
+using Furniture.Core.Rooms;
 using Furniture.Core.Sections;
 
 namespace Furniture.Cli;
@@ -45,6 +46,7 @@ public static class ProjectView
             })),
             ["legs"] = Array(FittingBuilder.Legs(p, s).Select(l => new JsonObject { ["x"] = N(l.X), ["y"] = N(l.Y) })),
             ["panels"] = Array(p.FreePanels.Select(x => Panel(x, document))),
+            ["room"] = p.Room is { } room ? Room(room) : null,
         };
         if (brief) return result;
 
@@ -378,6 +380,38 @@ public static class ProjectView
     };
 
     /// <summary>471.0 becomes 471.</summary>
+    /// <summary>Walls, openings and obstacles are numbered from 1 in their order.</summary>
+    private static JsonObject Room(Room room)
+    {
+        var g = RoomGeometry.Of(room);
+        var numbers = g.Walls.ToDictionary(w => w.Wall.Id, w => w.Number);
+        static JsonObject P(Point2 p) => new() { ["x"] = N(p.X), ["y"] = N(p.Y) };
+        return new JsonObject
+        {
+            ["height"] = N(room.Height),
+            ["area"] = N(Math.Round(g.Area / 1_000_000m, 2)),
+            ["wallColor"] = room.Colors.Walls, ["floorColor"] = room.Colors.Floor, ["ceilingColor"] = room.Colors.Ceiling,
+            ["walls"] = Array(g.Walls.Select(w => new JsonObject
+            {
+                ["wall"] = w.Number, ["length"] = N(w.Length), ["angle"] = N(w.Angle), ["thickness"] = N(w.Wall.Thickness),
+                ["start"] = P(w.Start), ["end"] = P(w.End),
+            })),
+            ["lastWallMeasured"] = N(g.MeasuredLastLength),
+            ["lastWallDifference"] = N(g.LastWallDifference),
+            ["openings"] = Array(room.Openings.Select((o, i) => new JsonObject
+            {
+                ["opening"] = i + 1, ["wall"] = numbers[o.Wall], ["kind"] = CommandReader.Camel(o.Kind.ToString()),
+                ["offset"] = N(o.Offset), ["width"] = N(o.Width), ["height"] = N(o.Height), ["sill"] = N(o.Sill),
+            })),
+            ["obstacles"] = Array(room.Obstacles.Select((o, i) => new JsonObject
+            {
+                ["obstacle"] = i + 1, ["wall"] = numbers[o.Wall], ["kind"] = CommandReader.Camel(o.Kind.ToString()),
+                ["offset"] = N(o.Offset), ["elevation"] = N(o.Elevation), ["width"] = N(o.Width), ["height"] = N(o.Height),
+                ["depth"] = N(o.Depth),
+            })),
+        };
+    }
+
     internal static JsonNode N(decimal value) => JsonValue.Create(value / 1.0000000000000000000000000000m);
 
     private static JsonObject Size(PanelSize size) => new() { ["length"] = N(size.Length), ["width"] = N(size.Width) };

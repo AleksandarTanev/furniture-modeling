@@ -68,6 +68,11 @@ public static class Messages
         CabinetError.PanelPartMissing =>
             "A panel is attached to a part that does not exist, or to a panel after it. Attach the panel to something else, or remove it, before you remove that part.",
         CabinetError.PanelNotFound => "There is no such panel.",
+        CabinetError.RoomInvalid => "A size of the room is out of range, or something refers to a wall that does not exist. Walls are 3 to 50, the height 1000 to 20000 mm, corners between 0° and 360°.",
+        CabinetError.RoomDoesNotClose => "The walls do not make a room: they cross each other, turn the wrong way (go around the room counterclockwise, with the room on the left), or leave the last wall too short. Check the lengths and corners.",
+        CabinetError.OpeningDoesNotFit => "The door, window or obstacle does not fit in its wall, or overlaps another door or window there.",
+        CabinetError.NoRoom => "There is no room yet. Create one first.",
+        CabinetError.RoomItemNotFound => "There is no such wall, door, window or obstacle.",
         _ => throw new ArgumentOutOfRangeException(nameof(error)),
     };
 
@@ -273,6 +278,30 @@ public static class Messages
                                           is copied and mirrored with it. Its group is the panel and all panels that
                                           move with it. "movesWith" in "panels" shows it.
           leavePanel                      part (panel:n): it no longer moves with anything; it stays where it is.
+          createRoom                      width, depth, and optionally height (2600) and thickness (100): replaces the room
+                                          with a rectangular one of this inner size. A room does not change the cabinet.
+                                          The walls go around the room counterclockwise seen from above, the room on the
+                                          left of each wall; wall 1 starts at x 0, y 0 and runs along x. "show" lists the
+                                          room under "room", with the start and end of every wall.
+          removeRoom                      removes the room
+          setRoom                         any of height, wallColor, floorColor, ceilingColor ("#RRGGBB")
+          setWall                         wall (number from 1), and any of length (of the inner face), angle (the corner at
+                                          the start of the wall, inside the room, 90 for a square corner, 270 for a corner
+                                          that points into the room) and thickness. The last wall closes the room: its
+                                          length and its two corners are calculated. Its given length is only compared:
+                                          "lastWallDifference" is calculated minus measured. Enter the measured walls in
+                                          order and check this difference.
+          splitWall                       wall: makes two walls of half the length in a line, to set them apart. Doors,
+                                          windows and obstacles in the second half move to the new wall.
+          removeWall                      wall: removes it with its doors, windows and obstacles. At least 3 walls.
+          addOpening                      wall, kind (door or window), offset (from the start of the wall to the
+                                          opening), width, height, and sill (from the floor, 0 if missing)
+          setOpening                      opening (number from 1), and any of wall, kind, offset, width, height, sill
+          removeOpening                   opening
+          addObstacle                     wall, kind (socket, switch, pipe, radiator or other), offset, elevation (from
+                                          the floor to its bottom), width, height, depth (out of the wall into the room)
+          setObstacle                     obstacle (number from 1), and any of the fields of addObstacle
+          removeObstacle                  obstacle
           setStandard                     name, value: doorGap, doorMargin (distance of the doors to the outside of the
                                           body), shelfWidthClearance and shelfDepthReduction (how much a loose shelf is
                                           narrower and shallower), backMargin (how much the back is smaller on every

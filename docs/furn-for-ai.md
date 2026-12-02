@@ -51,6 +51,7 @@ In PowerShell, run `[Console]::OutputEncoding = [Text.Encoding]::UTF8` before yo
 - **Free panels (`addPanel`) are for what the cabinet cannot make itself.** Use shelves, dividers, doors and drawers where they fit. Attach a panel to the part it rests on or against (`"to"`), so that it follows when the cabinet changes, and check its "from" and "to" corners in "panels" and the "warnings" for overlaps.
 - **Drawings (`furn drawings`) are for the workshop.** Write them only when the user asks, to a new file name, and say that the measurements of joints and fittings are examples until a sample has been drilled.
 - **The cutting plan (`furn cutting`) uses the kerf and trim of the standards,** which are examples until the workshop has entered its own. Say so when you report sheets or waste, and report every part in "notPlaced" and every file in "otherRules". To cut several cabinets together, give all their files to one `furn cutting`.
+- **A room (`createRoom`) is measured wall by wall,** counterclockwise with the room on the left. Never calculate corners or lengths yourself: give the measured lengths and corners, and report "lastWallDifference" to the user. If it is more than a few mm, a measurement is wrong; ask, do not adjust.
 - **One part only gets a material of the same thickness.** `setBoard` changes the whole cabinet.
 - **`grain` "alongLength" means along the length of the part,** which is vertical for sides, dividers and doors.
 

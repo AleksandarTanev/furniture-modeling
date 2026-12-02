@@ -35,4 +35,10 @@ public sealed record CabinetParameters(
 
     /// <summary>What the user changed about single parts.</summary>
     public PartOverrides Overrides { get; init; } = PartOverrides.Empty;
+
+    /// <summary>
+    /// The measured room, or null. It is kept here for now so that it is saved and undone with the cabinet; it does not
+    /// change the cabinet. Step 5.2 puts pieces of furniture into it.
+    /// </summary>
+    public Rooms.Room? Room { get; init; }
 }

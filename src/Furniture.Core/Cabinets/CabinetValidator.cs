@@ -52,6 +52,21 @@ public enum CabinetError
     /// <summary>A part that a free panel is attached to would not exist.</summary>
     PanelPartMissing,
     PanelNotFound,
+
+    /// <summary>The room has a value out of range, or something refers to a wall that does not exist.</summary>
+    RoomInvalid,
+
+    /// <summary>The walls cross each other, or do not go around the room counterclockwise, or the last wall is too short.</summary>
+    RoomDoesNotClose,
+
+    /// <summary>A door, window or obstacle is not inside its wall, or two openings overlap.</summary>
+    OpeningDoesNotFit,
+
+    /// <summary>There is no room.</summary>
+    NoRoom,
+
+    /// <summary>The wall, opening or obstacle does not exist.</summary>
+    RoomItemNotFound,
 }
 
 public static class CabinetValidator
@@ -60,6 +75,7 @@ public static class CabinetValidator
     public static CabinetError? Validate(CabinetParameters p, WorkshopStandards s)
     {
         if (p.Doors.Any(d => d.Count < 0)) return CabinetError.InvalidCount;
+        if (p.Room is { } room && Rooms.RoomValidator.Validate(room) is { } roomError) return roomError;
         if (p.FreePanels.Count > Panels.FreePanel.MaxCount
             || p.FreePanels.Select(x => x.Id).Distinct().Count() != p.FreePanels.Count) return CabinetError.PanelInvalid;
         foreach (var panel in p.FreePanels)

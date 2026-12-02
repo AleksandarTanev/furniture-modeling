@@ -84,6 +84,20 @@ public sealed class Dialogs(Window owner) : IDialogs
 
     public void ShowModels(FittingModelsViewModel models) => new FittingModelsWindow(models) { Owner = owner }.Show();
 
+    private RoomWindow? _room;
+
+    public void ShowRoom(MainViewModel viewModel)
+    {
+        if (_room is { IsLoaded: true })
+        {
+            _room.Activate();
+            return;
+        }
+
+        _room = new RoomWindow(viewModel) { Owner = owner };
+        _room.Show();
+    }
+
     public void ShowError(string message) =>
         MessageBox.Show(owner, message, Text.Get("AppTitle"), MessageBoxButton.OK, MessageBoxImage.Error);
 

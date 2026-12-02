@@ -39,6 +39,9 @@
             <Separator />
             <MenuItem Header="{r:Loc MenuExit}" Click="OnExit" InputGestureText="Alt+F4" />
         </MenuItem>
+        <MenuItem Header="{r:Loc MenuRoom}" AutomationProperties.AutomationId="MenuRoom">
+            <MenuItem Header="{r:Loc MenuEditRoom}" AutomationProperties.AutomationId="EditRoom" Command="{Binding ShowRoomWindowCommand}" />
+        </MenuItem>
         <MenuItem Header="{r:Loc MenuLibrary}" AutomationProperties.AutomationId="MenuLibrary">
             <MenuItem Header="{r:Loc MenuEditLibrary}" AutomationProperties.AutomationId="EditLibrary" Command="{Binding EditLibraryCommand}" />
             <MenuItem Header="{r:Loc MenuFittingModels}" AutomationProperties.AutomationId="EditModels" Command="{Binding EditModelsCommand}" />
