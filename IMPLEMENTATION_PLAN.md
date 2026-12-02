@@ -2,7 +2,7 @@
 
 This file records the order of work and its progress. What to build, and why, is in the design document, `FurnitureProgram_Design.md`. Section numbers below refer to that document.
 
-**Current step: 2.6 (built, waiting for the user to try it)**
+**Current step: 3.1**
 
 ## Approach
 
@@ -109,7 +109,7 @@ A command that is added in a later step (drilling, joints, doors, drawers, room)
   Done when sizes and drilling match the slide datasheet.
 - [ ] **2.5a Models of manufacturers:** exact 3D models instead of the simple shapes. Source and file format of the models are still to be decided.
   Done when a fitting of the library is drawn with its model, at the right place.
-- [ ] **2.6 Templates and warnings:** overlapping parts, oversized parts, conflicting holes.
+- [x] **2.6 Templates and warnings:** overlapping parts, oversized parts, conflicting holes.
   Done when a wardrobe with drawers can be designed and deliberate errors are reported.
 
 ## Phase 3: Schemes
@@ -283,3 +283,4 @@ P2 and P3 features are planned after version 1.0, according to what the workshop
 | 2026-12-02 | Templates are only shapes; the standards stay those of the library. A template is refused if the standards do not allow it, also because of drilling |
 | 2026-12-02 | Open: with pins and hinges, a hinge of the wardrobe is where a shelf rests. The user decides whether hinges should move away from shelf pins |
 | 2026-12-02 | Box corners: dowels with the dowel measurements of joints, off until chosen. Project file format 10, library schema 6 |
+| 2026-12-02 | Step 2.6 accepted by the user. Recommendations accepted: hinges move away from shelf pins (built with 3.1), and real samples of joint, hinge and slide before part drawings (3.2). Stop point B is still open |
