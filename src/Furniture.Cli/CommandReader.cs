@@ -280,6 +280,7 @@ public sealed class CommandReader(CabinetDocument document, WorkshopStandards li
             "backMargin" => s with { BackMargin = value },
             "preMilling" => s with { PreMilling = value },
             "sheetLength" => s with { SheetLength = value },
+            "bandAllowance" => s with { BandAllowance = value },
             "sheetWidth" => s with { SheetWidth = value },
             _ when JointStandards.Fields.FirstOrDefault(f => f.Name == name) is { } field =>
                 s with { Joints = field.Write(s.Joints, value) },
@@ -290,7 +291,7 @@ public sealed class CommandReader(CabinetDocument document, WorkshopStandards li
             _ when DrawerStandards.Fields.FirstOrDefault(f => f.Name == name) is { } field =>
                 s with { Drawers = field.Write(s.Drawers, value) },
             _ => throw new ToolException("badValue", $"There is no standard \"{name}\". The standards are: "
-                + "doorGap, doorMargin, shelfWidthClearance, shelfDepthReduction, backMargin, preMilling, sheetLength, sheetWidth, "
+                + "doorGap, doorMargin, shelfWidthClearance, shelfDepthReduction, backMargin, preMilling, bandAllowance, sheetLength, sheetWidth, "
                 + string.Join(", ", JointStandards.Fields.Select(f => f.Name).Concat(FittingStandards.Fields.Select(f => f.Name))
                     .Concat(HingeStandards.Fields.Select(f => f.Name)).Concat(DrawerStandards.Fields.Select(f => f.Name))) + "."),
         });

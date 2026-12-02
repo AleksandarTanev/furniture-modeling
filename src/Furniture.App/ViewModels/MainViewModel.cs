@@ -11,7 +11,7 @@ using Furniture.Storage;
 namespace Furniture.App.ViewModels;
 
 public sealed record PartRowViewModel(
-    int Number, string Name, int Quantity, string Finished, string Cut, string Thickness, string Material);
+    int Number, string Name, int Quantity, string Finished, string Cut, string Thickness, string Material, string Grain, string Bands);
 
 public sealed partial class MainViewModel : ObservableObject
 {
@@ -128,6 +128,7 @@ public sealed partial class MainViewModel : ObservableObject
         ShowViewOfCabinet();
         ShowStandards();
         ShowWarnings();
+        ShowCutListTotals();
     }
 
     private void Refresh()
@@ -177,7 +178,15 @@ public sealed partial class MainViewModel : ObservableObject
         Format(row.Finished),
         Format(row.Cut),
         Format(row.Material.Thickness),
-        row.Material.Name);
+        row.Material.Name,
+        Text.Get("Grain" + row.Grain),
+        BandsOf(row.Banding));
+
+    /// <summary>Such as "Band 1: 2 long, 2 short".</summary>
+    private static string BandsOf(EdgeBanding b) => string.Join("; ",
+        new[] { (b.Front, true), (b.Back, true), (b.Start, false), (b.End, false) }
+            .Where(e => e.Item1 is not null).GroupBy(e => e.Item1!)
+            .Select(g => string.Format(Text.Get("BandEdges"), g.Key.Name, g.Count(e => e.Item2), g.Count(e => !e.Item2))));
 
     private static string Format(PanelSize size) => $"{Format(size.Length)} × {Format(size.Width)}";
 

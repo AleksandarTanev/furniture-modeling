@@ -31,6 +31,9 @@
             <MenuItem Header="{r:Loc MenuSave}" Command="{Binding SaveCommand}" InputGestureText="Ctrl+S" />
             <MenuItem Header="{r:Loc MenuSaveAs}" Command="{Binding SaveAsCommand}" InputGestureText="Ctrl+Shift+S" />
             <Separator />
+            <MenuItem Header="{r:Loc MenuExportExcel}" AutomationProperties.AutomationId="ExportExcel" Command="{Binding ExportExcelCommand}" />
+            <MenuItem Header="{r:Loc MenuExportCsv}" AutomationProperties.AutomationId="ExportCsv" Command="{Binding ExportCsvCommand}" />
+            <Separator />
             <MenuItem Header="{r:Loc MenuExit}" Click="OnExit" InputGestureText="Alt+F4" />
         </MenuItem>
         <MenuItem Header="{r:Loc MenuLibrary}" AutomationProperties.AutomationId="MenuLibrary">
@@ -599,6 +602,7 @@
 
         <TextBlock Grid.Row="2" Grid.ColumnSpan="3" AutomationProperties.AutomationId="Hardware" Margin="12,4" TextWrapping="Wrap">
             <Run Text="{r:Loc HardwareHeading}" FontWeight="SemiBold" /><Run Text=" " /><Run Text="{Binding Hardware, Mode=OneWay}" />
+            <LineBreak /><Run Text="{r:Loc TotalsHeading}" FontWeight="SemiBold" /><Run Text=" " /><Run Text="{Binding CutListTotals, Mode=OneWay}" />
         </TextBlock>
         <DataGrid Grid.Row="1" Grid.ColumnSpan="3" AutomationProperties.AutomationId="PartList"
                   ItemsSource="{Binding Rows}" AutoGenerateColumns="False" IsReadOnly="True"
@@ -611,6 +615,8 @@
                 <DataGridTextColumn Header="{r:Loc ColumnCut}" Binding="{Binding Cut}" Width="*" />
                 <DataGridTextColumn Header="{r:Loc ColumnThickness}" Binding="{Binding Thickness}" Width="90" />
                 <DataGridTextColumn Header="{r:Loc ColumnMaterial}" Binding="{Binding Material}" Width="*" />
+                <DataGridTextColumn Header="{r:Loc ColumnGrain}" Binding="{Binding Grain}" Width="*" />
+                <DataGridTextColumn Header="{r:Loc ColumnBands}" Binding="{Binding Bands}" Width="1.6*" />
             </DataGrid.Columns>
         </DataGrid>
     </Grid>

@@ -16,7 +16,7 @@ namespace Furniture.Storage;
 /// </summary>
 internal static class ProjectFormat
 {
-    public const int CurrentVersion = 10;
+    public const int CurrentVersion = 11;
 
     /// <summary>Upper limits that keep a damaged file from exhausting memory or time.</summary>
     private const decimal MaxSize = 100_000m;
@@ -141,7 +141,7 @@ internal static class ProjectFormat
         decimal MaxDimension, MaterialDto[] Materials, BandDto[] Bands, JointsDto? Joints = null,
         FittingsDto? Fittings = null, HingesDto? Hinges = null,
         MaterialDto? DrawerBoard = null, MaterialDto? DrawerBottom = null, DrawerRulesDto? Drawers = null,
-        decimal? SheetLength = null, decimal? SheetWidth = null);
+        decimal? SheetLength = null, decimal? SheetWidth = null, decimal? BandAllowance = null);
 
     /// <summary>Since version 9. The measurements by name; all of them must be there.</summary>
     private sealed record DrawerRulesDto(SlideTypeDto Slides, Dictionary<string, decimal> Measurements, BoxCornersDto? Corners = null);
@@ -296,6 +296,8 @@ internal static class ProjectFormat
             || file.Standards.Drawers!.Corners is null))
             throw Invalid("sheets");
 
+        if (ReadVersion(json) >= 11 && file.Standards.BandAllowance is null) throw Invalid("band allowance");
+
         // Checked before the cabinet is built, so that a wrong count cannot create millions of parts.
         if (file.Parts.Length > MaxParts || file.Parts.Length != 5L + cabinet.Doors.Sum(d => (long)d.Count)
             + cabinet.Drawers.Sum(d => (long)d.Count * (d.Front == DrawerFront.Inner ? 5 : 6)) + (standards.Fittings.HasPlinth ? 1 : 0))
@@ -365,7 +367,7 @@ internal static class ProjectFormat
             ToDto(s.DrawerBoard), ToDto(s.DrawerBottom),
             new DrawerRulesDto(Enum.Parse<SlideTypeDto>(s.Drawers.Type.ToString()),
                 DrawerStandards.Fields.ToDictionary(f => f.Name, f => f.Read(s.Drawers)), Enum.Parse<BoxCornersDto>(s.Drawers.Corners.ToString())),
-            s.SheetLength, s.SheetWidth);
+            s.SheetLength, s.SheetWidth, s.BandAllowance);
 
     private static DrawerStandards FromDto(DrawerRulesDto? dto)
     {
@@ -454,6 +456,7 @@ internal static class ProjectFormat
             Drawers = FromDto(s.Drawers),
             SheetLength = s.SheetLength ?? WorkshopStandards.Default.SheetLength,
             SheetWidth = s.SheetWidth ?? WorkshopStandards.Default.SheetWidth,
+            BandAllowance = s.BandAllowance ?? 0m,
             DrawerBoard = s.DrawerBoard is { } board ? FromDto(board) : WorkshopStandards.Default.DrawerBoard,
             DrawerBottom = s.DrawerBottom is { } bottom ? FromDto(bottom) : WorkshopStandards.Default.DrawerBottom,
         };

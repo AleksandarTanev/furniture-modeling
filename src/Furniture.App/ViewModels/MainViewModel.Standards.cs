@@ -227,6 +227,7 @@ public sealed partial class MainViewModel
                 FittingNoticeKind.NoPinHole => "NoticeNoPinHole",
                 FittingNoticeKind.HingeWithoutBoard => "NoticeHingeWithoutBoard",
                 FittingNoticeKind.HingeMeetsShelf => "NoticeHingeMeetsShelf",
+                FittingNoticeKind.HingeMoved => n.Difference > 0 ? "NoticeHingeUp" : "NoticeHingeDown",
                 _ => n.Difference > 0 ? "NoticeHigher" : "NoticeLower",
             }),
             NameOf(n.Part), n.Other is { } other ? NameOf(other) : Format(Math.Abs(n.Difference)))));
@@ -315,6 +316,7 @@ public sealed partial class MainViewModel
             Create("ShelfDepthReduction", s => s.ShelfDepthReduction, (s, v) => s with { ShelfDepthReduction = v }),
             Create("BackMargin", s => s.BackMargin, (s, v) => s with { BackMargin = v }),
             Create("PreMilling", s => s.PreMilling, (s, v) => s with { PreMilling = v }),
+            Create("BandAllowance", s => s.BandAllowance, (s, v) => s with { BandAllowance = v }),
             Create("SheetLength", s => s.SheetLength, (s, v) => s with { SheetLength = v }),
             Create("SheetWidth", s => s.SheetWidth, (s, v) => s with { SheetWidth = v }),
         ];

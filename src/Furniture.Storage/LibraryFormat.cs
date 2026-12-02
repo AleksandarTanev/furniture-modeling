@@ -7,7 +7,7 @@ namespace Furniture.Storage;
 /// <summary>The JSON of the library. Uses the same description of standards as project files.</summary>
 internal static class LibraryFormat
 {
-    private const int CurrentVersion = 6;
+    private const int CurrentVersion = 7;
 
     public static string Serialize(WorkshopStandards library) => new JsonObject
     {

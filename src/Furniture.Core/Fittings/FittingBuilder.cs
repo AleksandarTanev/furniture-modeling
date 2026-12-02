@@ -22,6 +22,9 @@ public enum FittingNoticeKind
 
     /// <summary>A shelf is so close to a hinge of the door that it may be in the way.</summary>
     HingeMeetsShelf,
+
+    /// <summary>A hinge was moved, so that its plate is not where a shelf rests on its pin.</summary>
+    HingeMoved,
 }
 
 /// <param name="Kind">What to tell the user.</param>
@@ -80,7 +83,7 @@ public static partial class FittingBuilder
 
     public static IReadOnlyList<FittingNotice> FindNotices(IReadOnlyList<Part> parts, CabinetParameters p, WorkshopStandards s)
     {
-        var notices = HingeBuilder.FindNotices(parts, s).ToList();
+        var notices = HingeBuilder.FindNotices(parts, p, s).ToList();
         if (s.Fittings.Pins != PinMode.Row) return notices;
 
         foreach (var place in LooseShelves(parts, p, s))
@@ -116,7 +119,7 @@ public static partial class FittingBuilder
         }
 
         if (s.Fittings.Pins != PinMode.None) count[HardwareKind.ShelfPin] = 4 * loose.Count;
-        foreach (var hinge in HingeBuilder.Find(parts, s).Where(h => h.Board is not null)) count[hinge.Kind]++;
+        foreach (var hinge in HingeBuilder.Find(parts, p, s).Where(h => h.Board is not null)) count[hinge.Kind]++;
         count[HardwareKind.Leg] = Legs(p, s).Count;
         var all = DrawerLayout.For(p, s);
         if (s.Drawers.Corners == BoxCorners.Dowels)
@@ -277,6 +280,27 @@ public static partial class FittingBuilder
             if (b.Max.X == place.Area.X) yield return (board, PartFace.High);
             if (b.Min.X == place.Area.X + place.Area.Width) yield return (board, PartFace.Low);
         }
+    }
+
+    /// <summary>The holes that shelves rest on, before anything else is drilled.</summary>
+    public static IReadOnlyList<(PartId Board, PartFace Face, decimal Y, decimal Z)> RestingPins(
+        IReadOnlyList<Part> parts, CabinetParameters p, WorkshopStandards s)
+    {
+        if (s.Fittings.Pins == PinMode.None) return [];
+
+        var result = new List<(PartId, PartFace, decimal, decimal)>();
+        foreach (var place in LooseShelves(parts, p, s))
+        {
+            if (RestHeight(place, s) is not { } z) continue;
+            foreach (var (board, face) in Boards(parts, place, z))
+            {
+                var (front, back) = PinRows(board, face, p, s);
+                result.Add((board.Id, face, front, z));
+                result.Add((board.Id, face, back, z));
+            }
+        }
+
+        return result;
     }
 
     /// <summary>Both faces of a divider can have pins at the same place, so one face is moved like its joints.</summary>

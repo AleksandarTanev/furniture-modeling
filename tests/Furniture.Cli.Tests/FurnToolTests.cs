@@ -446,12 +446,12 @@ public sealed class FurnToolTests : IDisposable
         var (full, brief) = (Run("", "show", FilePath).Text, Run("", "show", FilePath, "--brief").Text);
         Assert.True(brief.Length * 3 < full.Length, $"{brief.Length} {full.Length}");
         var (a, b) = (Show(), JsonNode.Parse(brief)!["project"]!);
-        foreach (var name in new[] { "cabinet", "outsideWithDoorsAndBack", "inside", "partList", "warnings" })
+        foreach (var name in new[] { "cabinet", "outsideWithDoorsAndBack", "inside", "partList", "warnings", "totals" })
             Assert.Equal(a[name]!.ToJsonString(), b[name]!.ToJsonString());
-        Assert.Equal(9, b.AsObject().Count);
+        Assert.Equal(10, b.AsObject().Count);
 
         var result = Ok(Bookcase, "apply", FilePath, "-", "--brief", "--try");
-        Assert.Equal((false, 9), ((bool)result["saved"]!, result["project"]!.AsObject().Count));
+        Assert.Equal((false, 10), ((bool)result["saved"]!, result["project"]!.AsObject().Count));
         Assert.Equal(2, Run("[]", "apply", FilePath, "-", "--try", "--try").Code);
     }
 
@@ -545,12 +545,37 @@ public sealed class FurnToolTests : IDisposable
     {
         New();
         Apply("""[{"do": "setPartName", "part": "leftSide", "value": "A, \"B\""}, {"do": "setPartName", "part": "back", "value": "=1+1"}]""");
-        var lines = Run("", "export", FilePath, "--format", "csv").Text.TrimEnd().Split(Environment.NewLine);
-        Assert.Equal(7, lines.Length);
-        Assert.StartsWith("1,\"A, \"\"B\"\"\",1,720,560,720,559,18,Board 18,alongLength,,,Band 1,", lines[1]);
-        Assert.Contains(lines, l => l.StartsWith("5,Door,2,716,396.5,714,394.5,18,"));
-        Assert.StartsWith("6,'=1+1,1,796,716", lines[6]);
+        var text = Run("", "export", FilePath, "--format", "csv").Text;
+        var lines = text.Split("\r\n");
+        Assert.Equal(["Cut list", "Number,Part,Quantity,Material,Thickness,FinishedLength,FinishedWidth,CutLength,CutWidth,Grain,BandEnd1,BandEnd2,BandSide1,BandSide2"],
+            lines[..2]);
+        Assert.Equal("1,\"A, \"\"B\"\"\",1,Board 18,18,720,560,720,559,alongLength,,,Band 1,", lines[2]);
+        Assert.Contains("5,Door,2,Board 18,18,716,396.5,714,394.5,alongLength,Band 1,Band 1,Band 1,Band 1", lines);
+        Assert.StartsWith("6,'=1+1,1,Back 3,3,796,716", lines[7]);
+        Assert.Contains("\r\n\r\nMaterials\r\nMaterial,Thickness,Parts,AreaM2\r\nBoard 18,18,7,2.633\r\nBack 3,3,1,0.57\r\n", text);
+        Assert.Contains("\r\n\r\nBands\r\nBand,Thickness,Edges,LengthM\r\nBand 1,1,13,8.18\r\n", text);
         Assert.Equal(6, Ok("", "export", FilePath, "--format", "json")["partList"]!.AsArray().Count);
+    }
+
+    [Fact]
+    public void The_cut_list_can_be_exported_to_excel()
+    {
+        New();
+        var target = Path.Combine(_folder, "list.xlsx");
+        Assert.Equal(target, (string)Ok("", "export", FilePath, "--format", "xlsx", target)["file"]!);
+        using (var zip = System.IO.Compression.ZipFile.OpenRead(target)) Assert.Equal(4, zip.Entries.Count(e => e.FullName.StartsWith("xl/worksheets/")));
+        Assert.Equal("fileExists", (string)Fails("", "export", FilePath, "--format", "xlsx", target)["code"]!);
+        Assert.Equal("badName", (string)Fails("", "export", FilePath, "--format", "xlsx", Path.Combine(_folder, "list.csv"))["code"]!);
+    }
+
+    [Fact]
+    public void Totals_are_shown()
+    {
+        New();
+        var totals = Show()["totals"]!;
+        Assert.Equal("[{\"material\":\"Board 18\",\"thickness\":18,\"parts\":7,\"areaM2\":2.633},{\"material\":\"Back 3\",\"thickness\":3,\"parts\":1,\"areaM2\":0.57}]",
+            totals["materials"]!.ToJsonString());
+        Assert.Equal("[{\"band\":\"Band 1\",\"edges\":13,\"lengthM\":8.18}]", totals["bands"]!.ToJsonString());
     }
 
     [Fact]
@@ -621,7 +646,7 @@ public sealed class FurnToolTests : IDisposable
     {
         _library.Save(WorkshopStandards.Default with
         {
-            Hinges = new() { Type = Furniture.Core.Doors.HingeType.Cup }, Fittings = new() { Pins = Furniture.Core.Fittings.PinMode.Around },
+            Hinges = new() { Type = Furniture.Core.Doors.HingeType.Cup, Clearance = 0m }, Fittings = new() { Pins = Furniture.Core.Fittings.PinMode.Around },
         }, 0);
         Assert.Equal("pinsDoNotFit", (string)Fails("", "new", FilePath, "--template", "wardrobe")["code"]!);
         Assert.False(File.Exists(FilePath));

@@ -37,8 +37,7 @@ public class CheckTests
             Hinges = new() { Type = Doors.HingeType.Cup },
             Drawers = new() { Type = SlideType.Side, Corners = BoxCorners.Dowels },
         });
-        // With pins and hinges, a hinge of the wardrobe is where a shelf rests: that is refused, see the next test.
-        foreach (var template in CabinetTemplate.All.Where(t => t.Id != "wardrobe"))
+        foreach (var template in CabinetTemplate.All)
         {
             var document = new CabinetDocument(template.Create(_document.Standards), _document.Standards);
             Assert.Empty(CabinetChecks.Find(document.Parts, document.Standards));
@@ -270,7 +269,7 @@ public class CheckTests
     {
         var s = WorkshopStandards.Default with
         {
-            Hinges = new() { Type = Doors.HingeType.Cup }, Fittings = new() { Pins = PinMode.Around },
+            Hinges = new() { Type = Doors.HingeType.Cup, Clearance = 0m }, Fittings = new() { Pins = PinMode.Around },
         };
         Assert.Equal(CabinetError.PinsDoNotFit,
             Assert.Throws<CabinetCommandException>(() => CabinetTemplate.All.Single(t => t.Id == "wardrobe").Create(s)).Error);

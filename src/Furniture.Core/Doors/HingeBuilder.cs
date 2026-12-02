@@ -13,6 +13,9 @@ namespace Furniture.Core.Doors;
 /// <param name="Kind">Which hinge is needed.</param>
 public sealed record PlacedHinge(Part Door, Part? Board, PartFace Face, decimal Z, HardwareKind Kind)
 {
+    /// <summary>How far it was moved up, away from a shelf pin. Negative: down.</summary>
+    public decimal Moved { get; init; }
+
     /// <summary>The surface that the plate is on.</summary>
     public decimal Plane => Face == PartFace.High ? Board!.Bounds.Max.X : Board!.Bounds.Min.X;
 }
@@ -21,7 +24,7 @@ public sealed record PlacedHinge(Part Door, Part? Board, PartFace Face, decimal 
 public static class HingeBuilder
 {
     /// <exception cref="CabinetCommandException">A hinge does not fit.</exception>
-    public static IReadOnlyList<Part> Attach(IReadOnlyList<Part> parts, WorkshopStandards s)
+    public static IReadOnlyList<Part> Attach(IReadOnlyList<Part> parts, CabinetParameters p, WorkshopStandards s)
     {
         if (s.Hinges.Type == HingeType.None) return parts;
 
@@ -33,7 +36,7 @@ public static class HingeBuilder
             return boxes;
         });
         var number = 0;
-        foreach (var hinge in Find(parts, s).Where(h => h.Board is not null))
+        foreach (var hinge in Find(parts, p, s).Where(h => h.Board is not null))
         {
             foreach (var (part, hole) in HolesOf(hinge, s.Hinges))
             {
@@ -50,7 +53,7 @@ public static class HingeBuilder
         return parts.Select(p => added[p.Id].Count == 0 ? p : p with { Calculated = new(p.Calculated.Concat(added[p.Id])) }).ToList();
     }
 
-    public static IReadOnlyList<PlacedHinge> Find(IReadOnlyList<Part> parts, WorkshopStandards s)
+    public static IReadOnlyList<PlacedHinge> Find(IReadOnlyList<Part> parts, CabinetParameters p, WorkshopStandards s)
     {
         if (s.Hinges.Type == HingeType.None) return [];
 
@@ -72,10 +75,34 @@ public static class HingeBuilder
             result[i] = hinge with { Z = hinge.Z + (isLast ? -s.Joints.OppositeShift : s.Joints.OppositeShift) };
         }
 
+        // A shelf rests on its pins, so a plate may not take the place of one: the hinge moves instead.
+        var pins = FittingBuilder.RestingPins(parts, p, s);
+        for (var i = 0; i < result.Count; i++)
+            if (result[i].Board is not null && Away(result[i], pins, s) is { } moved) result[i] = moved;
+
         return result;
 
         static bool Meet((decimal Y, decimal Z) a, (decimal Y, decimal Z) b, HingeStandards h) =>
             Math.Abs(a.Y - b.Y) < h.PlateDiameter && Math.Abs(a.Z - b.Z) < h.PlateDiameter;
+    }
+
+    /// <summary>The nearest place, up to the clearance of a hinge, where the plate does not meet a resting pin.</summary>
+    private static PlacedHinge? Away(PlacedHinge hinge, IReadOnlyList<(PartId Board, PartFace Face, decimal Y, decimal Z)> pins, WorkshopStandards s)
+    {
+        var h = s.Hinges;
+        var mine = pins.Where(x => x.Board == hinge.Board!.Id && x.Face == hinge.Face).ToList();
+        bool Free(decimal z) => !PlateHoles(hinge with { Z = z }, h).Any(a => mine.Any(b =>
+            Math.Abs(a.Y - b.Y) < (h.PlateDiameter + s.Fittings.PinDiameter) / 2
+            && Math.Abs(a.Z - b.Z) < (h.PlateDiameter + s.Fittings.PinDiameter) / 2));
+        if (mine.Count == 0 || Free(hinge.Z)) return null;
+
+        var door = hinge.Door.Bounds;
+        for (var step = 1m; step <= h.Clearance; step++)
+            foreach (var z in new[] { hinge.Z + step, hinge.Z - step })
+                if (Free(z) && z - Half(h.ScrewSpacing) - Half(h.CupDiameter) >= door.Min.Z - door.Min.Z + door.Min.Z
+                    && z > door.Min.Z && z < door.Max.Z)
+                    return hinge with { Z = z, Moved = z - hinge.Z };
+        return null;
     }
 
     /// <summary>Everything that the hinge needs in its door and in its board.</summary>
@@ -104,11 +131,14 @@ public static class HingeBuilder
     }
 
     /// <summary>Doors without a board to hang on, and shelves in the way of a hinge.</summary>
-    public static IEnumerable<FittingNotice> FindNotices(IReadOnlyList<Part> parts, WorkshopStandards s)
+    public static IEnumerable<FittingNotice> FindNotices(IReadOnlyList<Part> parts, CabinetParameters p, WorkshopStandards s)
     {
-        var found = Find(parts, s);
+        var found = Find(parts, p, s);
         foreach (var door in found.Where(h => h.Board is null).Select(h => h.Door).DistinctBy(d => d.Id))
             yield return new FittingNotice(FittingNoticeKind.HingeWithoutBoard, door);
+
+        foreach (var hinge in found.Where(h => h.Moved != 0m))
+            yield return new FittingNotice(FittingNoticeKind.HingeMoved, hinge.Door, hinge.Moved);
 
         var reported = new HashSet<(PartId, PartId)>();
         foreach (var hinge in found.Where(h => h.Board is not null))

@@ -131,7 +131,7 @@ public sealed class LibraryTests : IDisposable
     }
 
     [Theory]
-    [InlineData("PRAGMA user_version = 7", LibraryError.NewerVersion)]
+    [InlineData("PRAGMA user_version = 8", LibraryError.NewerVersion)]
     [InlineData("UPDATE materials SET thickness = '-1'", LibraryError.Unavailable)]
     [InlineData("UPDATE materials SET thickness = 'abc'", LibraryError.Unavailable)]
     [InlineData("UPDATE materials SET name = ''", LibraryError.Unavailable)]
@@ -173,7 +173,7 @@ public sealed class LibraryTests : IDisposable
         connection.Open();
         using var command = connection.CreateCommand();
         command.CommandText = "PRAGMA user_version";
-        Assert.Equal(6L, command.ExecuteScalar());
+        Assert.Equal(7L, command.ExecuteScalar());
     }
 
     [Fact]
@@ -188,7 +188,7 @@ public sealed class LibraryTests : IDisposable
     [Theory]
     [InlineData("", ProjectFileError.Damaged)]
     [InlineData("{}", ProjectFileError.Damaged)]
-    [InlineData("""{"furnitureLibrary": 7}""", ProjectFileError.NewerVersion)]
+    [InlineData("""{"furnitureLibrary": 8}""", ProjectFileError.NewerVersion)]
     [InlineData("""{"furnitureLibrary": 1, "standards": {}}""", ProjectFileError.Damaged)]
     public void An_unusable_import_is_reported(string text, ProjectFileError expected)
     {

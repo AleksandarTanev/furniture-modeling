@@ -3,6 +3,7 @@
     <Project Path="src/Furniture.App/Furniture.App.csproj" />
     <Project Path="src/Furniture.Cli/Furniture.Cli.csproj" />
     <Project Path="src/Furniture.Core/Furniture.Core.csproj" />
+    <Project Path="src/Furniture.Output/Furniture.Output.csproj" />
     <Project Path="src/Furniture.Rendering/Furniture.Rendering.csproj" />
     <Project Path="src/Furniture.Storage/Furniture.Storage.csproj" />
   </Folder>
@@ -10,6 +11,7 @@
     <Project Path="tests/Furniture.App.Tests/Furniture.App.Tests.csproj" />
     <Project Path="tests/Furniture.Cli.Tests/Furniture.Cli.Tests.csproj" />
     <Project Path="tests/Furniture.Core.Tests/Furniture.Core.Tests.csproj" />
+    <Project Path="tests/Furniture.Output.Tests/Furniture.Output.Tests.csproj" />
     <Project Path="tests/Furniture.Storage.Tests/Furniture.Storage.Tests.csproj" />
   </Folder>
 </Solution>

@@ -57,7 +57,7 @@ public sealed class SqliteLibraryStore(string path) : ILibraryStore
     /// 2: the standards contain joints. 3: they contain fittings. The tables are the same, but an older program would lose them when it
     /// saves, so it must refuse the library.
     /// </summary>
-    private const int SchemaVersion = 6;
+    private const int SchemaVersion = 7;
 
     public Library Load() => Run(connection => Read(connection, null));
 

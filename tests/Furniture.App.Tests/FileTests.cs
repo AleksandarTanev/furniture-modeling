@@ -35,6 +35,10 @@ public sealed class FakeDialogs : IDialogs
 
     public string? PickOpen() => Path;
 
+    public string? ExportPath { get; set; }
+
+    public string? PickExport(string suggestedName, string extension) => ExportPath;
+
     public string? PickSave(string suggestedName) => Path;
 
     public bool Overwrite { get; set; }

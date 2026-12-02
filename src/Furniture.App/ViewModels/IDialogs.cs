@@ -27,6 +27,9 @@ public interface IDialogs
 
     string? PickSave(string suggestedName);
 
+    /// <summary>A file to export to, or null. The extension is that of the format, such as csv or xlsx.</summary>
+    string? PickExport(string suggestedName, string extension);
+
     /// <summary>Lets the user edit the library. Returns null if it was cancelled.</summary>
     WorkshopStandards? EditLibrary(WorkshopStandards library);
 

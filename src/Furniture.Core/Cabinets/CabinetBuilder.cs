@@ -91,7 +91,7 @@ public static class CabinetBuilder
                 throw new CabinetCommandException(CabinetError.DrawersDoNotFit);
 
         var joined = JointBuilder.Attach(parts, LooseShelves(p, s), s.Joints);
-        return FittingBuilder.Attach(DrawerBuilder.Attach(HingeBuilder.Attach(joined, s), p, s), p, s);
+        return FittingBuilder.Attach(DrawerBuilder.Attach(HingeBuilder.Attach(joined, p, s), p, s), p, s);
     }
 
     public static IReadOnlySet<PartId> LooseShelves(CabinetParameters p, WorkshopStandards s) =>

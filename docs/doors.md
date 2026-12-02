@@ -55,6 +55,7 @@ In the **Standards** tab, under **Inset doors and hinges**, choose **Cup hinges*
 
 - The cup and the plate are calculated from the same height, so they line up.
 - A door that is less than three times **from the ends of the door** high has its hinges at a quarter of its height.
+- **A hinge moves away from a shelf pin.** If its plate would be where a shelf rests on its pin, it moves up or down by whole millimeters, at most **Hinges: warn if a shelf is closer than**. A blue message says how far. If it cannot move far enough, the change is refused.
 - **Doors on both sides of a divider:** their plates would drill into each other. The hinges of the door at the left of the divider are moved by **Shift if a panel is on the other side** (under **Joints**): the uppermost down, the others up.
 - An additional shelf pin hole that would meet a plate is left out.
 - If a hole would be outside its part or meet another hole, the change is refused.

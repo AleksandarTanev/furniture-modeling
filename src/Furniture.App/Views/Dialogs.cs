@@ -44,6 +44,17 @@ public sealed class Dialogs(Window owner) : IDialogs
         return dialog.ShowDialog(owner) == true ? dialog.FileName : null;
     }
 
+    public string? PickExport(string suggestedName, string extension)
+    {
+        var dialog = new SaveFileDialog
+        {
+            Filter = extension == "xlsx" ? "Excel (*.xlsx)|*.xlsx" : "CSV (*.csv)|*.csv",
+            DefaultExt = extension,
+            FileName = suggestedName,
+        };
+        return dialog.ShowDialog(owner) == true ? dialog.FileName : null;
+    }
+
     public WorkshopStandards? EditLibrary(WorkshopStandards library)
     {
         var window = new LibraryWindow(library) { Owner = owner };

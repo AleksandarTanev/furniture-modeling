@@ -31,7 +31,7 @@ public static partial class FittingBuilder
         if (s.Fittings.Pins != PinMode.None) AddPinShapes(shapes, parts, p, s);
 
         // A hinge is shown by what is in its holes.
-        foreach (var hinge in HingeBuilder.Find(parts, s).Where(h => h.Board is not null))
+        foreach (var hinge in HingeBuilder.Find(parts, p, s).Where(h => h.Board is not null))
             shapes.Add(new(hinge.Kind, new([hinge.Door.Id, hinge.Board!.Id]),
                 new(HingeBuilder.HolesOf(hinge, s.Hinges).Select(x => Filling(x.Part, x.Hole)))));
 

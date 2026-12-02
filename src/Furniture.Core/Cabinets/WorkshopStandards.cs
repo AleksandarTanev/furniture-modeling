@@ -61,6 +61,9 @@ public sealed record WorkshopStandards
     /// <summary>Inset doors and hinges. No hinges unless the workshop has chosen them.</summary>
     public HingeStandards Hinges { get; init; } = new();
 
+    /// <summary>Added to the band of every edge in the totals, for what is trimmed off.</summary>
+    public decimal BandAllowance { get; init; }
+
     /// <summary>Length of the sheets that parts are cut from. The grain runs along it.</summary>
     public decimal SheetLength { get; init; } = 2800m;
 

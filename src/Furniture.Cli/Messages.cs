@@ -90,6 +90,8 @@ public static class Messages
             FittingNoticeKind.NoPinHole => $"{shelf} has no hole to rest on.",
             FittingNoticeKind.HingeWithoutBoard =>
                 $"{shelf} has no hinges, because there is no side or divider behind its edge.",
+            FittingNoticeKind.HingeMoved =>
+                $"A hinge of {shelf} was moved {Format(Math.Abs(notice.Difference))} mm {(notice.Difference > 0 ? "up" : "down")}, because a shelf rests on a pin there.",
             FittingNoticeKind.HingeMeetsShelf => $"{ProjectView.RefOf(notice.Other!)} may be in the way of a hinge of {shelf}.",
             _ => $"{shelf} will sit {Format(Math.Abs(notice.Difference))} mm {(notice.Difference > 0 ? "higher" : "lower")} than drawn, at the nearest hole.",
         };
@@ -109,7 +111,11 @@ public static class Messages
           furn apply <file.furn> <commands.json> [--try] [--brief]
                                                       Applies commands. "-" as file name reads them from standard input.
                                                       All of them are applied, or none. --try shows the result and saves nothing.
-          furn export <file.furn> --format csv|json   Writes the part list.
+          furn export <file.furn> --format csv|json   Writes the cut list: parts, then totals of materials and bands, then
+                                                      hardware. CSV has a comma and a point.
+          furn export <file.furn> --format xlsx <out.xlsx>
+                                                      Writes the cut list as an Excel file, with a sheet for each table.
+                                                      An existing file is never replaced.
 
         RESULT
           JSON on standard output, except help and CSV. {"ok": true, ...} and exit code 0, or
@@ -214,7 +220,8 @@ public static class Messages
                                           body), shelfWidthClearance and shelfDepthReduction (how much a loose shelf is
                                           narrower and shallower), backMargin (how much the back is smaller on every
                                           side), preMilling (what the banding machine removes from an edge),
-                                          sheetLength and sheetWidth (the grain runs along the length), and the
+                                          sheetLength and sheetWidth (the grain runs along the length),
+                                          bandAllowance (added to the band of every edge in "totals"), and the
                                           measurements of joints, which "show" lists under standards.joints: jointFront,
                                           jointBack, jointMaxSpacing, jointOppositeShift, dowelDiameter, dowelFaceDepth,
                                           dowelEdgeDepth, confirmatFaceDiameter, confirmatEdgeDiameter,

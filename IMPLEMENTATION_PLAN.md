@@ -2,7 +2,7 @@
 
 This file records the order of work and its progress. What to build, and why, is in the design document, `FurnitureProgram_Design.md`. Section numbers below refer to that document.
 
-**Current step: 3.1**
+**Current step: 3.1 (built, waiting for the user to try it)**
 
 ## Approach
 
@@ -281,6 +281,10 @@ P2 and P3 features are planned after version 1.0, according to what the workshop
 | 2026-12-02 | Warnings never stop a change. What the program makes itself is refused instead, so warnings are about what the user changed by hand and about sizes |
 | 2026-12-02 | One sheet size in the standards (example 2800 x 2070), with the grain along its length. Kerf and trim come with phase 4 |
 | 2026-12-02 | Templates are only shapes; the standards stay those of the library. A template is refused if the standards do not allow it, also because of drilling |
-| 2026-12-02 | Open: with pins and hinges, a hinge of the wardrobe is where a shelf rests. The user decides whether hinges should move away from shelf pins |
 | 2026-12-02 | Box corners: dowels with the dowel measurements of joints, off until chosen. Project file format 10, library schema 6 |
 | 2026-12-02 | Step 2.6 accepted by the user. Recommendations accepted: hinges move away from shelf pins (built with 3.1), and real samples of joint, hinge and slide before part drawings (3.2). Stop point B is still open |
+| 2026-12-02 | Hinges move away from the pins that shelves rest on, by whole millimeters up to the hinge clearance. A notice says how far |
+| 2026-12-02 | Excel files are written directly as Office Open XML (Furniture.Output), without a package. ClosedXML was not used: it needs a font package with its own license |
+| 2026-12-02 | Cut list totals: area of the cut sizes per material, finished edge length per band with an extra per edge (standard, example 0). No prices |
+| 2026-12-02 | The CSV of the tool changed: columns in the order of the cut list, and totals and hardware after the parts |
+| 2026-12-02 | Project file format 11 (extra per edge), library schema 7 |

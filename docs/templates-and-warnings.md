@@ -14,7 +14,7 @@
 
 Everything can be changed afterwards. A template is only its shape: gaps, boards, joints and fittings come from your standards.
 
-**A template that your standards do not allow is refused, with the reason.** Example: with **Around each shelf** pins and **Cup hinges**, a hinge of the wardrobe is where a shelf rests on its pin. Choose other measurements, or start from the template with your defaults off and add them afterwards.
+**A template that your standards do not allow is refused, with the reason.** Example: with **Around each shelf** pins, **Cup hinges** and 0 for **Hinges: warn if a shelf is closer than**, a hinge of the wardrobe would be where a shelf rests, and cannot move away from it. Choose other measurements, or start from the template with your defaults off and add them afterwards.
 
 There is no template for a desk yet.
 

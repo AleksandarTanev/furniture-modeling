@@ -28,6 +28,7 @@ public static class ProjectView
             ["outsideWithDoorsAndBack"] = Outside(document.Parts),
             ["inside"] = Section(p.Interior, "inside", null, layout, document),
             ["partList"] = Array(PartList.From(document.Parts, s).Select(Row)),
+            ["totals"] = Totals(CutList.From(document.Parts, p, s)),
             ["jointWarnings"] = Array(JointBuilder.FindWarnings(document.Parts, CabinetBuilder.LooseShelves(p, s), s.Joints)
                 .Select(w => JsonValue.Create(Messages.Of(w)))),
             ["warnings"] = Array(CabinetChecks.Find(document.Parts, s).Select(w => new JsonObject
@@ -55,7 +56,7 @@ public static class ProjectView
                 ["drawerBoard"] = Material(s.DrawerBoard), ["drawerBottom"] = Material(s.DrawerBottom), ["band"] = Band(s.Band),
                 ["doorGap"] = N(s.DoorGap), ["doorMargin"] = N(s.DoorMargin),
                 ["shelfWidthClearance"] = N(s.ShelfWidthClearance), ["shelfDepthReduction"] = N(s.ShelfDepthReduction),
-                ["backMargin"] = N(s.BackMargin), ["preMilling"] = N(s.PreMilling),
+                ["backMargin"] = N(s.BackMargin), ["preMilling"] = N(s.PreMilling), ["bandAllowance"] = N(s.BandAllowance),
                 ["sheetLength"] = N(s.SheetLength), ["sheetWidth"] = N(s.SheetWidth),
                 ["joints"] = Joints(s.Joints),
                 ["fittings"] = Fittings(s.Fittings),
@@ -97,6 +98,18 @@ public static class ProjectView
         foreach (var field in FittingStandards.Fields) result[field.Name] = N(field.Read(fittings));
         return result;
     }
+
+    private static JsonObject Totals(CutList list) => new()
+    {
+        ["materials"] = Array(list.Materials.Select(m => new JsonObject
+        {
+            ["material"] = m.Material.Name, ["thickness"] = N(m.Material.Thickness), ["parts"] = m.Parts, ["areaM2"] = N(Math.Round(m.Area / 1_000_000m, 3)),
+        })),
+        ["bands"] = Array(list.Bands.Select(b => new JsonObject
+        {
+            ["band"] = b.Band.Name, ["edges"] = b.Edges, ["lengthM"] = N(Math.Round(b.Length / 1000m, 2)),
+        })),
+    };
 
     private static JsonObject Hinges(HingeStandards hinges)
     {

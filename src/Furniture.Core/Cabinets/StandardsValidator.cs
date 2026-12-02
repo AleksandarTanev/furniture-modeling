@@ -14,7 +14,7 @@ public static class StandardsValidator
         IsValid(s.Board) && IsValid(s.BackPanel) && IsValid(s.DrawerBoard) && IsValid(s.DrawerBottom) && IsValid(s.Band)
         && s.Materials.All(IsValid) && s.Bands.All(IsValid)
         && IsGap(s.BackMargin) && IsGap(s.ShelfWidthClearance) && IsGap(s.ShelfDepthReduction)
-        && IsGap(s.DoorMargin) && IsGap(s.DoorGap) && IsGap(s.PreMilling)
+        && IsGap(s.BandAllowance) && IsGap(s.DoorMargin) && IsGap(s.DoorGap) && IsGap(s.PreMilling)
         && s.Joints.IsValid && s.Fittings.IsValid && s.Hinges.IsValid && s.Drawers.IsValid
         && s.SheetLength is > 0m and <= MaxCabinet && s.SheetWidth is > 0m and <= MaxCabinet
         && HasTwoDecimals(s.SheetLength) && HasTwoDecimals(s.SheetWidth)

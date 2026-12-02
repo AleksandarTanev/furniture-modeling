@@ -83,6 +83,9 @@ public class CheckEditingTests
     {
         _vm.HingeChoice = _vm.HingeOptions.Single(o => o.Value.Equals(Furniture.Core.Doors.HingeType.Cup));
         _vm.PinChoice = _vm.PinOptions.Single(o => o.Value.Equals(Furniture.Core.Fittings.PinMode.Around));
+
+        // A hinge that may not move away from a shelf pin.
+        Visit(_vm.HingeFields.Single(f => f.Id == "hingeClearance").Field, "0");
         _vm.SaveAsDefaultCommand.Execute(null);
         _dialogs.SaveAnswer = SaveChoice.Discard;
         _vm.NewFromTemplateCommand.Execute("wardrobe");

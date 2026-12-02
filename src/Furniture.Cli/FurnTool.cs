@@ -1,3 +1,4 @@
+using Furniture.Output;
 using Furniture.Core.Sections;
 using Furniture.Core.Templates;
 using System.Text;
@@ -48,6 +49,8 @@ public sealed class FurnTool(TextWriter output, TextReader input, ILibraryStore 
                     return ExportJson(file);
                 case ["export", var file, "--format", "csv"]:
                     return ExportCsv(file);
+                case ["export", var file, "--format", "xlsx", var target]:
+                    return ExportXlsx(file, target);
                 default:
                     return Fail(2, "usage", "Wrong usage. Run \"furn help\".", null);
             }
@@ -129,23 +132,27 @@ public sealed class FurnTool(TextWriter output, TextReader input, ILibraryStore 
 
     private int ExportCsv(string file)
     {
-        var document = Load(file).ToDocument();
-        output.WriteLine("Number,Part,Quantity,Finished length,Finished width,Cut length,Cut width,Thickness,Material,Grain,"
-            + "Band length end 1,Band length end 2,Band long side 1,Band long side 2");
-        foreach (var r in PartList.From(document.Parts, document.Standards))
-        {
-            output.WriteLine(string.Join(",", new[]
-            {
-                r.Number.ToString(), r.Name ?? ProjectView.KindName(r.Kind), r.Quantity.ToString(),
-                Messages.Format(r.Finished.Length), Messages.Format(r.Finished.Width),
-                Messages.Format(r.Cut.Length), Messages.Format(r.Cut.Width),
-                Messages.Format(r.Material.Thickness), r.Material.Name, ProjectView.Grain(r.Grain),
-                r.Banding.Start?.Name ?? "", r.Banding.End?.Name ?? "", r.Banding.Front?.Name ?? "", r.Banding.Back?.Name ?? "",
-            }.Select(Quote)));
-        }
-
+        output.Write(CsvWriter.Write(Sheets(Load(file).ToDocument())));
         return 0;
     }
+
+    private int ExportXlsx(string file, string target)
+    {
+        if (!target.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase))
+            throw new ToolException("badName", "The Excel file must end with .xlsx.");
+        if (File.Exists(target)) throw new ToolException("fileExists", "This file already exists. Choose another name.");
+
+        var sheets = Sheets(Load(file).ToDocument());
+        using (var stream = File.Create(target)) XlsxWriter.Write(stream, sheets);
+        return Write(new JsonObject { ["ok"] = true, ["file"] = Path.GetFullPath(target) });
+    }
+
+    /// <summary>The cut list in the words of the tool: English, and the names of "show".</summary>
+    private static IReadOnlyList<Sheet> Sheets(CabinetDocument document) => CutListTable.Of(
+        CutList.From(document.Parts, document.Parameters, document.Standards),
+        new CutListWords(c => c, r => r.Name ?? ProjectView.KindName(r.Kind), ProjectView.Grain,
+            h => CommandReader.Camel(h.Kind.ToString()) + (h.Length is { } l ? " " + Messages.Format(l) : ""),
+            "Cut list", "Materials", "Bands", "Hardware"));
 
     /// <summary>A text that a spreadsheet would take for a formula gets a quote in front.</summary>
     private static string Quote(string text)

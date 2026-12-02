@@ -20,6 +20,7 @@ In the **Standards** tab. Every change recalculates the whole cabinet and can be
 | **Loose shelf: how much shallower** | |
 | **Back: how much smaller on every side** | |
 | **Sheet: length, along the grain** and **Sheet: width** | Parts that do not fit get a [warning](templates-and-warnings.md) |
+| **Edge band: extra per edge in the totals** | Added to every banded edge in the [cut list](cut-list.md), for what is trimmed off. Example 0 |
 | **Pre-milling of the banding machine** | What the machine removes from an edge before it glues the band. It is added to the cut size of every banded edge |
 
 Values are from 0 to 1000, with up to two decimals. A value that the cabinet cannot be built with is refused.
