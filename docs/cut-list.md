@@ -48,6 +48,6 @@ A name that starts with `=`, `+`, `-` or `@` gets a `'` in front of it in a CSV 
 - The area is that of the parts, not of the sheets you need. Sheets, kerf and waste come with the cutting plans (phase 4).
 - Rows are not sorted by material or size yet; they are in the order of the [parts](parts.md).
 - There are no prices. The program is for the workshop only.
-- The drilling of a part is not in the cut list. It comes with the part drawings (3.2).
+- The drilling of a part is not in the cut list. It is on the [part drawings](part-drawings.md), which use the same part numbers.
 
 By prompt: `furn export <file> --format csv` or `--format xlsx <out.xlsx>`, and "totals" in the result of `show`. See [Designing by prompt](furn-guide.md).

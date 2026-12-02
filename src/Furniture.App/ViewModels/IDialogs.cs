@@ -37,4 +37,7 @@ public interface IDialogs
     bool AskOverwrite(string projectName);
 
     void ShowError(string message);
+
+    /// <summary>Shows the part drawings in a window of their own.</summary>
+    void ShowDrawings(DrawingsViewModel drawings);
 }

@@ -66,6 +66,6 @@ All joints are in the middle of the thickness of the panel that ends there.
 - Holes that you drilled yourself are not compared with joint holes. This comes with step 2.6.
 - Dowels of different lengths, and more fittings in one cabinet, are not possible yet.
 - The program knows positions and sizes, not your machine or the strength of a joint.
-- Drawings with the holes come with step 3.2.
+- The holes are on the [part drawings](part-drawings.md). Mirrored parts, such as the left and right side, get a drawing each.
 
 By prompt: `setJoint` and `setStandard`, see [Designing by prompt](furn-guide.md).

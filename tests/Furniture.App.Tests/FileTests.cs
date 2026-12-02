@@ -39,6 +39,10 @@ public sealed class FakeDialogs : IDialogs
 
     public string? PickExport(string suggestedName, string extension) => ExportPath;
 
+    public DrawingsViewModel? Drawings { get; private set; }
+
+    public void ShowDrawings(DrawingsViewModel drawings) => Drawings = drawings;
+
     public string? PickSave(string suggestedName) => Path;
 
     public bool Overwrite { get; set; }

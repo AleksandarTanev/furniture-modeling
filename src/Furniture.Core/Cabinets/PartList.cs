@@ -1,4 +1,5 @@
 using Furniture.Core.Parts;
+using Furniture.Core.Sections;
 
 namespace Furniture.Core.Cabinets;
 
@@ -17,8 +18,7 @@ public sealed record PartListRow(
 public static class PartList
 {
     public static IReadOnlyList<PartListRow> From(IEnumerable<Part> parts, WorkshopStandards standards) =>
-        parts
-            .GroupBy(p => (p.Kind, p.Size, p.Material, p.Banding, p.Grain, p.Name, p.Operations))
+        Groups(parts)
             .Select((g, i) => new PartListRow(
                 i + 1,
                 g.Key.Kind,
@@ -30,4 +30,12 @@ public static class PartList
                 g.Key.Grain,
                 g.Key.Name))
             .ToList();
+
+    /// <summary>The parts of each row, in the order of the rows.</summary>
+    internal static IEnumerable<IGrouping<RowKey, Part>> Groups(IEnumerable<Part> parts) =>
+        parts.GroupBy(p => new RowKey(p.Kind, p.Size, p.Material, p.Banding, p.Grain, p.Name, p.Operations));
+
+    internal readonly record struct RowKey(
+        PartKind Kind, PanelSize Size, Material Material, EdgeBanding Banding, GrainDirection Grain, string? Name,
+        ValueList<Operation> Operations);
 }

@@ -40,7 +40,7 @@ In the 3D view, grooves and rebates are cut out, and holes are dark cylinders. *
 - They cannot be copied or mirrored to another part. For holes that connect two parts, use [joints](joints.md).
 - The selected hole is not highlighted in the 3D view.
 - Grooves for the back and holes for shelf pins are [calculated](back-pins-base.md), and cannot be changed one by one.
-- The part list shows drilled parts in separate rows, but not their drilling. Drawings come with step 3.2.
+- The part list shows drilled parts in separate rows, but not their drilling. The [part drawings](part-drawings.md) show it.
 - Measuring in the 3D view does not snap to holes.
 
 By prompt: `addHole`, `addGroove` and `removeOperation`, see [Designing by prompt](furn-guide.md).

@@ -48,7 +48,12 @@ public sealed class Dialogs(Window owner) : IDialogs
     {
         var dialog = new SaveFileDialog
         {
-            Filter = extension == "xlsx" ? "Excel (*.xlsx)|*.xlsx" : "CSV (*.csv)|*.csv",
+            Filter = extension switch
+            {
+                "xlsx" => "Excel (*.xlsx)|*.xlsx",
+                "pdf" => "PDF (*.pdf)|*.pdf",
+                _ => "CSV (*.csv)|*.csv",
+            },
             DefaultExt = extension,
             FileName = suggestedName,
         };
@@ -64,6 +69,8 @@ public sealed class Dialogs(Window owner) : IDialogs
     public bool AskOverwrite(string projectName) => MessageBox.Show(
         owner, string.Format(Text.Get("AskOverwrite"), projectName), Text.Get("AppTitle"),
         MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
+
+    public void ShowDrawings(DrawingsViewModel drawings) => new DrawingsWindow(drawings) { Owner = owner }.Show();
 
     public void ShowError(string message) =>
         MessageBox.Show(owner, message, Text.Get("AppTitle"), MessageBoxButton.OK, MessageBoxImage.Error);

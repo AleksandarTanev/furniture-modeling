@@ -569,6 +569,24 @@ public sealed class FurnToolTests : IDisposable
     }
 
     [Fact]
+    public void Part_drawings_are_written_as_pdf()
+    {
+        New();
+        var target = Path.Combine(_folder, "drawings.pdf");
+        var result = Ok("", "drawings", FilePath, target);
+        Assert.Equal((target, 5, 5), ((string)result["file"]!, (int)result["drawings"]!, (int)result["pages"]!));
+        Assert.StartsWith("%PDF-1.7", File.ReadAllText(target, System.Text.Encoding.Latin1));
+        Assert.Equal("fileExists", (string)Fails("", "drawings", FilePath, target)["code"]!);
+        Assert.Equal("badName", (string)Fails("", "drawings", FilePath, Path.Combine(_folder, "drawings.txt"))["code"]!);
+
+        var a3 = Path.Combine(_folder, "a3.pdf");
+        Ok("", "drawings", FilePath, a3, "--paper", "a3");
+        Assert.Contains("/MediaBox [0 0 1190.551 841.89]", File.ReadAllText(a3, System.Text.Encoding.Latin1));
+        Assert.Equal(2, Run("", "drawings", FilePath, Path.Combine(_folder, "b.pdf"), "--paper", "a5").Code);
+        Assert.Equal("fileNotFound", (string)Fails("", "drawings", Path.Combine(_folder, "none.furn"), Path.Combine(_folder, "c.pdf"))["code"]!);
+    }
+
+    [Fact]
     public void Totals_are_shown()
     {
         New();

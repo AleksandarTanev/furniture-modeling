@@ -2,7 +2,7 @@
 
 This file records the order of work and its progress. What to build, and why, is in the design document, `FurnitureProgram_Design.md`. Section numbers below refer to that document.
 
-**Current step: 3.2 (not started; real samples of joint, hinge and slide come first)**
+**Current step: 3.2 (built, waiting for the user to try it)**
 
 ## Approach
 
@@ -293,3 +293,11 @@ P2 and P3 features are planned after version 1.0, according to what the workshop
 | 2026-12-02 | Project file format 11 (extra per edge), library schema 7 |
 | 2026-12-02 | Step 2.5a moved after phase 4 by the user: models of manufacturers only change the look, and production does not depend on them. Proposal for later: STL or OBJ per fitting in the library, never in the repository; STEP only if a manufacturer offers nothing else |
 | 2026-12-02 | Step 3.1 accepted by the user |
+| 2026-12-02 | Step 3.2 started by the user before the real samples of joint, hinge and slide. They must be drilled before stop point C |
+| 2026-12-02 | PDF files are written directly (Furniture.Output), without a package. PDFsharp is AGPL from its newer versions (6.5); 6.2.4 is the last MIT version |
+| 2026-12-02 | Drawings use Arial of Windows, embedded in PDF files with only the letters used. Its license allows embedding. Screen, printer and PDF draw the same shapes |
+| 2026-12-02 | A drawing for each row of the cut list. Parts of a row that are drilled differently get a drawing each (3a, 3b), such as the mirrored sides |
+| 2026-12-02 | A view shows a large face from outside, with up in the cabinet up on the page; faces that look up or down have the back at the top. A view for each drilled or grooved large face; holes in edges are dashed in the first view |
+| 2026-12-02 | Positions are measured from the left and bottom edge of the view, on the finished part. The table has every position; dimensions on the drawing leave out those that would overlap |
+| 2026-12-02 | Paper A4 or A3, landscape, at the largest standard scale that fits. The window shows the cabinet as it was when it opened |
+| 2026-12-02 | Holes have the same colors on paper as in the 3D view |

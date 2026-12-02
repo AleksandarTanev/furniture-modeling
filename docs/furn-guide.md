@@ -84,11 +84,12 @@ Materials and bands must exist in your library (in the program: **Library > Mate
 
 | Situation | What happens |
 |---|---|
-| The project is open in the program | `furn` refuses to change it. Showing it and exporting the part list work |
+| The project is open in the program | `furn` refuses to change it. Showing it, exporting the part list and writing drawings work |
 | One command in a list fails | Nothing is changed |
 | The file was changed outside while the program has it open | The program asks before it overwrites it |
 | `furn new` with a name that exists | Refused. A file is never replaced |
 | `furn export <file> --format xlsx list.xlsx` | The cut list as an Excel file. CSV and JSON go to the screen |
+| `furn drawings <file> drawings.pdf [--paper a3]` | A drawing of every part as PDF, see [Part drawings](part-drawings.md). An existing file is never replaced |
 | `furn new <file> --template wardrobe` | A new project from a template: baseCabinet, wallCabinet, bookcase, chestOfDrawers, wardrobe |
 | The file is damaged | Refused |
 

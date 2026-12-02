@@ -1,4 +1,8 @@
+using System.Globalization;
+using Furniture.Core.Drawings;
 using Furniture.Output;
+using Furniture.Output.Drawings;
+using Furniture.Output.Pdf;
 using Furniture.Core.Sections;
 using Furniture.Core.Templates;
 using System.Text;
@@ -51,6 +55,12 @@ public sealed class FurnTool(TextWriter output, TextReader input, ILibraryStore 
                     return ExportCsv(file);
                 case ["export", var file, "--format", "xlsx", var target]:
                     return ExportXlsx(file, target);
+                case ["drawings", var file, var target]:
+                    return Drawings(file, target, PaperSize.A4);
+                case ["drawings", var file, var target, "--paper", "a4"]:
+                    return Drawings(file, target, PaperSize.A4);
+                case ["drawings", var file, var target, "--paper", "a3"]:
+                    return Drawings(file, target, PaperSize.A3);
                 default:
                     return Fail(2, "usage", "Wrong usage. Run \"furn help\".", null);
             }
@@ -59,7 +69,8 @@ public sealed class FurnTool(TextWriter output, TextReader input, ILibraryStore 
         {
             return Fail(1, e.Code, e.Message, e.Command);
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException
+            or InvalidDataException)
         {
             return Fail(1, "fileAccess", e.Message, null);
         }
@@ -145,6 +156,27 @@ public sealed class FurnTool(TextWriter output, TextReader input, ILibraryStore 
         var sheets = Sheets(Load(file).ToDocument());
         using (var stream = File.Create(target)) XlsxWriter.Write(stream, sheets);
         return Write(new JsonObject { ["ok"] = true, ["file"] = Path.GetFullPath(target) });
+    }
+
+    private int Drawings(string file, string target, PaperSize paper)
+    {
+        if (!target.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase))
+            throw new ToolException("badName", "The PDF file must end with .pdf.");
+        if (File.Exists(target)) throw new ToolException("fileExists", "This file already exists. Choose another name.");
+
+        var document = Load(file).ToDocument();
+        var fonts = DrawingFonts.Windows;
+        var now = DateTimeOffset.Now;
+        var drawings = PartDrawings.From(document.Parts, document.Standards);
+        var pages = PartSheets.Layout(drawings,
+            new SheetInfo(Path.GetFileNameWithoutExtension(file), paper, now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)),
+            DrawingWords.English, fonts);
+        using (var stream = File.Create(target))
+            PdfWriter.Write(stream, pages, fonts, Path.GetFileNameWithoutExtension(file), now);
+        return Write(new JsonObject
+        {
+            ["ok"] = true, ["file"] = Path.GetFullPath(target), ["drawings"] = drawings.Count, ["pages"] = pages.Count,
+        });
     }
 
     /// <summary>The cut list in the words of the tool: English, and the names of "show".</summary>

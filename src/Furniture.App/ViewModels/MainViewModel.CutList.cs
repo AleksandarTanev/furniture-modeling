@@ -49,6 +49,25 @@ public sealed partial class MainViewModel
         }
     }
 
+    /// <summary>The drawings of the cabinet as it is now. Later changes do not change an open drawing window.</summary>
+    [RelayCommand]
+    private void ShowDrawings()
+    {
+        CommitEdits();
+        try
+        {
+            _dialogs.ShowDrawings(new DrawingsViewModel(
+                _document.Parts, _document.Standards, ProjectName, SelectedPartId, _dialogs, Fonts()));
+        }
+        catch (Exception e) when (e is IOException or InvalidDataException)
+        {
+            _dialogs.ShowError(string.Format(Text.Get("DrawingsFontMissing"), e.Message));
+        }
+    }
+
+    /// <summary>The fonts of drawings. Tests can give others.</summary>
+    internal Func<Furniture.Output.Pdf.DrawingFonts> Fonts { get; set; } = () => Furniture.Output.Pdf.DrawingFonts.Windows;
+
     private CutListWords Words => new(
         c => Text.Get("Column" + c), r => ToRow(r).Name, g => Text.Get("Grain" + g),
         h => Text.Get("Hardware" + h.Kind) + (h.Length is { } length ? " " + Format(length) : ""),
