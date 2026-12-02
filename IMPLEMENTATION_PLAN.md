@@ -2,7 +2,7 @@
 
 This file records the order of work and its progress. What to build, and why, is in the design document, `FurnitureProgram_Design.md`. Section numbers below refer to that document.
 
-**Current step: 3.3 (built, waiting for the user to try it; real samples of joint, hinge and slide are still open, before stop point C)**
+**Current step: 3.4 (not started; real samples of joint, hinge and slide are still open, before stop point C)**
 
 ## Approach
 
@@ -116,7 +116,7 @@ A command that is added in a later step (drilling, joints, doors, drawers, room)
   Done when it matches a hand calculation.
 - [x] **3.2 Part drawings:** PDF and printing, with drilling, grooves, grain and banded edges.
   Done when a part can be drilled using only the page.
-- [ ] **3.3 Overall and assembly drawings.**
+- [x] **3.3 Overall and assembly drawings.**
   Done when a person who did not design the piece can assemble it.
 - [ ] **3.4 Labels.**
   Done when every label matches its drawing and cut list entry.
@@ -307,3 +307,4 @@ P2 and P3 features are planned after version 1.0, according to what the workshop
 | 2026-12-02 | The dashed lines on a door meet at the side of its hinges; the note on the page says so |
 | 2026-12-02 | Clear heights are given for each column between sides and dividers, from board to board. No exploded view or assembly steps (P2, P3) |
 | 2026-12-02 | The menu is now File > Drawings...; furn drawings has --only cabinet or parts |
+| 2026-12-02 | Step 3.3 accepted by the user |
