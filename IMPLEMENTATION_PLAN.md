@@ -2,7 +2,7 @@
 
 This file records the order of work and its progress. What to build, and why, is in the design document, `FurnitureProgram_Design.md`. Section numbers below refer to that document.
 
-**Current step: 5.1 (built, waiting for the user to try it). 4.3 only if a CNC or cutting service is used. Stop point C is still open: build a real cabinet using only the output; drill the samples of joint, hinge and slide first**
+**Current step: 5.2 (not started). 4.3 only if a CNC or cutting service is used. Stop point C is still open: build a real cabinet using only the output; drill the samples of joint, hinge and slide first**
 
 ## Approach
 
@@ -148,7 +148,7 @@ The program can be used for production from here.
 
 ## Phase 5: Room
 
-- [ ] **5.1 Room:** walls, openings, obstacles, basic materials.
+- [x] **5.1 Room:** walls, openings, obstacles, basic materials.
   Done when a real measured room can be drawn.
 - [ ] **5.2 Placement:** instances, snapping, distances, collision warning, edit in place, "Make unique".
   Done when that room is furnished with own designs and editing a design updates its instances.
@@ -350,3 +350,4 @@ P2 and P3 features are planned after version 1.0, according to what the workshop
 | 2026-12-02 | Colors of walls, floor and ceiling from presets (#RRGGBB in the file). The ceiling is not drawn in 3D, so that the room can be seen from above |
 | 2026-12-02 | Room > Edit room... is a window beside the cabinet with plan and 3D, on the same document: one undo history. furn has the room commands; walls, openings and obstacles are numbered from 1. Project file format 14 |
 | 2026-12-02 | Known: the UI test MarkTests.A_real_click_finds_the_hole_the_part_or_nothing fails in about half of the full runs, and also on the commit before 2.5a (3 of 3 runs), so it is not caused by 2.5a or 5.1. It passes alone. It hit-tests the real 3D view; to be investigated |
+| 2026-12-02 | Step 5.1 accepted by the user. A real measured room is still to be drawn |
