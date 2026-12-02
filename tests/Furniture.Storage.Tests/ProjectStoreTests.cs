@@ -7,6 +7,7 @@ using Furniture.Core.Drawers;
 using Furniture.Core.Editing;
 using Furniture.Core.Fittings;
 using Furniture.Core.Joints;
+using Furniture.Core.Panels;
 using Furniture.Core.Parts;
 using Furniture.Core.Sections;
 using Furniture.Storage;
@@ -177,6 +178,46 @@ public sealed class ProjectStoreTests : IDisposable
     private static readonly string Version11 = Version10
         .Replace("\"formatVersion\": 10", "\"formatVersion\": 11")
         .Replace("\"sheetLength\": 2500,", "\"sheetLength\": 2500, \"bandAllowance\": 30,");
+
+    /// <summary>A file of format version 12, with a free panel. It must stay readable forever; never edit it.</summary>
+    private static readonly string Version12 = Version11
+        .Replace("\"formatVersion\": 11", "\"formatVersion\": 12")
+        .Replace("\"changes\": [],", """
+            "panels": [
+              {
+                "id": "00000000-0000-0000-0000-0000000000f1", "length": 400, "width": 250.5, "orientation": "upright",
+                "material": { "name": "B", "thickness": 18, "hasGrain": true },
+                "x": { "target": "high", "own": "low", "offset": 100, "part": "00000000-0000-0000-0000-000000000001" },
+                "y": { "target": "low", "own": "low", "offset": 20 },
+                "z": { "target": "high", "own": "low", "offset": 0, "part": "00000000-0000-0000-0000-000000000003" }
+              }
+            ],
+            "changes": [],
+            """);
+
+    [Fact]
+    public void Version_12_files_stay_readable()
+    {
+        WriteRaw(Version12);
+        var project = ProjectStore.Load(FilePath);
+        var panel = Assert.Single(project.Cabinet.FreePanels);
+        Assert.Equal((400m, 250.5m, PanelOrientation.Upright), (panel.Length, panel.Width, panel.Orientation));
+        Assert.Equal(new AxisAnchor(new PartId(new Guid("00000000-0000-0000-0000-000000000001")), AnchorPoint.High, AnchorPoint.Low, 100m),
+            panel.X);
+        Assert.Equal(AxisAnchor.Body(20m), panel.Y);
+
+        // Left side 0-18, so 118; the bottom ends at 18 above the floor of the body.
+        var part = project.ToDocument().Parts.Single(p => p.Id == panel.Id);
+        Assert.Equal(new Point3(118m, 20m, 18m), part.Bounds.Min);
+        SaveAndCheckIdentical(project.ToDocument());
+
+        WriteRaw(Version12.Replace("\"panels\": [", "\"other\": ["));
+        Assert.Equal(ProjectFileError.Damaged, Assert.Throws<ProjectFileException>(() => ProjectStore.Load(FilePath)).Error);
+        WriteRaw(Version12.Replace("\"part\": \"00000000-0000-0000-0000-000000000003\"", "\"part\": \"00000000-0000-0000-0000-000000000099\""));
+        Assert.Equal(ProjectFileError.Damaged, Assert.Throws<ProjectFileException>(() => ProjectStore.Load(FilePath)).Error);
+        WriteRaw(Version11);
+        Assert.Empty(ProjectStore.Load(FilePath).Cabinet.FreePanels);
+    }
 
     [Fact]
     public void Version_11_files_stay_readable()
@@ -982,7 +1023,7 @@ public sealed class ProjectStoreTests : IDisposable
     }
 
     [Theory]
-    [InlineData("\"formatVersion\": 1", "\"formatVersion\": 12", ProjectFileError.NewerVersion)]
+    [InlineData("\"formatVersion\": 1", "\"formatVersion\": 13", ProjectFileError.NewerVersion)]
     [InlineData("\"formatVersion\": 1", "\"formatVersion\": 0", ProjectFileError.Damaged)]
     [InlineData("\"width\": 800", "\"width\": 10", ProjectFileError.Damaged)]
     [InlineData("\"width\": 800", "\"width\": 1e28", ProjectFileError.Damaged)]

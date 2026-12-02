@@ -100,6 +100,39 @@ public sealed class ViewProjection(ViewCamera camera, Size view)
             view.Height / 2 - Vector3D.DotProduct(offset, _axes.Top) * pixels);
     }
 
+    /// <summary>The line through a position of the view: every point on it is seen at that position.</summary>
+    public (Point3D Start, Vector3D Direction) RayAt(Point position)
+    {
+        var (x, y) = (position.X - view.Width / 2, view.Height / 2 - position.Y);
+        if (camera.IsParallel)
+        {
+            var unit = camera.Scale / view.Width;
+            return (camera.Position + _axes.Right * (x * unit) + _axes.Top * (y * unit), _axes.Forward);
+        }
+
+        var k = 2 * Math.Tan(camera.Scale * Math.PI / 360) / view.Height;
+        return (camera.Position, _axes.Forward + _axes.Right * (x * k) + _axes.Top * (y * k));
+    }
+
+    /// <summary>How many millimeters one pixel is, at a point of the cabinet.</summary>
+    public double MillimetersPerPixel(Point3D at) => camera.IsParallel
+        ? camera.Scale / view.Width
+        : Vector3D.DotProduct(at - camera.Position, _axes.Forward) * 2 * Math.Tan(camera.Scale * Math.PI / 360) / view.Height;
+
+    /// <summary>
+    /// Where the line through a position of the view meets the plane through a point, across an axis; null if it runs
+    /// along the plane.
+    /// </summary>
+    public Point3D? OnPlane(Point position, Point3D through, Furniture.Core.Parts.Axis across)
+    {
+        var (start, direction) = RayAt(position);
+        double Of(Vector3D v) => across switch { Furniture.Core.Parts.Axis.X => v.X, Furniture.Core.Parts.Axis.Y => v.Y, _ => v.Z };
+        var along = Of(direction);
+        if (Math.Abs(along) < 1e-9) return null;
+        var t = (Of((Vector3D)through) - Of((Vector3D)start)) / along;
+        return start + direction * t;
+    }
+
     /// <summary>The closest corner or edge center within a distance of the mouse, or null.</summary>
     /// <param name="parts">The parts that are shown.</param>
     /// <param name="seeThrough">Whether points behind other parts can be found.</param>

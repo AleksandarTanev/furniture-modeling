@@ -63,6 +63,11 @@ public static class Messages
             "The drawers do not fit: there are too many, the space is too narrow or not deep enough for the shortest slide, or a hole or groove does not fit.",
         CabinetError.DrawerHeights =>
             "Give one height for every drawer, more than 0 and in steps of the cabinet, and leave at least one automatic (null).",
+        CabinetError.PanelInvalid =>
+            $"A panel needs a length and width above 0, and there can be at most {Core.Panels.FreePanel.MaxCount} panels.",
+        CabinetError.PanelPartMissing =>
+            "A panel is attached to a part that does not exist, or to a panel after it. Attach the panel to something else, or remove it, before you remove that part.",
+        CabinetError.PanelNotFound => "There is no such panel.",
         _ => throw new ArgumentOutOfRangeException(nameof(error)),
     };
 
@@ -228,6 +233,18 @@ public static class Messages
           setBase                         value: none, legs, legsAndPlinth or sidesToFloor (longer sides and a plinth)
           setBoard, setBackPanel          value: name of a material. Recalculates the whole cabinet.
           setBand                         value: name of the normal band
+          addPanel                        length, width, and optionally lies (lying like a shelf, upright like a side,
+                                          facing like a back), material (any thickness), x, y, z. A free panel: a part of
+                                          any size that you place yourself. x, y and z say where it is along the width,
+                                          depth and height: {"to": part, "at": low|center|high, "own": low|center|high,
+                                          "offset": mm} puts its point "own" offset away from the point "at" of the part.
+                                          Without "to" it is measured from the body (0 to width, depth or height). The
+                                          panel moves with that part. By default it lies on the bottom, at the front,
+                                          centered. It is listed under "panels" as panel:1, panel:2 ... with its "from"
+                                          and "to" corners. Panels may overlap other parts: check "warnings".
+          setPanel                        part (panel:n), and any of length, width, lies, material, x, y, z
+          removePanel                     part (panel:n). A part that a panel is attached to cannot be removed until the
+                                          panel is attached to something else or removed.
           setStandard                     name, value: doorGap, doorMargin (distance of the doors to the outside of the
                                           body), shelfWidthClearance and shelfDepthReduction (how much a loose shelf is
                                           narrower and shallower), backMargin (how much the back is smaller on every

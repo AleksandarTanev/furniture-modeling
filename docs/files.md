@@ -42,6 +42,11 @@ Files of every older version open, and are stored in the newest format when you 
 | 5 | 2.1 | Holes and grooves |
 | 6 | 2.2 | Joints |
 | 7 | 2.3 | Back, shelf pins and base |
+| 8 | 2.4 | Doors per section, inset doors, hinges |
+| 9 | 2.5 | Drawers and slides |
+| 10 | 2.6 | Dowels in drawer corners, sheet size |
+| 11 | 3.1 | Edge band: extra per edge in the totals |
+| 12 | 1.6a | Free panels |
 
 ## Where things are
 

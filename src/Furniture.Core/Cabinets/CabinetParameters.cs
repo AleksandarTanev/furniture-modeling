@@ -1,5 +1,6 @@
 using Furniture.Core.Doors;
 using Furniture.Core.Drawers;
+using Furniture.Core.Panels;
 using Furniture.Core.Parts;
 using Furniture.Core.Sections;
 
@@ -28,6 +29,9 @@ public sealed record CabinetParameters(
 
     /// <summary>The inside of the body. By default, one shelf as in section 5.3 of the design document.</summary>
     public Section Interior { get; init; } = SectionTree.WithShelves(1);
+
+    /// <summary>Panels that the user placed. A panel can be attached to a part before it in this list, not after.</summary>
+    public ValueList<FreePanel> FreePanels { get; init; } = ValueList<FreePanel>.Empty;
 
     /// <summary>What the user changed about single parts.</summary>
     public PartOverrides Overrides { get; init; } = PartOverrides.Empty;

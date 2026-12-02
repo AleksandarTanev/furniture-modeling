@@ -2,6 +2,7 @@ using Furniture.Core.Doors;
 using Furniture.Core.Drawers;
 using Furniture.Core.Fittings;
 using Furniture.Core.Joints;
+using Furniture.Core.Panels;
 using Furniture.Core.Parts;
 using Furniture.Core.Sections;
 
@@ -89,6 +90,16 @@ public static class CabinetBuilder
         foreach (var part in parts.Where(x => x.Drawer is not null))
             if (parts.Any(x => x.Drawer?.Number != part.Drawer!.Number && x.Bounds.Overlaps(part.Bounds)))
                 throw new CabinetCommandException(CabinetError.DrawersDoNotFit);
+
+        // Free panels, each attached to a part before it. They may overlap anything: that is a warning, not an error.
+        var body = FreePanels.Body(p);
+        foreach (var (panel, index) in p.FreePanels.Select((x, i) => (x, i)))
+        {
+            var origin = FreePanels.Origin(panel, body, id => parts.FirstOrDefault(x => x.Id == id)?.Bounds);
+            var (length, width) = panel.Axes;
+            AddPart(panel.Id, new PartSlot(PartRole.Panel, index), PartKind.Panel, new PanelSize(panel.Length, panel.Width),
+                panel.Material, EdgeBanding.None, new Placement(origin, length, width));
+        }
 
         var joined = JointBuilder.Attach(parts, LooseShelves(p, s), s.Joints);
         return FittingBuilder.Attach(DrawerBuilder.Attach(HingeBuilder.Attach(joined, p, s), p, s), p, s);

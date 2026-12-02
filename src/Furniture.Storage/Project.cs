@@ -13,8 +13,8 @@ public sealed record Project(
     public static Project From(CabinetDocument document) => new(
         document.Parameters,
         document.Standards,
-        // Shelves and dividers keep their IDs in the interior of the cabinet.
-        document.Parts.Where(p => p.Kind is not (PartKind.Shelf or PartKind.Divider))
+        // Shelves and dividers keep their IDs in the interior of the cabinet, free panels with themselves.
+        document.Parts.Where(p => p.Kind is not (PartKind.Shelf or PartKind.Divider or PartKind.Panel))
             .ToDictionary(p => p.Slot, p => p.Id));
 
     public CabinetDocument ToDocument() => new(Cabinet, Standards, PartIds);

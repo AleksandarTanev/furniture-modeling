@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using Furniture.App.Resources;
 using Furniture.Core.Cabinets;
 using Furniture.Core.Editing;
+using Furniture.Core.Panels;
 using Furniture.Core.Parts;
 using Furniture.Core.Sections;
 
@@ -122,7 +123,8 @@ public sealed partial class MainViewModel
         set
         {
             if (value is null || SelectedPart is not { } part || value == part.Material) return;
-            Do(new SetPartMaterial(part.Id, value == _document.DefaultOf(part.Id).Material ? null : value));
+            if (SelectedPanel is { } panel) Do(new SetFreePanel(panel with { Material = value }));
+            else Do(new SetPartMaterial(part.Id, value == _document.DefaultOf(part.Id).Material ? null : value));
         }
     }
 
@@ -176,7 +178,7 @@ public sealed partial class MainViewModel
             CanSetGrain = part.Material.HasGrain;
 
             var materials = _document.Standards.Materials.Concat(_library.Standards.Materials)
-                .Where(m => m.Thickness == standard.Material.Thickness)
+                .Where(m => SelectedPanel is not null || m.Thickness == standard.Material.Thickness)
                 .Prepend(standard.Material).Append(part.Material).Distinct().ToList();
             if (!materials.SequenceEqual(MaterialOptions)) MaterialOptions = materials;
 
@@ -208,9 +210,10 @@ public sealed partial class MainViewModel
     {
         var spaces = 0;
         var root = Inside(Interior);
-        var parts = Parts.Where(p => p.Kind is not (PartKind.Shelf or PartKind.Divider) && p.Drawer is null)
+        var parts = Parts.Where(p => p.Kind is not (PartKind.Shelf or PartKind.Divider or PartKind.Panel) && p.Drawer is null)
             .Select(p => Item(NameOf(p), p.Id, null, []));
-        IReadOnlyList<TreeItem> tree = [.. parts, root];
+        var panels = Parts.Where(p => p.Kind == PartKind.Panel).Select(p => Item(NameOf(p), p.Id, null, [])).ToList();
+        IReadOnlyList<TreeItem> tree = [.. parts, root, .. panels];
         // WPF selects the first line by itself when the lines are replaced. That is not a selection by the user.
         _showingTree = true;
         if (tree.Count != Tree.Count || !tree.Zip(Tree).All(pair => pair.First.HasSameContent(pair.Second))) Tree = tree;
@@ -265,7 +268,7 @@ public sealed partial class MainViewModel
 
     /// <summary>The name the user gave, or the role with a number where there can be several.</summary>
     private static string NameOf(Part part) => part.Name ?? (part.Drawer is { } drawer
-        ? string.Format(Text.Get("DrawerPart"), drawer.Number, Text.Get("Role" + part.Slot.Role)) : part.Kind is PartKind.Shelf or PartKind.Divider or PartKind.Door
+        ? string.Format(Text.Get("DrawerPart"), drawer.Number, Text.Get("Role" + part.Slot.Role)) : part.Kind is PartKind.Shelf or PartKind.Divider or PartKind.Door or PartKind.Panel
         ? $"{Text.Get("Role" + part.Slot.Role)} {part.Door?.Number ?? part.Slot.Index + 1}"
         : Text.Get("Role" + part.Slot.Role));
 }

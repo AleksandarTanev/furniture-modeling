@@ -26,6 +26,9 @@ public partial class MainWindow : Window
         View.PartClicked += _viewModel.SelectPart;
         View.OperationClicked += _viewModel.SelectOperation;
         View.PointClicked += _viewModel.Measure;
+        View.PanelDragStarted += _viewModel.BeginPanelDrag;
+        View.PanelDragged += _viewModel.DragPanel;
+        View.PanelDragEnded += _viewModel.EndPanelDrag;
         _viewModel.FitRequested += View.ZoomToFit;
 
         _autosave = new DispatcherTimer(

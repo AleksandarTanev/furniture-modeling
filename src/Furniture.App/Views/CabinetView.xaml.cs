@@ -10,6 +10,7 @@ using Furniture.Core.Parts;
 using Furniture.Rendering;
 using HelixToolkit.SharpDX;
 using HelixToolkit.Wpf.SharpDX;
+using Axis = Furniture.Core.Parts.Axis;
 
 namespace Furniture.App.Views;
 
@@ -91,6 +92,9 @@ public partial class CabinetView : UserControl
     private readonly PhongMaterial _selected = CreateMaterial(0.25f, 0.55f, 0.90f);
     private readonly Dictionary<MeshGeometryModel3D, Part> _models = [];
     private Point? _pressed;
+
+    /// <summary>The panel being dragged: where it was grabbed, its corner then, and the axis across the drag.</summary>
+    private (Point3D Grab, Point3 Origin, Axis Across)? _drag;
     private Point3? _snapPoint;
     private bool _isMoving;
 
@@ -102,9 +106,13 @@ public partial class CabinetView : UserControl
         Rebuild();
         Loaded += (_, _) => ShowKind();
         SizeChanged += (_, _) => DrawOverlay();
-        Viewport.MouseMove += (_, e) => ShowSnapPoint(e.GetPosition(Viewport));
+        Viewport.MouseMove += (_, e) =>
+        {
+            if (_drag is not null) Drag(e.GetPosition(Viewport));
+            else ShowSnapPoint(e.GetPosition(Viewport));
+        };
         Viewport.MouseLeave += (_, _) => ShowSnapPoint(null);
-        Viewport.PreviewMouseLeftButtonDown += (_, e) => _pressed = e.GetPosition(Viewport);
+        Viewport.PreviewMouseLeftButtonDown += OnMouseDown;
         Viewport.PreviewMouseLeftButtonUp += OnMouseUp;
     }
 
@@ -113,6 +121,17 @@ public partial class CabinetView : UserControl
         get => (IReadOnlyList<Part>?)GetValue(PartsProperty);
         set => SetValue(PartsProperty, value);
     }
+
+    /// <summary>Raised when the selected free panel is grabbed with the mouse.</summary>
+    public event Action<PartId>? PanelDragStarted;
+
+    /// <summary>
+    /// Raised while a panel is dragged: where its corner with the smallest coordinates would be, the axes it moves along,
+    /// and how far, in millimeters, it may snap.
+    /// </summary>
+    public event Action<Point3, IReadOnlyList<Axis>, decimal>? PanelDragged;
+
+    public event Action? PanelDragEnded;
 
     /// <summary>Raised when a part was clicked, or null when nothing was hit.</summary>
     public event Action<PartId?>? PartClicked;
@@ -359,8 +378,77 @@ public partial class CabinetView : UserControl
         return new Point3((b.Min.X + b.Max.X) / 2, (b.Min.Y + b.Max.Y) / 2, (b.Min.Z + b.Max.Z) / 2);
     }
 
+    /// <summary>Pressing on the selected free panel grabs it; anything else may become a click.</summary>
+    private void OnMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        var position = e.GetPosition(Viewport);
+        _pressed = position;
+        if (!BeginDrag(position)) return;
+        Viewport.CaptureMouse();
+        e.Handled = true;
+    }
+
+    /// <summary>Grabs the selected free panel if it is the nearest part at a position of the viewport.</summary>
+    internal bool BeginDrag(Point position)
+    {
+        if (IsMeasuring || SelectedPart is not { } selected
+            || Viewport.Camera is not HelixToolkit.Wpf.SharpDX.ProjectionCamera camera) return false;
+
+        // The nearest part under the mouse must be the selected panel.
+        var hit = Viewport.FindHits(position).OrderBy(h => h.Distance)
+            .FirstOrDefault(h => h.ModelHit is MeshGeometryModel3D m && _models.ContainsKey(m));
+        if (hit?.ModelHit is not MeshGeometryModel3D model || _models[model] is not { Kind: PartKind.Panel } part
+            || part.Id != selected)
+            return false;
+
+        BeginDrag(part, new Point3D(hit.PointHit.X, hit.PointHit.Y, hit.PointHit.Z));
+        return true;
+    }
+
+    /// <summary>Grabs a free panel at a point of its surface.</summary>
+    internal void BeginDrag(Part part, Point3D grab)
+    {
+        if (Viewport.Camera is not HelixToolkit.Wpf.SharpDX.ProjectionCamera camera) return;
+
+        // The panel moves in the plane that faces the camera most.
+        var look = camera.LookDirection;
+        var across = Math.Abs(look.X) >= Math.Max(Math.Abs(look.Y), Math.Abs(look.Z)) ? Axis.X
+            : Math.Abs(look.Y) >= Math.Abs(look.Z) ? Axis.Y : Axis.Z;
+        _drag = (grab, part.Bounds.Min, across);
+        PanelDragStarted?.Invoke(part.Id);
+    }
+
+    internal void Drag(Point position)
+    {
+        if (_drag is not { } drag || CreateProjection() is not { } projection
+            || projection.OnPlane(position, drag.Grab, drag.Across) is not { } at)
+            return;
+
+        var moved = at - drag.Grab;
+        var axes = new[] { Axis.X, Axis.Y, Axis.Z }.Where(a => a != drag.Across).ToList();
+        decimal Along(Axis axis, double delta) =>
+            OperationGeometry.At(drag.Origin, axis) + (axis == drag.Across ? 0m : (decimal)delta);
+        var origin = new Point3(Along(Axis.X, moved.X), Along(Axis.Y, moved.Y), Along(Axis.Z, moved.Z));
+        var tolerance = (decimal)(SnapRadius * projection.MillimetersPerPixel(drag.Grab));
+        PanelDragged?.Invoke(origin, axes, Math.Round(tolerance, 1));
+    }
+
+    internal void EndDrag()
+    {
+        _drag = null;
+        Viewport.ReleaseMouseCapture();
+        PanelDragEnded?.Invoke();
+    }
+
     private void OnMouseUp(object sender, MouseButtonEventArgs e)
     {
+        if (_drag is not null)
+        {
+            EndDrag();
+            _pressed = null;
+            return;
+        }
+
         var position = e.GetPosition(Viewport);
         if (_pressed is not { } pressed || (position - pressed).Length > ClickTolerance) return;
 

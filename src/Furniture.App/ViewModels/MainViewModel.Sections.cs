@@ -143,6 +143,7 @@ public sealed partial class MainViewModel
         ShowDoorChoices();
         ShowDrawerChoices();
         ShowPart();
+        ShowPanel();
         ShowTree();
         ShowOperations();
         ShowFront();

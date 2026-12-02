@@ -63,8 +63,9 @@ public sealed partial class MainViewModel : ObservableObject
         DrawerHeights = CreateDrawerHeightsField();
         CreateStandardFields();
         CreateOperationFields();
+        CreatePanelFields();
         CreateMarks();
-        _fields = [Width, Height, Depth, Doors, Shelves, Dividers, SectionSize, SectionDoors, SectionDrawers, DrawerHeights, PartName, .. StandardFields.Concat(JointFields).Concat(FittingFields).Concat(HingeFields).Concat(DrawerFields).Concat(HoleFields).Concat(GrooveFields).Select(f => f.Field)];
+        _fields = [Width, Height, Depth, Doors, Shelves, Dividers, SectionSize, SectionDoors, SectionDrawers, DrawerHeights, PartName, .. StandardFields.Concat(JointFields).Concat(FittingFields).Concat(HingeFields).Concat(DrawerFields).Concat(HoleFields).Concat(GrooveFields).Select(f => f.Field), .. PanelFields];
 
         _document.Changed += OnDocumentChanged;
         ShowCabinet();

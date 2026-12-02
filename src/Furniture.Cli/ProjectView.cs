@@ -44,6 +44,7 @@ public static class ProjectView
                 ["item"] = CommandReader.Camel(h.Kind.ToString()), ["quantity"] = h.Quantity, ["length"] = h.Length is { } length ? N(length) : null,
             })),
             ["legs"] = Array(FittingBuilder.Legs(p, s).Select(l => new JsonObject { ["x"] = N(l.X), ["y"] = N(l.Y) })),
+            ["panels"] = Array(p.FreePanels.Select(x => Panel(x, document))),
         };
         if (brief) return result;
 
@@ -159,6 +160,24 @@ public static class ProjectView
     public static IEnumerable<EdgeBand> Bands(WorkshopStandards s, WorkshopStandards library) =>
         s.Bands.Concat(library.Bands).Append(s.Band).Distinct();
 
+    private static JsonObject Panel(Core.Panels.FreePanel panel, CabinetDocument document)
+    {
+        var part = document.Parts.First(x => x.Id == panel.Id);
+        JsonObject Anchor(Core.Panels.AxisAnchor a) => new()
+        {
+            ["to"] = a.Part is { } id ? RefOf(document.Parts.First(x => x.Id == id)) : "body",
+            ["at"] = CommandReader.Camel(a.Target.ToString()), ["own"] = CommandReader.Camel(a.Own.ToString()), ["offset"] = N(a.Offset),
+        };
+        return new JsonObject
+        {
+            ["ref"] = RefOf(part), ["id"] = panel.Id.Value.ToString(), ["length"] = N(panel.Length), ["width"] = N(panel.Width),
+            ["lies"] = CommandReader.Camel(panel.Orientation.ToString()), ["material"] = panel.Material.Name,
+            ["x"] = Anchor(panel.X), ["y"] = Anchor(panel.Y), ["z"] = Anchor(panel.Z),
+            ["from"] = new JsonObject { ["x"] = N(part.Bounds.Min.X), ["y"] = N(part.Bounds.Min.Y), ["z"] = N(part.Bounds.Min.Z) },
+            ["to"] = new JsonObject { ["x"] = N(part.Bounds.Max.X), ["y"] = N(part.Bounds.Max.Y), ["z"] = N(part.Bounds.Max.Z) },
+        };
+    }
+
     /// <summary>The short name of a part, such as leftSide, door:1 or shelf:2.</summary>
     public static string RefOf(Part part)
     {
@@ -166,7 +185,7 @@ public static class ProjectView
             return $"drawer:{drawer.Number}:{CommandReader.Camel(part.Slot.Role.ToString()["Drawer".Length..])}";
 
         var role = char.ToLowerInvariant(part.Slot.Role.ToString()[0]) + part.Slot.Role.ToString()[1..];
-        return part.Slot.Role is PartRole.Shelf or PartRole.Divider or PartRole.Door
+        return part.Slot.Role is PartRole.Shelf or PartRole.Divider or PartRole.Door or PartRole.Panel
             ? $"{role}:{part.Door?.Number ?? part.Slot.Index + 1}" : role;
     }
 

@@ -2,7 +2,7 @@
 
 This file records the order of work and its progress. What to build, and why, is in the design document, `FurnitureProgram_Design.md`. Section numbers below refer to that document.
 
-**Current step: stop point C (build a real cabinet using only the output; drill the samples of joint, hinge and slide first). Next code step: 1.6a**
+**Current step: 1.6a (built, waiting for the user to try it). Stop point C is still open: build a real cabinet using only the output; drill the samples of joint, hinge and slide first**
 
 ## Approach
 
@@ -312,3 +312,9 @@ P2 and P3 features are planned after version 1.0, according to what the workshop
 | 2026-12-02 | One label for each part, with the number of its part drawing, name, finished size with thickness, cut size, material, project, short ID and "n of m", and a diagram of banded edges and grain |
 | 2026-12-02 | Labels can start at any label of the first sheet, and can be printed with outlines to test on plain paper |
 | 2026-12-02 | Step 3.4 accepted by the user. Phase 3 is complete |
+| 2026-12-02 | Step 1.6a started by the user before stop point C |
+| 2026-12-02 | A free panel has length, width, how it lies (like a shelf, a side or a back) and any material. Along each axis it is anchored: a point of the panel (low side, middle, high side) at a distance from a point of a part or of the body. It moves with that part |
+| 2026-12-02 | A change that would remove a part a panel is attached to is refused. A panel can be attached to panels before it only, so that none depends on itself |
+| 2026-12-02 | Dragging moves a panel in the plane that faces the camera most. A side or the middle snaps to a side or middle of a part within 14 pixels; of equal choices the part nearest to the panel wins. Without a snap the position is rounded to whole mm from the body. One drag is one undo step |
+| 2026-12-02 | Free panels may overlap other parts (a warning, never refused) and get no joints or fittings. They are parts in the cut list, drawings and labels |
+| 2026-12-02 | Project file format 12 stores free panels. furn has addPanel, setPanel and removePanel, and "panels" in show |

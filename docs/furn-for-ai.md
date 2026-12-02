@@ -48,6 +48,7 @@ In PowerShell, run `[Console]::OutputEncoding = [Text.Encoding]::UTF8` before yo
 - **Doors share the whole front equally, unless `setDoors` names a section.** Doors of a section replace those around it and inside it, also the two of a new project. If there are dividers, doors per section fit better; tell the user if a door joint does not meet a divider.
 - **Drawers (`setDrawers`) need an undivided section** and replace the doors in front of them. For drawers behind doors, set the drawers first and then the doors. Their boxes are sized for example slides: say so. `setDrawerHeights` goes from the bottom.
 - **Never choose hinges (`setHinges`) or slides (`setSlides`) unless the user asks.** Their measurements are examples. Pass on "fittingNotices".
+- **Free panels (`addPanel`) are for what the cabinet cannot make itself.** Use shelves, dividers, doors and drawers where they fit. Attach a panel to the part it rests on or against (`"to"`), so that it follows when the cabinet changes, and check its "from" and "to" corners in "panels" and the "warnings" for overlaps.
 - **Drawings (`furn drawings`) are for the workshop.** Write them only when the user asks, to a new file name, and say that the measurements of joints and fittings are examples until a sample has been drilled.
 - **One part only gets a material of the same thickness.** `setBoard` changes the whole cabinet.
 - **`grain` "alongLength" means along the length of the part,** which is vertical for sides, dividers and doors.

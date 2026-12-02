@@ -5,6 +5,7 @@ using Furniture.Core.Doors;
 using Furniture.Core.Drawers;
 using Furniture.Core.Fittings;
 using Furniture.Core.Joints;
+using Furniture.Core.Panels;
 using Furniture.Core.Parts;
 using Furniture.Core.Sections;
 
@@ -16,7 +17,7 @@ namespace Furniture.Storage;
 /// </summary>
 internal static class ProjectFormat
 {
-    public const int CurrentVersion = 11;
+    public const int CurrentVersion = 12;
 
     /// <summary>Upper limits that keep a damaged file from exhausting memory or time.</summary>
     private const decimal MaxSize = 100_000m;
@@ -39,7 +40,29 @@ internal static class ProjectFormat
     private sealed record CabinetDto(
         decimal Width, decimal Height, decimal Depth, SectionDto Interior, int Doors, OverrideDto[] Changes,
         DoorMountDto? DoorMount = null, DoorSideDto? DoorHinges = null, DoorsDto[]? SectionDoors = null,
-        DrawersDto[]? Drawers = null);
+        DrawersDto[]? Drawers = null, PanelDto[]? Panels = null);
+
+    /// <summary>A free panel. Since version 12.</summary>
+    private sealed record PanelDto(
+        Guid Id, decimal Length, decimal Width, OrientationDto Orientation, MaterialDto Material, AnchorDto X, AnchorDto Y,
+        AnchorDto Z);
+
+    /// <summary>Part is missing for the body.</summary>
+    private sealed record AnchorDto(AnchorPointDto Target, AnchorPointDto Own, decimal Offset, Guid? Part = null);
+
+    private enum OrientationDto
+    {
+        Lying,
+        Upright,
+        Facing,
+    }
+
+    private enum AnchorPointDto
+    {
+        Low,
+        Center,
+        High,
+    }
 
     /// <summary>The drawers of a section. Since version 9. A null height is automatic.</summary>
     private sealed record DrawersDto(Guid Section, int Count, DrawerFrontDto Front, decimal?[] Heights);
@@ -248,7 +271,8 @@ internal static class ProjectFormat
                 c.Doors.Where(d => d.Section is not null)
                     .Select(d => new DoorsDto(d.Section!.Value.Value, d.Count, ToDto(d.Mount), ToDto(d.Hinges))).ToArray(),
                 c.Drawers.Select(d => new DrawersDto(d.Section.Value, d.Count, Enum.Parse<DrawerFrontDto>(d.Front.ToString()),
-                    d.Heights.ToArray())).ToArray()),
+                    d.Heights.ToArray())).ToArray(),
+                c.FreePanels.Select(ToDto).ToArray()),
             ToDto(s),
             project.PartIds
                 .OrderBy(p => p.Key.Role).ThenBy(p => p.Key.Section?.Value).ThenBy(p => p.Key.Index)
@@ -279,6 +303,7 @@ internal static class ProjectFormat
             Drawers = ReadDrawers(file.Cabinet),
             Interior = FromDto(file.Cabinet.Interior, sectionIds),
             Overrides = ReadChanges(file.Cabinet.Changes),
+            FreePanels = new(Limited(file.Cabinet.Panels ?? []).Select(FromDto)),
         };
         if (file.Cabinet.Interior.Size is not null) throw Invalid("interior size");
         var standards = FromDto(file.Standards);
@@ -297,6 +322,7 @@ internal static class ProjectFormat
             throw Invalid("sheets");
 
         if (ReadVersion(json) >= 11 && file.Standards.BandAllowance is null) throw Invalid("band allowance");
+        if (ReadVersion(json) >= 12 && file.Cabinet.Panels is null) throw Invalid("panels");
 
         // Checked before the cabinet is built, so that a wrong count cannot create millions of parts.
         if (file.Parts.Length > MaxParts || file.Parts.Length != 5L + cabinet.Doors.Sum(d => (long)d.Count)
@@ -329,6 +355,23 @@ internal static class ProjectFormat
     private static ValueList<DrawerSet> ReadDrawers(CabinetDto c) => new(Limited(c.Drawers ?? []).Select(d => new DrawerSet(
         new SectionId(d.Section), d.Count, Enum.Parse<DrawerFront>(d.Front.ToString()),
         d.Heights.Length <= DrawerSet.MaxCount ? new(d.Heights) : throw Invalid("drawer heights"))));
+
+    private static PanelDto ToDto(FreePanel p) => new(
+        p.Id.Value, p.Length, p.Width, Enum.Parse<OrientationDto>(p.Orientation.ToString()), ToDto(p.Material),
+        ToDto(p.X), ToDto(p.Y), ToDto(p.Z));
+
+    private static AnchorDto ToDto(AxisAnchor a) => new(
+        Enum.Parse<AnchorPointDto>(a.Target.ToString()), Enum.Parse<AnchorPointDto>(a.Own.ToString()), a.Offset, a.Part?.Value);
+
+    private static FreePanel FromDto(PanelDto p) => p.Id == default || p.X is null || p.Y is null || p.Z is null
+        ? throw Invalid("panel")
+        : new(new PartId(p.Id), Thickness(p.Length), Thickness(p.Width), Enum.Parse<PanelOrientation>(p.Orientation.ToString()),
+            FromDto(p.Material ?? throw Invalid("panel material")), FromDto(p.X), FromDto(p.Y), FromDto(p.Z));
+
+    private static AxisAnchor FromDto(AnchorDto a) => new(
+        a.Part is { } id ? (id == default ? throw Invalid("anchor") : new PartId(id)) : null,
+        Enum.Parse<AnchorPoint>(a.Target.ToString()), Enum.Parse<AnchorPoint>(a.Own.ToString()),
+        Math.Abs(a.Offset) <= MaxSize ? a.Offset : throw Invalid("anchor offset"));
 
     private static DoorMountDto ToDto(DoorMount mount) => Enum.Parse<DoorMountDto>(mount.ToString());
 

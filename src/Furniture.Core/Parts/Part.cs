@@ -19,6 +19,9 @@ public enum PartKind
     /// <summary>The front or back of the box.</summary>
     DrawerEnd,
     DrawerBottom,
+
+    /// <summary>A free panel that the user placed.</summary>
+    Panel,
 }
 
 /// <summary>Axis of the cabinet: X width, Y depth, Z height.</summary>

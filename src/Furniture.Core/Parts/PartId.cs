@@ -28,6 +28,9 @@ public enum PartRole
     DrawerBoxFront,
     DrawerBoxBack,
     DrawerBottom,
+
+    /// <summary>A free panel; its ID is stored with it, and the index is its place in the list.</summary>
+    Panel,
 }
 
 /// <summary>

@@ -446,12 +446,12 @@ public sealed class FurnToolTests : IDisposable
         var (full, brief) = (Run("", "show", FilePath).Text, Run("", "show", FilePath, "--brief").Text);
         Assert.True(brief.Length * 3 < full.Length, $"{brief.Length} {full.Length}");
         var (a, b) = (Show(), JsonNode.Parse(brief)!["project"]!);
-        foreach (var name in new[] { "cabinet", "outsideWithDoorsAndBack", "inside", "partList", "warnings", "totals" })
+        foreach (var name in new[] { "cabinet", "outsideWithDoorsAndBack", "inside", "partList", "warnings", "totals", "panels" })
             Assert.Equal(a[name]!.ToJsonString(), b[name]!.ToJsonString());
-        Assert.Equal(10, b.AsObject().Count);
+        Assert.Equal(11, b.AsObject().Count);
 
         var result = Ok(Bookcase, "apply", FilePath, "-", "--brief", "--try");
-        Assert.Equal((false, 10), ((bool)result["saved"]!, result["project"]!.AsObject().Count));
+        Assert.Equal((false, 11), ((bool)result["saved"]!, result["project"]!.AsObject().Count));
         Assert.Equal(2, Run("[]", "apply", FilePath, "-", "--try", "--try").Code);
     }
 
@@ -603,6 +603,33 @@ public sealed class FurnToolTests : IDisposable
         Assert.Equal("badStart", (string)Fails("", "labels", FilePath, Path.Combine(_folder, "d.pdf"), "--start", "25")["code"]!);
         Assert.Equal(2, Run("", "labels", FilePath, Path.Combine(_folder, "e.pdf"), "--sheet", "a4").Code);
         Assert.Equal("fileExists", (string)Fails("", "labels", FilePath, target)["code"]!);
+    }
+
+    [Fact]
+    public void Free_panels_are_added_moved_and_removed()
+    {
+        // 800 x 720 x 560: lying on the bottom (z 18), at the front, centered (400 - 200 = 200).
+        New();
+        var project = Apply("""[{"do": "addPanel", "length": 400, "width": 300}]""");
+        var panel = project["panels"]![0]!;
+        Assert.Equal("panel:1", (string)panel["ref"]!);
+        Assert.Equal("{\"x\":200,\"y\":0,\"z\":18}", panel["from"]!.ToJsonString());
+        Assert.Equal("{\"to\":\"bottom\",\"at\":\"high\",\"own\":\"low\",\"offset\":0}", panel["z"]!.ToJsonString());
+        Assert.Contains("Panel 1x 400x300 cut 400x300", Rows(project));
+
+        // Standing, on top of the shelf (369), 10 from the inside of the left side (18 + 10 = 28).
+        project = Apply("""
+            [{"do": "setPanel", "part": "panel:1", "lies": "upright",
+              "x": {"to": "leftSide", "at": "high", "offset": 10}, "z": {"to": "shelf:1", "at": "high"}}]
+            """);
+        Assert.Equal("{\"x\":28,\"y\":0,\"z\":369}", project["panels"]![0]!["from"]!.ToJsonString());
+
+        Assert.Equal("panelPartMissing", (string)Fails("""[{"do": "setShelves", "section": "inside", "value": 0}]""", "apply", FilePath, "-")["code"]!);
+        Assert.Equal("badValue", (string)Fails("""[{"do": "setPanel", "part": "leftSide", "width": 10}]""", "apply", FilePath, "-")["code"]!);
+        Assert.Equal("badValue", (string)Fails("""[{"do": "setPanel", "part": "panel:1", "x": {"at": "left"}}]""", "apply", FilePath, "-")["code"]!);
+
+        project = Apply("""[{"do": "removePanel", "part": "panel:1"}]""");
+        Assert.Empty(project["panels"]!.AsArray());
     }
 
     [Fact]

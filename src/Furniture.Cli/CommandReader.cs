@@ -5,6 +5,7 @@ using Furniture.Core.Drawers;
 using Furniture.Core.Editing;
 using Furniture.Core.Fittings;
 using Furniture.Core.Joints;
+using Furniture.Core.Panels;
 using Furniture.Core.Parts;
 
 namespace Furniture.Cli;
@@ -28,6 +29,7 @@ public sealed class CommandReader(CabinetDocument document, WorkshopStandards li
         "setWidth", "setHeight", "setDepth", "setDoors", "setDoorMount", "setDoorHinges", "setDrawers", "setDrawerFront", "setDrawerHeights", "setShelves", "setDividers", "setSectionSize", "setShelfFixed",
         "removeBoard", "setPartName", "setPartMaterial", "setPartGrain", "setPartBand", "resetPart",
         "addHole", "addGroove", "removeOperation", "setJoint", "setBack", "setPins", "setBase", "setHinges", "setSlides", "setDrawerCorners", "setBoard", "setBackPanel", "setDrawerBoard", "setDrawerBottom", "setBand", "setStandard",
+        "addPanel", "setPanel", "removePanel",
     ];
 
     private JsonElement _command;
@@ -131,9 +133,98 @@ public sealed class CommandReader(CabinetDocument document, WorkshopStandards li
             "setBack" => Do(s with { Fittings = s.Fittings with { Back = Choice<BackType>() } }),
             "setPins" => Do(s with { Fittings = s.Fittings with { Pins = Choice<PinMode>() } }),
             "setBase" => Do(s with { Fittings = s.Fittings with { Base = Choice<BaseType>() } }),
+            "addPanel" => AddPanel(),
+            "setPanel" => SetPanel(),
+            "removePanel" => Do(new RemoveFreePanel(Panel().Id)),
             _ => throw new ToolException("unknownCommand",
                 $"There is no command \"{name}\". The commands are: {string.Join(", ", Names)}."),
         };
+    }
+
+    /// <summary>By default lying, of the normal board, centered across the body, at its front, on the bottom.</summary>
+    private CabinetError? AddPanel()
+    {
+        var bottom = document.Parts.First(p => p.Slot.Role == PartRole.Bottom);
+        var panel = new FreePanel(PartId.New(), Number("length"), Number("width"),
+            Peek("lies") is null ? PanelOrientation.Lying : Named<PanelOrientation>("lies"),
+            Peek("material") is null ? document.Standards.Board : Material("material"),
+            Anchor("x") ?? new AxisAnchor(null, AnchorPoint.Center, AnchorPoint.Center, 0m),
+            Anchor("y") ?? AxisAnchor.Body(0m),
+            Anchor("z") ?? new AxisAnchor(bottom.Id, AnchorPoint.High, AnchorPoint.Low, 0m));
+        return Do(new SetFreePanel(panel));
+    }
+
+    /// <summary>Changes only what is given.</summary>
+    private CabinetError? SetPanel()
+    {
+        var panel = Panel();
+        panel = panel with
+        {
+            Length = Peek("length") is null ? panel.Length : Number("length"),
+            Width = Peek("width") is null ? panel.Width : Number("width"),
+            Orientation = Peek("lies") is null ? panel.Orientation : Named<PanelOrientation>("lies"),
+            Material = Peek("material") is null ? panel.Material : Material("material"),
+            X = Anchor("x") ?? panel.X,
+            Y = Anchor("y") ?? panel.Y,
+            Z = Anchor("z") ?? panel.Z,
+        };
+        return Do(new SetFreePanel(panel));
+    }
+
+    private FreePanel Panel()
+    {
+        var part = Part();
+        return document.Parameters.FreePanels.FirstOrDefault(x => x.Id == part.Id)
+            ?? throw new ToolException("badValue", $"{ProjectView.RefOf(part)} is not a free panel. Free panels are panel:1, panel:2 and so on.");
+    }
+
+    /// <summary>{"to": part or missing for the body, "at": low|center|high, "own": low|center|high, "offset": mm}.</summary>
+    private AxisAnchor? Anchor(string field)
+    {
+        if (Peek(field) is null) return null;
+        var value = Get(field);
+        if (value.ValueKind != JsonValueKind.Object)
+            throw new ToolException("badValue", $"The field \"{field}\" must be an object such as {{\"to\": \"bottom\", \"at\": \"high\", \"own\": \"low\", \"offset\": 0}}.");
+
+        PartId? to = null;
+        var (at, own, offset) = (AnchorPoint.Low, AnchorPoint.Low, 0m);
+        foreach (var property in value.EnumerateObject())
+        {
+            switch (property.Name, property.Value.ValueKind)
+            {
+                case ("to", JsonValueKind.Null):
+                    break;
+                case ("to", JsonValueKind.String):
+                    var reference = property.Value.GetString()!;
+                    to = ProjectView.FindPart(document, reference) ?? throw new ToolException("partNotFound",
+                        $"There is no part \"{reference}\" to attach the panel to. Leave out \"to\" for the body.");
+                    break;
+                case ("at", JsonValueKind.String):
+                    at = Named<AnchorPoint>(property.Value.GetString()!, $"{field}.at");
+                    break;
+                case ("own", JsonValueKind.String):
+                    own = Named<AnchorPoint>(property.Value.GetString()!, $"{field}.own");
+                    break;
+                case ("offset", JsonValueKind.Number) when property.Value.TryGetDecimal(out var number) && Math.Abs(number) <= 1_000_000m:
+                    offset = number;
+                    break;
+                default:
+                    throw new ToolException("badValue",
+                        $"\"{field}\" can have \"to\" (a part), \"at\" and \"own\" (low, center or high) and \"offset\" (a number), not \"{property.Name}\" like this.");
+            }
+        }
+
+        return new AxisAnchor(to, at, own, offset);
+    }
+
+    private T Named<T>(string field) where T : struct, Enum => Named<T>(Text(field), field);
+
+    private static T Named<T>(string text, string field) where T : struct, Enum
+    {
+        foreach (var value in Enum.GetValues<T>())
+            if (Camel(value.ToString()) == text) return value;
+        throw new ToolException("badValue",
+            $"\"{field}\" must be one of: " + string.Join(", ", Enum.GetValues<T>().Select(v => Camel(v.ToString()))) + ".");
     }
 
     private CabinetError? Do(ICabinetCommand command)

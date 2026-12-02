@@ -45,6 +45,13 @@ public enum CabinetError
     DrawersNeedSpace,
     DrawersDoNotFit,
     DrawerHeights,
+
+    /// <summary>A free panel has no size, or too many panels.</summary>
+    PanelInvalid,
+
+    /// <summary>A part that a free panel is attached to would not exist.</summary>
+    PanelPartMissing,
+    PanelNotFound,
 }
 
 public static class CabinetValidator
@@ -53,6 +60,10 @@ public static class CabinetValidator
     public static CabinetError? Validate(CabinetParameters p, WorkshopStandards s)
     {
         if (p.Doors.Any(d => d.Count < 0)) return CabinetError.InvalidCount;
+        if (p.FreePanels.Count > Panels.FreePanel.MaxCount
+            || p.FreePanels.Select(x => x.Id).Distinct().Count() != p.FreePanels.Count) return CabinetError.PanelInvalid;
+        foreach (var panel in p.FreePanels)
+            if (Panels.FreePanels.Check(panel, s) is { } panelError) return panelError;
         if (p.Width > s.MaxDimension || p.Height > s.MaxDimension || p.Depth > s.MaxDimension)
             return CabinetError.TooLarge;
         if (p.Width % s.SizeStep != 0 || p.Height % s.SizeStep != 0 || p.Depth % s.SizeStep != 0)

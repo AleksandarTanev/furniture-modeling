@@ -115,7 +115,11 @@
                        Foreground="#1F5FA8" TextWrapping="Wrap" Margin="0,6,0,0" />
             <TextBlock DockPanel.Dock="Bottom" AutomationProperties.AutomationId="Error" Text="{Binding ErrorMessage}"
                        Foreground="#B00020" TextWrapping="Wrap" Margin="0,8,0,0" />
-            <TextBlock DockPanel.Dock="Top" Text="{r:Loc TreeHeading}" FontWeight="SemiBold" Margin="0,14,0,6" />
+            <DockPanel DockPanel.Dock="Top" Margin="0,14,0,6">
+                <Button DockPanel.Dock="Right" AutomationProperties.AutomationId="AddPanel" Content="{r:Loc PanelAdd}"
+                        Command="{Binding AddPanelCommand}" Focusable="False" Padding="8,1" />
+                <TextBlock Text="{r:Loc TreeHeading}" FontWeight="SemiBold" VerticalAlignment="Center" />
+            </DockPanel>
             <views:PartTree />
         </DockPanel>
 
@@ -288,6 +292,40 @@
                     </StackPanel>
                 </StackPanel>
                 <StackPanel Visibility="{Binding IsPartSelected, Converter={StaticResource Visible}}">
+                    <StackPanel Visibility="{Binding IsPanelSelected, Converter={StaticResource Visible}}" Margin="0,0,0,10">
+                        <UniformGrid Columns="2">
+                            <StackPanel Margin="0,0,6,0">
+                                <TextBlock Text="{r:Loc PanelLength}" />
+                                <TextBox AutomationProperties.AutomationId="PanelLength" DataContext="{Binding PanelLength}"
+                                         Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel>
+                                <TextBlock Text="{r:Loc PanelWidth}" />
+                                <TextBox AutomationProperties.AutomationId="PanelWidth" DataContext="{Binding PanelWidth}"
+                                         Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                        </UniformGrid>
+                        <TextBlock Text="{r:Loc PanelOrientationLabel}" Margin="0,8,0,2" />
+                        <views:ChoiceBox AutomationProperties.AutomationId="PanelOrientation" ItemsSource="{Binding OrientationOptions}"
+                                         Choice="{Binding PanelOrientation}" Target="{Binding SelectedPartId}" DisplayMemberPath="Name" />
+                        <TextBlock Text="{r:Loc PanelPosition}" TextWrapping="Wrap" Foreground="#666666" Margin="0,8,0,4" />
+                        <ItemsControl ItemsSource="{Binding PanelAnchors}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="0,0,0,6">
+                                        <TextBlock Text="{Binding Label}" FontWeight="SemiBold" />
+                                        <DockPanel>
+                                            <TextBox DockPanel.Dock="Right" Width="70" AutomationProperties.AutomationId="{Binding Label}"
+                                                     DataContext="{Binding Offset}" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
+                                            <TextBlock Text="{Binding Description}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                        </DockPanel>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Button AutomationProperties.AutomationId="RemovePanel" Content="{r:Loc PanelRemove}"
+                                Command="{Binding RemovePanelCommand}" Focusable="False" Padding="8,4" HorizontalAlignment="Left" />
+                    </StackPanel>
                     <TextBlock Text="{r:Loc PartNameLabel}" />
                     <TextBox AutomationProperties.AutomationId="PartName" DataContext="{Binding PartName}"
                              Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
