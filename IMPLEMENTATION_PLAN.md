@@ -2,7 +2,7 @@
 
 This file records the order of work and its progress. What to build, and why, is in the design document, `FurnitureProgram_Design.md`. Section numbers below refer to that document.
 
-**Current step: 3.4 (not started; real samples of joint, hinge and slide are still open, before stop point C)**
+**Current step: 3.4 (built, waiting for the user to try it; real samples of joint, hinge and slide are still open, before stop point C)**
 
 ## Approach
 
@@ -170,7 +170,7 @@ P2 and P3 features are planned after version 1.0, according to what the workshop
 | 2.3 | Back panel rules, shelf pin and leg types | Open |
 | 2.4 | Hinge datasheets | Open |
 | 2.5 | Drawer slide datasheets | Open |
-| 3.4 | Label size and printer type | Open |
+| 3.4 | Label size and printer type | A4 sheets of sticky labels in a normal printer (2026-12-02); the exact sheet is chosen when printing |
 | 4.1 | Sheet sizes, saw kerf, edge trim | Open |
 | 4.3 | CNC or cutting service, and its file format | Open |
 | 1.10 | Which AI program will be used (Claude or another), and whether a prompt box inside the app is wanted | Open |
@@ -308,3 +308,6 @@ P2 and P3 features are planned after version 1.0, according to what the workshop
 | 2026-12-02 | Clear heights are given for each column between sides and dividers, from board to board. No exploded view or assembly steps (P2, P3) |
 | 2026-12-02 | The menu is now File > Drawings...; furn drawings has --only cabinet or parts |
 | 2026-12-02 | Step 3.3 accepted by the user |
+| 2026-12-02 | Labels on A4 sheets, the user's choice. Five common sheets are built in (default 3 × 8 of 70 × 37 mm) and chosen when printing; nothing is stored in the project or the library |
+| 2026-12-02 | One label for each part, with the number of its part drawing, name, finished size with thickness, cut size, material, project, short ID and "n of m", and a diagram of banded edges and grain |
+| 2026-12-02 | Labels can start at any label of the first sheet, and can be printed with outlines to test on plain paper |

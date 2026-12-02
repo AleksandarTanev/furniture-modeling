@@ -67,6 +67,23 @@ public sealed partial class MainViewModel
         }
     }
 
+    /// <summary>Labels of the cabinet as it is now.</summary>
+    [RelayCommand]
+    private void ShowLabels()
+    {
+        CommitEdits();
+        try
+        {
+            _dialogs.ShowLabels(new LabelsViewModel(
+                CabinetDrawing.From(_document.Parts, _document.Parameters, _document.Standards), ProjectName, SelectedPartId,
+                _dialogs, Fonts()));
+        }
+        catch (Exception e) when (e is IOException or InvalidDataException)
+        {
+            _dialogs.ShowError(string.Format(Text.Get("DrawingsFontMissing"), e.Message));
+        }
+    }
+
     /// <summary>The fonts of drawings. Tests can give others.</summary>
     internal Func<Furniture.Output.Pdf.DrawingFonts> Fonts { get; set; } = () => Furniture.Output.Pdf.DrawingFonts.Windows;
 

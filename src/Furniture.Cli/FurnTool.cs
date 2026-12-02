@@ -57,6 +57,8 @@ public sealed class FurnTool(TextWriter output, TextReader input, ILibraryStore 
                     return ExportXlsx(file, target);
                 case ["drawings", var file, var target, .. var options] when DrawingOptions(options) is { } o:
                     return Drawings(file, target, o.Paper, o.Content);
+                case ["labels", var file, var target, .. var options] when LabelOptions(options) is { } l:
+                    return Labels(file, target, l.Format, l.Start, l.Outlines);
                 default:
                     return Fail(2, "usage", "Wrong usage. Run \"furn help\".", null);
             }
@@ -173,6 +175,57 @@ public sealed class FurnTool(TextWriter output, TextReader input, ILibraryStore 
         }
 
         return (paper, content);
+    }
+
+    /// <summary>--sheet id, --start n and --outlines, each at most once, or null.</summary>
+    private static (LabelFormat Format, int Start, bool Outlines)? LabelOptions(string[] options)
+    {
+        var (format, start, outlines) = (LabelFormat.All[0], 1, false);
+        var seen = new HashSet<string>();
+        for (var i = 0; i < options.Length; i++)
+        {
+            if (!seen.Add(options[i])) return null;
+            switch (options[i])
+            {
+                case "--outlines":
+                    outlines = true;
+                    break;
+                case "--sheet" when i + 1 < options.Length && LabelFormat.All.FirstOrDefault(f => f.Id == options[i + 1]) is { } f:
+                    format = f;
+                    i++;
+                    break;
+                case "--start" when i + 1 < options.Length
+                    && int.TryParse(options[i + 1], NumberStyles.None, CultureInfo.InvariantCulture, out var n):
+                    start = n;
+                    i++;
+                    break;
+                default:
+                    return null;
+            }
+        }
+
+        return (format, start, outlines);
+    }
+
+    private int Labels(string file, string target, LabelFormat format, int start, bool outlines)
+    {
+        if (!target.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase))
+            throw new ToolException("badName", "The PDF file must end with .pdf.");
+        if (start < 1 || start > format.PerSheet)
+            throw new ToolException("badStart", $"--start must be from 1 to {format.PerSheet} for this sheet.");
+        if (File.Exists(target)) throw new ToolException("fileExists", "This file already exists. Choose another name.");
+
+        var document = Load(file).ToDocument();
+        var fonts = DrawingFonts.Windows;
+        var labels = LabelSheets.Labels(PartDrawings.From(document.Parts, document.Standards));
+        var pages = LabelSheets.Layout(labels, format, start, outlines, Path.GetFileNameWithoutExtension(file),
+            DrawingWords.English, fonts);
+        using (var stream = File.Create(target))
+            PdfWriter.Write(stream, pages, fonts, Path.GetFileNameWithoutExtension(file), DateTimeOffset.Now);
+        return Write(new JsonObject
+        {
+            ["ok"] = true, ["file"] = Path.GetFullPath(target), ["labels"] = labels.Count, ["sheets"] = pages.Count,
+        });
     }
 
     private int Drawings(string file, string target, PaperSize paper, DrawingContent content)

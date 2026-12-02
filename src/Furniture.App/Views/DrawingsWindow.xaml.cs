@@ -1,10 +1,7 @@
 using System.ComponentModel;
-using System.Printing;
 using System.Windows;
-using System.Windows.Controls;
 using System.Windows.Input;
 using Furniture.App.ViewModels;
-using Furniture.Output.Drawings;
 
 namespace Furniture.App.Views;
 
@@ -33,13 +30,5 @@ public partial class DrawingsWindow : Window
 
     private void OnPrint(object sender, RoutedEventArgs e) => Print();
 
-    private void Print()
-    {
-        var dialog = new PrintDialog();
-        dialog.PrintTicket.PageOrientation = PageOrientation.Landscape;
-        dialog.PrintTicket.PageMediaSize = new PageMediaSize(
-            _viewModel.Paper.Size == PaperSize.A3 ? PageMediaSizeName.ISOA3 : PageMediaSizeName.ISOA4);
-        if (dialog.ShowDialog() != true) return;
-        dialog.PrintDocument(DrawingPageElement.Document(_viewModel.Pages).DocumentPaginator, _viewModel.Title);
-    }
+    private void Print() => DrawingPageElement.Print(_viewModel.Pages, _viewModel.Title);
 }

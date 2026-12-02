@@ -41,6 +41,20 @@ public sealed class DrawingPageElement : FrameworkElement
         return document;
     }
 
+    /// <summary>Asks for a printer and prints, on paper of the size and orientation of the first page.</summary>
+    public static void Print(IReadOnlyList<DrawingPage> pages, string title)
+    {
+        if (pages.Count == 0) return;
+        var (w, h) = (pages[0].Width, pages[0].Height);
+        var dialog = new System.Windows.Controls.PrintDialog();
+        dialog.PrintTicket.PageOrientation = w > h
+            ? System.Printing.PageOrientation.Landscape : System.Printing.PageOrientation.Portrait;
+        dialog.PrintTicket.PageMediaSize = new System.Printing.PageMediaSize(Math.Max(w, h) > 300m
+            ? System.Printing.PageMediaSizeName.ISOA3 : System.Printing.PageMediaSizeName.ISOA4);
+        if (dialog.ShowDialog() != true) return;
+        dialog.PrintDocument(Document(pages).DocumentPaginator, title);
+    }
+
     public static double Dip(decimal millimeters) => (double)millimeters * DipPerMillimeter;
 
     protected override void OnRender(DrawingContext dc)

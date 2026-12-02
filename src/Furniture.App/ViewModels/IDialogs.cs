@@ -40,4 +40,7 @@ public interface IDialogs
 
     /// <summary>Shows the part drawings in a window of their own.</summary>
     void ShowDrawings(DrawingsViewModel drawings);
+
+    /// <summary>Shows the labels in a window of their own.</summary>
+    void ShowLabels(LabelsViewModel labels);
 }

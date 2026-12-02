@@ -72,6 +72,8 @@ public sealed class Dialogs(Window owner) : IDialogs
 
     public void ShowDrawings(DrawingsViewModel drawings) => new DrawingsWindow(drawings) { Owner = owner }.Show();
 
+    public void ShowLabels(LabelsViewModel labels) => new LabelsWindow(labels) { Owner = owner }.Show();
+
     public void ShowError(string message) =>
         MessageBox.Show(owner, message, Text.Get("AppTitle"), MessageBoxButton.OK, MessageBoxImage.Error);
 

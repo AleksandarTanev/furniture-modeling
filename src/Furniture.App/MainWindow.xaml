@@ -34,6 +34,7 @@
             <MenuItem Header="{r:Loc MenuExportExcel}" AutomationProperties.AutomationId="ExportExcel" Command="{Binding ExportExcelCommand}" />
             <MenuItem Header="{r:Loc MenuExportCsv}" AutomationProperties.AutomationId="ExportCsv" Command="{Binding ExportCsvCommand}" />
             <MenuItem Header="{r:Loc MenuDrawings}" AutomationProperties.AutomationId="Drawings" Command="{Binding ShowDrawingsCommand}" />
+            <MenuItem Header="{r:Loc MenuLabels}" AutomationProperties.AutomationId="Labels" Command="{Binding ShowLabelsCommand}" />
             <Separator />
             <MenuItem Header="{r:Loc MenuExit}" Click="OnExit" InputGestureText="Alt+F4" />
         </MenuItem>

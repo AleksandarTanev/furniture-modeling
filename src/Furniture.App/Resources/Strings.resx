@@ -500,4 +500,14 @@ Cancel: ask again at the next start.</value></data>
   <data name="DrawingsAll"><value>All drawings</value></data>
   <data name="DrawingsCabinet"><value>Overall and assembly</value></data>
   <data name="DrawingsParts"><value>Part drawings</value></data>
+  <data name="MenuLabels"><value>Labels...</value></data>
+  <data name="LabelsTitle"><value>Labels</value></data>
+  <data name="LabelsFormat"><value>Sheet</value></data>
+  <data name="LabelsStart"><value>Start at label</value></data>
+  <data name="LabelsOutlines"><value>Outlines (to test on plain paper)</value></data>
+  <data name="LabelsCount"><value>{0} labels on {1} sheets</value></data>
+  <data name="LabelsStartInvalid"><value>Enter a label from 1 to {0}.</value></data>
+  <data name="LabelCut"><value>Cut {0} × {1}</value></data>
+  <data name="LabelOf"><value>{0} of {1}</value></data>
+  <data name="LabelFormat"><value>{0} × {1} labels of {2} × {3} mm</value></data>
 </root>

@@ -70,6 +70,9 @@ public sealed record DrawingWords(
         ["DrawingColumnQuantity"] = "Qty",
         ["DrawingColumnSize"] = "Size",
         ["DrawingColumnMaterial"] = "Material",
+        ["LabelCut"] = "Cut {0} × {1}",
+        ["LabelOf"] = "{0} of {1}",
+        ["LabelFormat"] = "{0} × {1} labels of {2} × {3} mm",
     };
 
     /// <summary>The names of fittings, in English.</summary>

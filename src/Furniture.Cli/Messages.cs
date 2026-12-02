@@ -123,6 +123,11 @@ public static class Messages
                                                       grain, bands, every hole and groove). Parts of one row of the part
                                                       list that are drilled differently get a drawing each (3a, 3b).
                                                       --only writes one kind. An existing file is never replaced.
+          furn labels <file.furn> <out.pdf> [--sheet 70x37|70x42.3|105x37|63.5x38.1|99.1x38.1] [--start n]
+                      [--outlines]                    Writes a label for every part on A4 sheets of sticky labels
+                                                      (default 70x37, 3 x 8): its number as on the drawings, name, sizes,
+                                                      material, bands and grain. --start skips used labels of the first
+                                                      sheet. --outlines draws the labels, to test on plain paper.
 
         RESULT
           JSON on standard output, except help and CSV. {"ok": true, ...} and exit code 0, or

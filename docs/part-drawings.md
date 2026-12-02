@@ -69,6 +69,6 @@ A table that does not fit continues on the next page, marked **(continued)**.
 - Tall parts on A4 come out small (a 2200 mm side at 1:20). Use A3 for them.
 - The views are not turned to fill the page: up is always up in the cabinet.
 - The grain arrow may lie over a hole in the middle of a part.
-- Labels come with step 3.4.
+- [Labels](labels.md) carry the same part numbers.
 
 By prompt: `furn drawings <file.furn> <out.pdf> [--paper a4|a3] [--only parts]`, see [Designing by prompt](furn-guide.md).

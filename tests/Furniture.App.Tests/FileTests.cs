@@ -43,6 +43,10 @@ public sealed class FakeDialogs : IDialogs
 
     public void ShowDrawings(DrawingsViewModel drawings) => Drawings = drawings;
 
+    public LabelsViewModel? Labels { get; private set; }
+
+    public void ShowLabels(LabelsViewModel labels) => Labels = labels;
+
     public string? PickSave(string suggestedName) => Path;
 
     public bool Overwrite { get; set; }

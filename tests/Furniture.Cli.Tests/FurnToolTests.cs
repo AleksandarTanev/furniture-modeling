@@ -591,6 +591,21 @@ public sealed class FurnToolTests : IDisposable
     }
 
     [Fact]
+    public void Labels_are_written_as_pdf()
+    {
+        New();
+        var target = Path.Combine(_folder, "labels.pdf");
+        var result = Ok("", "labels", FilePath, target);
+        Assert.Equal((8, 1), ((int)result["labels"]!, (int)result["sheets"]!));
+        Assert.Contains("/MediaBox [0 0 595.276 841.89]", File.ReadAllText(target, System.Text.Encoding.Latin1));
+        Assert.Equal(2, (int)Ok("", "labels", FilePath, Path.Combine(_folder, "b.pdf"), "--start", "20", "--outlines")["sheets"]!);
+        Assert.Equal(1, (int)Ok("", "labels", FilePath, Path.Combine(_folder, "c.pdf"), "--sheet", "105x37")["sheets"]!);
+        Assert.Equal("badStart", (string)Fails("", "labels", FilePath, Path.Combine(_folder, "d.pdf"), "--start", "25")["code"]!);
+        Assert.Equal(2, Run("", "labels", FilePath, Path.Combine(_folder, "e.pdf"), "--sheet", "a4").Code);
+        Assert.Equal("fileExists", (string)Fails("", "labels", FilePath, target)["code"]!);
+    }
+
+    [Fact]
     public void Totals_are_shown()
     {
         New();
