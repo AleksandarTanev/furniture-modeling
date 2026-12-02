@@ -107,8 +107,6 @@ A command that is added in a later step (drilling, joints, doors, drawers, room)
   Done when the drilling matches the hinge datasheet.
 - [x] **2.5 Drawers and slides.**
   Done when sizes and drilling match the slide datasheet.
-- [ ] **2.5a Models of manufacturers:** exact 3D models instead of the simple shapes. Source and file format of the models are still to be decided.
-  Done when a fitting of the library is drawn with its model, at the right place.
 - [x] **2.6 Templates and warnings:** overlapping parts, oversized parts, conflicting holes.
   Done when a wardrobe with drawers can be designed and deliberate errors are reported.
 
@@ -142,6 +140,11 @@ A command that is added in a later step (drilling, joints, doors, drawers, room)
   Done when the machine or service accepts the file.
 
 The program can be used for production from here.
+
+### Moved here from phase 2
+
+- [ ] **2.5a Models of manufacturers:** exact 3D models instead of the simple shapes. Source and file format of the models are still to be decided.
+  Done when a fitting of the library is drawn with its model, at the right place.
 
 ## Phase 5: Room
 
@@ -288,3 +291,4 @@ P2 and P3 features are planned after version 1.0, according to what the workshop
 | 2026-12-02 | Cut list totals: area of the cut sizes per material, finished edge length per band with an extra per edge (standard, example 0). No prices |
 | 2026-12-02 | The CSV of the tool changed: columns in the order of the cut list, and totals and hardware after the parts |
 | 2026-12-02 | Project file format 11 (extra per edge), library schema 7 |
+| 2026-12-02 | Step 2.5a moved after phase 4 by the user: models of manufacturers only change the look, and production does not depend on them. Proposal for later: STL or OBJ per fitting in the library, never in the repository; STEP only if a manufacturer offers nothing else |
