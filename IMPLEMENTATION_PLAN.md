@@ -2,7 +2,7 @@
 
 This file records the order of work and its progress. What to build, and why, is in the design document, `FurnitureProgram_Design.md`. Section numbers below refer to that document.
 
-**Current step: 2.5a (built, waiting for the user to try it). Then 4.3 only if a CNC or cutting service is used. Stop point C is still open: build a real cabinet using only the output; drill the samples of joint, hinge and slide first**
+**Current step: 4.3 (not started; only if a CNC or cutting service is used), else 5.1. Stop point C is still open: build a real cabinet using only the output; drill the samples of joint, hinge and slide first**
 
 ## Approach
 
@@ -143,7 +143,7 @@ The program can be used for production from here.
 
 ### Moved here from phase 2
 
-- [ ] **2.5a Models of manufacturers:** exact 3D models instead of the simple shapes. Source and file format of the models are still to be decided.
+- [x] **2.5a Models of manufacturers:** exact 3D models instead of the simple shapes. Source and file format of the models are still to be decided.
   Done when a fitting of the library is drawn with its model, at the right place.
 
 ## Phase 5: Room
@@ -342,3 +342,4 @@ P2 and P3 features are planned after version 1.0, according to what the workshop
 | 2026-12-02 | Models are kept in the library only (schema 9, table models), at most one for each kind of fitting. Not in projects, because they only change the look, and not in the library export, because of their size |
 | 2026-12-02 | Library > Fitting models... is a window beside the cabinet: Apply saves to the library and shows the models at once. The view draws a model once for each frame on the graphics card (instancing); a model that cannot be read keeps the simple shape |
 | 2026-12-02 | Limits: 32 MB and 200 000 triangles for each model |
+| 2026-12-02 | Step 2.5a accepted by the user |
