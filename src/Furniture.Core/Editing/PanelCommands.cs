@@ -29,3 +29,34 @@ public sealed record RemoveFreePanel(PartId Panel) : ICabinetCommand
             ? current with { FreePanels = new(current.FreePanels.Where(x => x.Id != Panel)) }
             : throw new CabinetCommandException(CabinetError.PanelNotFound);
 }
+
+/// <summary>Copies a panel and its group count times, each distance further along the axis.</summary>
+public sealed record CopyFreePanels(PartId Panel, Axis Axis, decimal Distance, int Count) : ICabinetCommand
+{
+    public CabinetParameters Apply(CabinetParameters current, WorkshopStandards standards) =>
+        PanelGroups.Copy(current, Panel, Axis, Distance, Count);
+}
+
+/// <summary>A mirror image of a panel and its group, left to right.</summary>
+/// <param name="Parts">The parts of the cabinet now.</param>
+public sealed record MirrorFreePanels(PartId Panel, IReadOnlyList<Part> Parts) : ICabinetCommand
+{
+    public CabinetParameters Apply(CabinetParameters current, WorkshopStandards standards) =>
+        PanelGroups.Mirror(current, Panel, Parts);
+}
+
+/// <summary>Attaches a panel to the lead of a group, where it is, so that it moves with it.</summary>
+/// <param name="Parts">The parts of the cabinet now.</param>
+public sealed record JoinPanelGroup(PartId Panel, PartId Leader, IReadOnlyList<Part> Parts) : ICabinetCommand
+{
+    public CabinetParameters Apply(CabinetParameters current, WorkshopStandards standards) =>
+        PanelGroups.Join(current, Panel, Leader, Parts);
+}
+
+/// <summary>Attaches a panel to the body, where it is, so that it no longer moves with anything.</summary>
+/// <param name="Parts">The parts of the cabinet now.</param>
+public sealed record LeavePanelGroup(PartId Panel, IReadOnlyList<Part> Parts) : ICabinetCommand
+{
+    public CabinetParameters Apply(CabinetParameters current, WorkshopStandards standards) =>
+        PanelGroups.Leave(current, Panel, Parts);
+}

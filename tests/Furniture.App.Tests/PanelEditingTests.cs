@@ -165,4 +165,57 @@ public class PanelEditingTests
         var moved = vm.Parts.Single(p => p.Kind == PartKind.Panel);
         Assert.Equal((200m, 0m, 369m), (moved.Bounds.Min.X, moved.Bounds.Min.Y, moved.Bounds.Min.Z));
     });
+
+    [Fact]
+    public void Copies_are_made_next_to_the_panel_and_in_the_chosen_direction()
+    {
+        _vm.AddPanelCommand.Execute(null);
+        Assert.Equal(("1", "400", "Left–right"), (_vm.CopyCount, _vm.CopyDistance, _vm.CopyAxis.Name));
+
+        // Two copies side by side: 600 and 1000 (outside the body, which is only a warning).
+        _vm.CopyCount = "2";
+        _vm.CopyPanelCommand.Execute(null);
+        Assert.Equal([200m, 600m, 1000m], _vm.Parts.Where(p => p.Kind == PartKind.Panel).Select(p => p.Bounds.Min.X));
+        Assert.Equal("2 panels added.", _vm.Notice);
+
+        // Upward, the distance becomes the thickness: 18.
+        _vm.CopyAxis = _vm.CopyAxes.Single(a => a.Value == Axis.Z);
+        Assert.Equal("18", _vm.CopyDistance);
+        _vm.CopyDistance = "100";
+        _vm.CopyCount = "1";
+        _vm.CopyPanelCommand.Execute(null);
+        Assert.Contains(_vm.Parts, p => p.Kind == PartKind.Panel && p.Bounds.Min.Z == 118m);
+
+        _vm.UndoCommand.Execute(null);
+        Assert.Equal(3, _vm.Parts.Count(p => p.Kind == PartKind.Panel));
+
+        _vm.CopyCount = "0";
+        _vm.CopyPanelCommand.Execute(null);
+        Assert.Equal("Enter how many copies: 1 or more.", _vm.ErrorMessage);
+    }
+
+    [Fact]
+    public void A_panel_joins_a_group_and_is_mirrored_with_it()
+    {
+        _vm.AddPanelCommand.Execute(null);
+        var lead = Panel.Id;
+        _vm.AddPanelCommand.Execute(null);
+        var second = _vm.Parts.Single(p => p.Kind == PartKind.Panel && p.Id != lead).Id;
+        Visit(_vm.PanelAnchors[2].Offset, "50");
+
+        _vm.PanelLead = _vm.LeadOptions.Single(o => o.Panel == lead);
+        Assert.Equal(lead, _vm.PanelLead!.Panel);
+        _vm.SelectPart(lead);
+        Assert.Equal("Moves with it, and is copied with it: Panel 2", _vm.GroupText);
+        Assert.DoesNotContain(_vm.LeadOptions, o => o.Panel == second);
+
+        _vm.MirrorPanelCommand.Execute(null);
+        Assert.Equal(4, _vm.Parts.Count(p => p.Kind == PartKind.Panel));
+        Assert.Equal("2 panels added as a mirror image.", _vm.Notice);
+
+        _vm.SelectPart(second);
+        _vm.PanelLead = _vm.LeadOptions[0];
+        Assert.Null(_vm.PanelLead!.Panel);
+        Assert.Equal(68m, _vm.Parts.Single(p => p.Id == second).Bounds.Min.Z); // 18 + 50, where it was
+    }
 }

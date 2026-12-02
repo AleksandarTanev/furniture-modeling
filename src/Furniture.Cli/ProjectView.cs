@@ -172,6 +172,9 @@ public static class ProjectView
         {
             ["ref"] = RefOf(part), ["id"] = panel.Id.Value.ToString(), ["length"] = N(panel.Length), ["width"] = N(panel.Width),
             ["lies"] = CommandReader.Camel(panel.Orientation.ToString()), ["material"] = panel.Material.Name,
+            ["movesWith"] = panel.X.Part is { } lead && panel.Y.Part == lead && panel.Z.Part == lead
+                && document.Parameters.FreePanels.Any(x => x.Id == lead)
+                ? RefOf(document.Parts.First(x => x.Id == lead)) : null,
             ["x"] = Anchor(panel.X), ["y"] = Anchor(panel.Y), ["z"] = Anchor(panel.Z),
             ["from"] = new JsonObject { ["x"] = N(part.Bounds.Min.X), ["y"] = N(part.Bounds.Min.Y), ["z"] = N(part.Bounds.Min.Z) },
             ["to"] = new JsonObject { ["x"] = N(part.Bounds.Max.X), ["y"] = N(part.Bounds.Max.Y), ["z"] = N(part.Bounds.Max.Z) },

@@ -141,10 +141,11 @@ public class FreePanelTests
         var panel = Add(Panel());
 
         // 17 is 1 from 18: the inside of the left side, and the left end of the bottom. At height 50 the panel
-        // touches the side, so it is attached to the side. 50 is far from everything: 50 from the body.
+        // touches the side, so it is attached to the side. 50 is far from everything: it stays on the bottom (18),
+        // 32 above it.
         var snapped = Snap(panel, new Point3(17m, 0m, 50m), 5m, Axis.X, Axis.Z);
         Assert.Equal(new AxisAnchor(Of(PartRole.LeftSide).Id, AnchorPoint.High, AnchorPoint.Low, 0m), snapped.X);
-        Assert.Equal(AxisAnchor.Body(50m), snapped.Z);
+        Assert.Equal(new AxisAnchor(Of(PartRole.Bottom).Id, AnchorPoint.High, AnchorPoint.Low, 32m), snapped.Z);
         Assert.Equal(panel.Y, snapped.Y);
 
         Assert.Null(_document.Execute(new SetFreePanel(snapped)));
@@ -173,10 +174,16 @@ public class FreePanelTests
     }
 
     [Fact]
-    public void Without_a_face_nearby_a_position_is_rounded_to_whole_millimeters()
+    public void Without_a_face_nearby_a_panel_stays_attached_to_what_it_was()
     {
+        // Its middle is attached to the middle of the body (400). At 123.4 its middle is at 323.4: 76.6 to the left,
+        // rounded to 77, so it begins at 123.
         var panel = Add(Panel());
-        Assert.Equal(AxisAnchor.Body(123m), Snap(panel, new Point3(123.4m, 0m, 0m), 1m, Axis.X).X);
+        Assert.Equal(new AxisAnchor(null, AnchorPoint.Center, AnchorPoint.Center, -77m), Snap(panel, new Point3(123.4m, 0m, 0m), 1m, Axis.X).X);
+
+        // On the bottom (18), 30 higher: still attached to the bottom.
+        Assert.Equal(new AxisAnchor(Of(PartRole.Bottom).Id, AnchorPoint.High, AnchorPoint.Low, 30m),
+            Snap(panel, new Point3(200m, 0m, 48.2m), 1m, Axis.Z).Z);
     }
 
     [Fact]

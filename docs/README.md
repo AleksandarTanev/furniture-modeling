@@ -12,7 +12,7 @@ For the people in the workshop who use the program. All sizes are in millimeters
 | [Back, shelf pins and base](back-pins-base.md) | Where the back is, holes for shelf pins, legs and plinth, hardware | 2.3 |
 | [Holes and fittings in 3D](marks.md) | Colors, shapes of fittings, edge bands, grain, finding a hole | 2.3a |
 | [View](view.md) | Views, dimensions, measuring, hiding, transparent display | 1.6c |
-| [Free panels](free-panels.md) | Panels of any size, placed by dragging and snapping, attached to other parts | 1.6a |
+| [Free panels](free-panels.md) | Panels of any size, placed by dragging and snapping, attached to other parts; copies, mirror images, groups | 1.6a, 1.6b |
 | [Doors and hinges](doors.md) | Doors of the whole front or of one section, overlay and inset, hinges | 2.4 |
 | [Drawers and slides](drawers.md) | Fronts, boxes, inner drawers, slides | 2.5 |
 | [Templates and warnings](templates-and-warnings.md) | New from template, warnings about overlaps, sheet size and holes | 2.6 |

@@ -538,4 +538,14 @@ Cancel: ask again at the next start.</value></data>
   <data name="PointZLow"><value>Bottom</value></data>
   <data name="PointZCenter"><value>Middle</value></data>
   <data name="PointZHigh"><value>Top</value></data>
+  <data name="PanelCopies"><value>Copies</value></data>
+  <data name="PanelEvery"><value>copies, every</value></data>
+  <data name="PanelCopy"><value>Copy</value></data>
+  <data name="PanelCopied"><value>{0} panels added.</value></data>
+  <data name="PanelMirror"><value>Mirror left–right</value></data>
+  <data name="PanelMirrored"><value>{0} panels added as a mirror image.</value></data>
+  <data name="PanelLeadLabel"><value>Moves with</value></data>
+  <data name="PanelLeadNone"><value>(nothing: stays where it is)</value></data>
+  <data name="PanelGroup"><value>Moves with it, and is copied with it: {0}</value></data>
+  <data name="PanelCopyCount"><value>Enter how many copies: 1 or more.</value></data>
 </root>

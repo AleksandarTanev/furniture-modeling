@@ -2,7 +2,7 @@
 
 This file records the order of work and its progress. What to build, and why, is in the design document, `FurnitureProgram_Design.md`. Section numbers below refer to that document.
 
-**Current step: 1.6b (not started). Stop point C is still open: build a real cabinet using only the output; drill the samples of joint, hinge and slide first**
+**Current step: 1.6b (built, waiting for the user to try it). Stop point C is still open: build a real cabinet using only the output; drill the samples of joint, hinge and slide first**
 
 ## Approach
 
@@ -319,3 +319,7 @@ P2 and P3 features are planned after version 1.0, according to what the workshop
 | 2026-12-02 | Free panels may overlap other parts (a warning, never refused) and get no joints or fittings. They are parts in the cut list, drawings and labels |
 | 2026-12-02 | Project file format 12 stores free panels. furn has addPanel, setPanel and removePanel, and "panels" in show |
 | 2026-12-02 | Step 1.6a accepted by the user |
+| 2026-12-02 | A group is a panel and the panels attached to it. "Moves with" attaches a panel to the lead on all axes where it is, and moves it with its group to the end of the list. Leaving a group attaches it to the body where it is. No new data, so the file format stays 12 |
+| 2026-12-02 | Copies of a panel and its group get new IDs and are attached like the originals, further along one axis, so they stay exact. Names, materials, bands and holes are copied, with new IDs for the holes |
+| 2026-12-02 | Mirror images only left to right, across the middle of the body. A panel attached to a part is attached to the part at the mirrored place, or else to the body. Holes, grooves and bands are mirrored |
+| 2026-12-02 | A dragged panel that does not snap stays attached to what it was attached to (before: the body), so that a member of a group stays in it |

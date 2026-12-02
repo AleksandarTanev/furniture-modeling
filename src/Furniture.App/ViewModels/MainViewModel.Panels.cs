@@ -10,6 +10,11 @@ namespace Furniture.App.ViewModels;
 
 public sealed record OrientationOption(string Name, PanelOrientation Value);
 
+public sealed record AxisOption(string Name, Axis Value);
+
+/// <summary>A panel to move with, or none.</summary>
+public sealed record LeadOption(string Name, PartId? Panel);
+
 /// <summary>
 /// Where a free panel is along one axis: what it is attached to, and the distance, which can be typed. The rows stay while
 /// the same panel is selected, so that a field is not replaced while it is typed in.
@@ -34,6 +39,85 @@ public sealed partial class MainViewModel
 
     [ObservableProperty]
     private IReadOnlyList<AnchorRow> _panelAnchors = [];
+
+    [ObservableProperty]
+    private string _copyCount = "1";
+
+    [ObservableProperty]
+    private string _copyDistance = "";
+
+    [ObservableProperty]
+    private IReadOnlyList<LeadOption> _leadOptions = [];
+
+    /// <summary>Such as "Moves with it: Panel 2, Panel 3", or empty.</summary>
+    [ObservableProperty]
+    private string _groupText = "";
+
+    private PartId? _shownPanel;
+
+    public IReadOnlyList<AxisOption> CopyAxes { get; } =
+        AllAxes.Select(a => new AxisOption(Text.Get("PanelAxis" + a), a)).ToList();
+
+    /// <summary>The direction of copies. Choosing it sets the distance to the size of the panel that way.</summary>
+    public AxisOption CopyAxis
+    {
+        get => _copyAxis ??= CopyAxes[0];
+        set
+        {
+            if (value is null || !SetProperty(ref _copyAxis, value)) return;
+            if (SelectedPanel is { } panel) CopyDistance = Format(panel.SizeAlong(value.Value));
+        }
+    }
+
+    private AxisOption? _copyAxis;
+
+    /// <summary>The panel this one moves with: the one it is attached to along all axes.</summary>
+    public LeadOption? PanelLead
+    {
+        get => LeadOptions.FirstOrDefault(o => o.Panel == LeadOf(SelectedPanel));
+        set
+        {
+            if (value is null || SelectedPanel is not { } panel || value.Panel == LeadOf(panel)) return;
+            Do(value.Panel is { } lead
+                ? new JoinPanelGroup(panel.Id, lead, _document.Parts)
+                : new LeavePanelGroup(panel.Id, _document.Parts));
+        }
+    }
+
+    private static PartId? LeadOf(FreePanel? panel) =>
+        panel is not null && panel.X.Part is { } id && panel.Y.Part == id && panel.Z.Part == id ? id : null;
+
+    [RelayCommand(CanExecute = nameof(IsPanelSelected))]
+    private void CopyPanel()
+    {
+        if (SelectedPanel is not { } panel) return;
+        if (!int.TryParse(CopyCount, NumberStyles.None, CultureInfo.CurrentCulture, out var count) || count < 1)
+        {
+            ErrorMessage = Text.Get("PanelCopyCount");
+            return;
+        }
+
+        if (!TryParse(CopyDistance, out var distance))
+        {
+            ErrorMessage = Text.Get("ErrorNotANumber");
+            return;
+        }
+
+        var before = _document.Parameters.FreePanels.Count;
+        Do(new CopyFreePanels(panel.Id, CopyAxis.Value, distance, count));
+        var made = _document.Parameters.FreePanels.Count - before;
+        if (made > 0) Notice = string.Format(CultureInfo.CurrentCulture, Text.Get("PanelCopied"), made);
+    }
+
+    [RelayCommand(CanExecute = nameof(IsPanelSelected))]
+    private void MirrorPanel()
+    {
+        if (SelectedPanel is not { } panel) return;
+        var before = _document.Parameters.FreePanels.Count;
+        Do(new MirrorFreePanels(panel.Id, _document.Parts));
+        var made = _document.Parameters.FreePanels.Count - before;
+        if (made > 0) Notice = string.Format(CultureInfo.CurrentCulture, Text.Get("PanelMirrored"), made);
+    }
 
     public FieldViewModel PanelLength { get; private set; } = null!;
 
@@ -133,11 +217,35 @@ public sealed partial class MainViewModel
         OnPropertyChanged(nameof(IsPanelSelected));
         OnPropertyChanged(nameof(PanelOrientation));
         RemovePanelCommand.NotifyCanExecuteChanged();
+        CopyPanelCommand.NotifyCanExecuteChanged();
+        MirrorPanelCommand.NotifyCanExecuteChanged();
         if (SelectedPanel is not { } panel)
         {
-            PanelAnchors = [];
+            (PanelAnchors, LeadOptions, GroupText, _shownPanel) = ([], [], "", null);
             return;
         }
+
+        // A new selection starts with one copy, next to it across the width.
+        if (_shownPanel != panel.Id)
+        {
+            _shownPanel = panel.Id;
+            CopyCount = "1";
+            _copyAxis = CopyAxes[0];
+            OnPropertyChanged(nameof(CopyAxis));
+            CopyDistance = Format(panel.SizeAlong(Axis.X));
+        }
+
+        // A panel cannot move with a panel that moves with it.
+        var panels = _document.Parameters.FreePanels;
+        var group = PanelGroups.GroupOf(panels, panel.Id).Select(p => p.Id).ToHashSet();
+        string Name(PartId id) => NameOf(Parts.First(p => p.Id == id));
+        var leads = panels.Where(p => !group.Contains(p.Id)).Select(p => new LeadOption(Name(p.Id), p.Id))
+            .Prepend(new LeadOption(Text.Get("PanelLeadNone"), null)).ToList();
+        if (!leads.SequenceEqual(LeadOptions)) LeadOptions = leads;
+        OnPropertyChanged(nameof(PanelLead));
+        GroupText = group.Count > 1
+            ? string.Format(CultureInfo.CurrentCulture, Text.Get("PanelGroup"), string.Join(", ", group.Where(id => id != panel.Id).Select(Name)))
+            : "";
 
         if (PanelAnchors.Count == 0)
             PanelAnchors = AllAxes.Select((axis, i) => new AnchorRow(Text.Get("PanelAxis" + axis), PanelOffsets[i])).ToList();

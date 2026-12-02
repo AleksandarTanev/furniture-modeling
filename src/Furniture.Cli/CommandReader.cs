@@ -29,7 +29,7 @@ public sealed class CommandReader(CabinetDocument document, WorkshopStandards li
         "setWidth", "setHeight", "setDepth", "setDoors", "setDoorMount", "setDoorHinges", "setDrawers", "setDrawerFront", "setDrawerHeights", "setShelves", "setDividers", "setSectionSize", "setShelfFixed",
         "removeBoard", "setPartName", "setPartMaterial", "setPartGrain", "setPartBand", "resetPart",
         "addHole", "addGroove", "removeOperation", "setJoint", "setBack", "setPins", "setBase", "setHinges", "setSlides", "setDrawerCorners", "setBoard", "setBackPanel", "setDrawerBoard", "setDrawerBottom", "setBand", "setStandard",
-        "addPanel", "setPanel", "removePanel",
+        "addPanel", "setPanel", "removePanel", "copyPanel", "mirrorPanel", "joinPanel", "leavePanel",
     ];
 
     private JsonElement _command;
@@ -136,6 +136,11 @@ public sealed class CommandReader(CabinetDocument document, WorkshopStandards li
             "addPanel" => AddPanel(),
             "setPanel" => SetPanel(),
             "removePanel" => Do(new RemoveFreePanel(Panel().Id)),
+            "copyPanel" => Do(new CopyFreePanels(Panel().Id, Named<Axis>("along"), Number("distance"),
+                Peek("count") is null ? 1 : Count("count"))),
+            "mirrorPanel" => Do(new MirrorFreePanels(Panel().Id, document.Parts)),
+            "joinPanel" => JoinPanel(),
+            "leavePanel" => Do(new LeavePanelGroup(Panel().Id, document.Parts)),
             _ => throw new ToolException("unknownCommand",
                 $"There is no command \"{name}\". The commands are: {string.Join(", ", Names)}."),
         };
@@ -169,6 +174,15 @@ public sealed class CommandReader(CabinetDocument document, WorkshopStandards li
             Z = Anchor("z") ?? panel.Z,
         };
         return Do(new SetFreePanel(panel));
+    }
+
+    private CabinetError? JoinPanel()
+    {
+        var panel = Panel().Id;
+        var reference = Text("with");
+        var lead = ProjectView.FindPart(document, reference) is { } id && document.Parameters.FreePanels.Any(x => x.Id == id)
+            ? id : throw new ToolException("partNotFound", $"\"{reference}\" is not a free panel. Use panel:1, panel:2 and so on.");
+        return Do(new JoinPanelGroup(panel, lead, document.Parts));
     }
 
     private FreePanel Panel()

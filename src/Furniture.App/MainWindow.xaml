@@ -323,8 +323,32 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
+                        <TextBlock Text="{r:Loc PanelCopies}" FontWeight="SemiBold" Margin="0,8,0,2" />
+                        <DockPanel>
+                            <TextBox AutomationProperties.AutomationId="CopyCount" Width="40" Padding="3"
+                                     Text="{Binding CopyCount, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Text="{r:Loc PanelEvery}" VerticalAlignment="Center" Margin="6,0" />
+                            <TextBox AutomationProperties.AutomationId="CopyDistance" Width="60" Padding="3"
+                                     Text="{Binding CopyDistance, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Text="mm" VerticalAlignment="Center" Margin="4,0,0,0" />
+                        </DockPanel>
+                        <DockPanel Margin="0,4,0,0">
+                            <Button DockPanel.Dock="Right" AutomationProperties.AutomationId="CopyPanel" Content="{r:Loc PanelCopy}"
+                                    Command="{Binding CopyPanelCommand}" Focusable="False" Padding="10,2" Margin="6,0,0,0" />
+                            <views:ChoiceBox AutomationProperties.AutomationId="CopyAxis" ItemsSource="{Binding CopyAxes}"
+                                             Choice="{Binding CopyAxis}" DisplayMemberPath="Name" />
+                        </DockPanel>
+                        <Button AutomationProperties.AutomationId="MirrorPanel" Content="{r:Loc PanelMirror}"
+                                Command="{Binding MirrorPanelCommand}" Focusable="False" Padding="8,3" Margin="0,6,0,0"
+                                HorizontalAlignment="Left" />
+                        <TextBlock Text="{r:Loc PanelLeadLabel}" Margin="0,8,0,2" />
+                        <views:ChoiceBox AutomationProperties.AutomationId="PanelLead" ItemsSource="{Binding LeadOptions}"
+                                         Choice="{Binding PanelLead}" Target="{Binding SelectedPartId}" DisplayMemberPath="Name" />
+                        <TextBlock AutomationProperties.AutomationId="PanelGroup" Text="{Binding GroupText}" TextWrapping="Wrap"
+                                   Foreground="#666666" Margin="0,2,0,0" />
                         <Button AutomationProperties.AutomationId="RemovePanel" Content="{r:Loc PanelRemove}"
-                                Command="{Binding RemovePanelCommand}" Focusable="False" Padding="8,4" HorizontalAlignment="Left" />
+                                Command="{Binding RemovePanelCommand}" Focusable="False" Padding="8,4" Margin="0,8,0,0"
+                                HorizontalAlignment="Left" />
                     </StackPanel>
                     <TextBlock Text="{r:Loc PartNameLabel}" />
                     <TextBox AutomationProperties.AutomationId="PartName" DataContext="{Binding PartName}"

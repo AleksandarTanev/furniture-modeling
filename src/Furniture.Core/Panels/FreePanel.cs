@@ -101,7 +101,8 @@ public static class FreePanels
     /// <summary>
     /// Moves the panel so that its corner with the smallest coordinates is near origin, along the given axes. Along each
     /// axis, a side or the middle of the panel snaps to the nearest side or middle of a part within tolerance, and the
-    /// panel is attached to that part. Without one, it is attached to the body and rounded to whole millimeters.
+    /// panel is attached to that part. Without one, it stays attached to what it was, at a distance rounded to whole
+    /// millimeters.
     /// </summary>
     /// <param name="parts">The parts it may snap to. The panel itself is left out.</param>
     public static FreePanel Snap(
@@ -120,7 +121,11 @@ public static class FreePanels
         {
             var wanted = OperationGeometry.At(origin, axis);
             var size = panel.SizeAlong(axis);
-            var best = (Anchor: AxisAnchor.Body(Math.Round(wanted - OperationGeometry.At(body.Min, axis))), Distance: decimal.MaxValue);
+            var current = panel[axis];
+            var box = current.Part is { } id && parts.FirstOrDefault(p => p.Id == id) is { } attached ? attached.Bounds : body;
+            var reference = PointOf(OperationGeometry.At(box.Min, axis), OperationGeometry.At(box.Max, axis), current.Target);
+            var stay = current with { Offset = Math.Round(wanted + Share(size, current.Own) - reference) };
+            var best = (Anchor: stay, Distance: decimal.MaxValue);
             foreach (var (part, _) in others)
             {
                 var (low, high) = (OperationGeometry.At(part.Bounds.Min, axis), OperationGeometry.At(part.Bounds.Max, axis));

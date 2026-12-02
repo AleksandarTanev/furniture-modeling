@@ -245,6 +245,15 @@ public static class Messages
           setPanel                        part (panel:n), and any of length, width, lies, material, x, y, z
           removePanel                     part (panel:n). A part that a panel is attached to cannot be removed until the
                                           panel is attached to something else or removed.
+          copyPanel                       part (panel:n), along (x, y or z), distance, count (optional, 1): copies of the
+                                          panel and its group, each distance further along. Copies are attached like the
+                                          original, so they stay exact when the cabinet changes.
+          mirrorPanel                     part (panel:n): a mirror image of the panel and its group, left to right across
+                                          the middle of the body, attached to the mirrored parts (rightSide for leftSide).
+          joinPanel                       part, with (both panel:n): the panel moves with the other one from now on, and
+                                          is copied and mirrored with it. Its group is the panel and all panels that
+                                          move with it. "movesWith" in "panels" shows it.
+          leavePanel                      part (panel:n): it no longer moves with anything; it stays where it is.
           setStandard                     name, value: doorGap, doorMargin (distance of the doors to the outside of the
                                           body), shelfWidthClearance and shelfDepthReduction (how much a loose shelf is
                                           narrower and shallower), backMargin (how much the back is smaller on every

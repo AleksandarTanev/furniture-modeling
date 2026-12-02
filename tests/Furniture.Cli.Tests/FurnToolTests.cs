@@ -633,6 +633,33 @@ public sealed class FurnToolTests : IDisposable
     }
 
     [Fact]
+    public void Free_panels_are_copied_mirrored_and_grouped()
+    {
+        // 800 wide: a standing panel 100 right of the left side (x 118-136), and a small one on the bottom.
+        New();
+        Apply("""
+            [{"do": "addPanel", "length": 500, "width": 300, "lies": "upright", "x": {"to": "leftSide", "at": "high", "offset": 100}},
+             {"do": "addPanel", "length": 100, "width": 100, "x": {"offset": 140}},
+             {"do": "joinPanel", "part": "panel:2", "with": "panel:1"}]
+            """);
+        var project = Apply("""[{"do": "copyPanel", "part": "panel:1", "along": "x", "distance": 200, "count": 2}]""");
+        var panels = project["panels"]!.AsArray();
+        Assert.Equal(6, panels.Count);
+        Assert.Equal(["118", "140", "318", "340", "518", "540"], panels.Select(p => p!["from"]!["x"]!.ToJsonString()));
+        Assert.Equal(["", "panel:1", "", "panel:3", "", "panel:5"], panels.Select(p => (string?)p!["movesWith"] ?? ""));
+
+        // The mirror of panel:1 and panel:2: 800 - 136 = 664, and 800 - 240 = 560.
+        project = Apply("""[{"do": "mirrorPanel", "part": "panel:1"}]""");
+        panels = project["panels"]!.AsArray();
+        Assert.Equal(["664", "560"], panels.Skip(6).Select(p => p!["from"]!["x"]!.ToJsonString()));
+        Assert.Equal("rightSide", (string)panels[6]!["x"]!["to"]!);
+
+        project = Apply("""[{"do": "leavePanel", "part": "panel:2"}]""");
+        Assert.Null(project["panels"]![1]!["movesWith"]);
+        Assert.Equal("partNotFound", (string)Fails("""[{"do": "joinPanel", "part": "panel:2", "with": "leftSide"}]""", "apply", FilePath, "-")["code"]!);
+    }
+
+    [Fact]
     public void Totals_are_shown()
     {
         New();
