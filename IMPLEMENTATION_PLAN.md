@@ -2,7 +2,7 @@
 
 This file records the order of work and its progress. What to build, and why, is in the design document, `FurnitureProgram_Design.md`. Section numbers below refer to that document.
 
-**Current step: 3.1 (built, waiting for the user to try it)**
+**Current step: 3.2 (not started; real samples of joint, hinge and slide come first)**
 
 ## Approach
 
@@ -112,7 +112,7 @@ A command that is added in a later step (drilling, joints, doors, drawers, room)
 
 ## Phase 3: Schemes
 
-- [ ] **3.1 Cut list:** on screen, Excel and CSV, with hardware and banding totals.
+- [x] **3.1 Cut list:** on screen, Excel and CSV, with hardware and banding totals.
   Done when it matches a hand calculation.
 - [ ] **3.2 Part drawings:** PDF and printing, with drilling, grooves, grain and banded edges.
   Done when a part can be drilled using only the page.
@@ -292,3 +292,4 @@ P2 and P3 features are planned after version 1.0, according to what the workshop
 | 2026-12-02 | The CSV of the tool changed: columns in the order of the cut list, and totals and hardware after the parts |
 | 2026-12-02 | Project file format 11 (extra per edge), library schema 7 |
 | 2026-12-02 | Step 2.5a moved after phase 4 by the user: models of manufacturers only change the look, and production does not depend on them. Proposal for later: STL or OBJ per fitting in the library, never in the repository; STEP only if a manufacturer offers nothing else |
+| 2026-12-02 | Step 3.1 accepted by the user |
