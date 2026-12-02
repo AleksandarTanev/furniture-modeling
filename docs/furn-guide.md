@@ -92,8 +92,8 @@ Materials and bands must exist in your library (in the program: **Library > Mate
 | `furn drawings <file> drawings.pdf [--paper a3] [--only cabinet\|parts]` | Overall, assembly and part drawings as PDF, see [Overall and assembly drawing](overall-and-assembly.md) and [Part drawings](part-drawings.md). An existing file is never replaced |
 | Commands `addPanel`, `setPanel`, `removePanel`, `copyPanel`, `mirrorPanel`, `joinPanel`, `leavePanel` | Free panels of any size, attached to other parts, copied, mirrored and grouped, see [Free panels](free-panels.md) |
 | `furn labels <file> labels.pdf [--sheet 70x37] [--start 5] [--outlines]` | A label for every part on A4 label sheets, see [Labels](labels.md) |
-| `furn cutting <file>` | The cutting plan as JSON: sheets of each material, where every part lies, the cuts in order, waste, parts too large. See [Cutting plan](cutting.md) |
-| `furn cutting <file> plan.pdf [--paper a3]` | The cutting plan as PDF, a page for every sheet. An existing file is never replaced |
+| `furn cutting <file> [<more files>]` | The cutting plan as JSON: sheets of each material, where every part lies, the cuts in the order of the saw with the size to set, waste, totals of bands and hardware, parts too large. Several files are cut together. See [Cutting plan](cutting.md) |
+| `furn cutting <file> [<more files>] plan.pdf [--paper a3]` | The cutting plan as PDF: totals, then a page for every sheet with numbered cuts. An existing file is never replaced |
 | `furn new <file> --template wardrobe` | A new project from a template: baseCabinet, wallCabinet, bookcase, chestOfDrawers, wardrobe |
 | The file is damaged | Refused |
 

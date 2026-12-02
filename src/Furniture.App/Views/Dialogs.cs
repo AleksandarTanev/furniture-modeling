@@ -33,6 +33,12 @@ public sealed class Dialogs(Window owner) : IDialogs
         return dialog.ShowDialog(owner) == true ? dialog.FileName : null;
     }
 
+    public IReadOnlyList<string> PickOpenMany()
+    {
+        var dialog = new OpenFileDialog { Filter = Filter, DefaultExt = ProjectStore.Extension, Multiselect = true };
+        return dialog.ShowDialog(owner) == true ? dialog.FileNames : [];
+    }
+
     public string? PickSave(string suggestedName)
     {
         var dialog = new SaveFileDialog

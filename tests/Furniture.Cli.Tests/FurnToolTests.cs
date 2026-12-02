@@ -628,7 +628,30 @@ public sealed class FurnToolTests : IDisposable
 
         // Sides of 2000 high and 2060 deep do not fit across a sheet of 2070 without 2 × 10 of trim.
         Apply("""[{"do": "setStandard", "name": "sheetTrim", "value": 10}, {"do": "setHeight", "value": 2000}, {"do": "setDepth", "value": 2060}]""");
-        Assert.Contains("leftSide", Ok("", "cutting", FilePath)["notPlaced"]!.AsArray().Select(p => (string)p!));
+        Assert.Contains("leftSide", Ok("", "cutting", FilePath)["notPlaced"]!.AsArray().Select(p => (string)p!["part"]!));
+    }
+
+    // Two cabinets of section 5.3: Band 1 2 × 8180 = 16 360 mm on 26 edges.
+    [Fact]
+    public void Several_projects_are_cut_together()
+    {
+        New();
+        var other = Path.Combine(_folder, "b.furn");
+        File.Copy(FilePath, other);
+        var plan = Ok("", "cutting", FilePath, other);
+        Assert.Equal(2, plan["pieces"]!.AsArray().Count);
+        var band = Assert.Single(plan["bands"]!.AsArray())!;
+        Assert.Equal((26, 16_360m), ((int)band["edges"]!, (decimal)band["length"]!));
+        var parts = plan["materials"]!.AsArray().SelectMany(m => m!["sheets"]!.AsArray().SelectMany(x => x!["parts"]!.AsArray())).ToList();
+        Assert.Equal(16, parts.Count);
+        Assert.Contains(parts, p => (int)p!["piece"]! == 2 && ((string)p["number"]!).StartsWith("2-"));
+        Assert.All(plan["materials"]![0]!["sheets"]![0]!["cuts"]!.AsArray(), c => Assert.True((decimal)c!["size"]! > 0m));
+        Assert.Empty(plan["otherRules"]!.AsArray());
+
+        Apply("""[{"do": "setStandard", "name": "kerf", "value": 3}]""");
+        Assert.Equal(["a"], Ok("", "cutting", other, FilePath)["otherRules"]!.AsArray().Select(n => (string)n!));
+        Ok("", "cutting", FilePath, other, Path.Combine(_folder, "two.pdf"));
+        Assert.True(File.Exists(Path.Combine(_folder, "two.pdf")));
     }
 
     [Fact]
@@ -636,10 +659,11 @@ public sealed class FurnToolTests : IDisposable
     {
         New();
         var target = Path.Combine(_folder, "cutting.pdf");
-        Assert.Equal((2, 2), ((int)Ok("", "cutting", FilePath, target)["sheets"]!, (int)Ok("", "cutting", FilePath, Path.Combine(_folder, "b.pdf"))["pages"]!));
+        Assert.Equal((2, 3), ((int)Ok("", "cutting", FilePath, target)["sheets"]!, (int)Ok("", "cutting", FilePath, Path.Combine(_folder, "b.pdf"))["pages"]!));
         Assert.Contains("/MediaBox [0 0 841.89 595.276]", File.ReadAllText(target, System.Text.Encoding.Latin1));
         Ok("", "cutting", FilePath, Path.Combine(_folder, "c.pdf"), "--paper", "a3");
         Assert.Equal(2, Run("", "cutting", FilePath, Path.Combine(_folder, "d.pdf"), "--only", "parts").Code);
+        Assert.Equal(2, Run("", "cutting", FilePath, "--paper", "a3").Code);
         Assert.Equal("fileExists", (string)Fails("", "cutting", FilePath, target)["code"]!);
         Assert.Equal("badName", (string)Fails("", "cutting", FilePath, Path.Combine(_folder, "e.txt"))["code"]!);
     }

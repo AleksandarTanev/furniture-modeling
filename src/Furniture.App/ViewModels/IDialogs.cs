@@ -25,6 +25,9 @@ public interface IDialogs
 
     string? PickOpen();
 
+    /// <summary>Project files to add, or none.</summary>
+    IReadOnlyList<string> PickOpenMany();
+
     string? PickSave(string suggestedName);
 
     /// <summary>A file to export to, or null. The extension is that of the format, such as csv or xlsx.</summary>

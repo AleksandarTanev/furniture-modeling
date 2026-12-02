@@ -133,19 +133,25 @@ public static class Messages
                                                       (default 70x37, 3 x 8): its number as on the drawings, name, sizes,
                                                       material, bands and grain. --start skips used labels of the first
                                                       sheet. --outlines draws the labels, to test on plain paper.
-          furn cutting <file.furn>                    Shows how the parts are cut from sheets, for a panel saw: each
-                                                      material on its own sheets (sheetLength x sheetWidth), sheetTrim
-                                                      off every edge, kerf between parts. A part with grain keeps it
-                                                      along the sheet; one without may be "turned". x and y are from the
-                                                      corner of the sheet before trimming, x along its length; length
-                                                      and width are the cut size as it lies. "cuts" are in an order a
-                                                      panel saw can make them: "across" at x = position from y = from to
-                                                      to, "along" at y = position; the saw takes kerf after position.
-                                                      "number" is that of the drawings. "notPlaced": parts larger than
-                                                      a sheet. waste is in percent, of the whole sheets.
-          furn cutting <file.furn> <out.pdf> [--paper a4|a3]
-                                                      Writes the cutting plan as PDF: a page for every sheet.
-                                                      An existing file is never replaced.
+          furn cutting <file.furn> [<more.furn>...]   Shows how the parts are cut from sheets, for a panel saw. Several
+                                                      files are cut together on shared sheets (the same file twice is two
+                                                      cabinets); sheet, kerf and trim are those of the first, and
+                                                      "otherRules" names files whose standards differ. Each material has
+                                                      its own sheets (sheetLength x sheetWidth), sheetTrim off every
+                                                      edge, kerf between parts. A part with grain keeps it along the
+                                                      sheet; one without may be "turned". x and y are from the corner of
+                                                      the sheet before trimming, x along its length; length and width
+                                                      are the cut size as it lies. "cuts" are in the order of the saw:
+                                                      after each cut, the lower or left piece is cut into its parts
+                                                      first. "size" is what the saw is set to, from the cut to the left
+                                                      edge ("across") or lower edge ("along") of the piece being cut;
+                                                      "position" is from the sheet corner. "number" is that of the
+                                                      drawings, with the piece first if there are several (2-3a).
+                                                      "bands" (length in mm) and "hardware" are totals of all pieces.
+                                                      "notPlaced": parts larger than a sheet. waste is in percent.
+          furn cutting <file.furn> [<more.furn>...] <out.pdf> [--paper a4|a3]
+                                                      Writes the cutting plan as PDF: a page of totals, then a page for
+                                                      every sheet with numbered cuts. An existing file is never replaced.
 
         RESULT
           JSON on standard output, except help and CSV. {"ok": true, ...} and exit code 0, or

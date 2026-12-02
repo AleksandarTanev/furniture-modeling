@@ -2,7 +2,7 @@
 
 This file records the order of work and its progress. What to build, and why, is in the design document, `FurnitureProgram_Design.md`. Section numbers below refer to that document.
 
-**Current step: 4.2 (not started). Stop point C is still open: build a real cabinet using only the output; drill the samples of joint, hinge and slide first**
+**Current step: 4.2 (built, waiting for the user to try it). Stop point C is still open: build a real cabinet using only the output; drill the samples of joint, hinge and slide first**
 
 ## Approach
 
@@ -332,3 +332,7 @@ P2 and P3 features are planned after version 1.0, according to what the workshop
 | 2026-12-02 | Waste is everything of the used sheets that is not a part: trim, kerf, offcuts and the rest of the last sheet |
 | 2026-12-02 | File > Cutting plan... shows a page for each sheet, with print and PDF from the drawing pages. furn cutting gives JSON or PDF. Cut order on paper, totals and the whole project remain for 4.2 |
 | 2026-12-02 | Step 4.1 accepted by the user |
+| 2026-12-02 | Cut order: the cuts of a sheet are in the order of the saw. After each cut the lower or left piece is cut into its parts, then the rest. Each cut has the size to set, from the cut to the left or lower edge of the piece that is cut |
+| 2026-12-02 | The plan starts with a page of totals: pieces, sheets, parts and waste of each material, edge bands and hardware of all pieces |
+| 2026-12-02 | A project file still holds one cabinet. "The whole project" is done by adding other project files to the plan: all share the sheets, the same file twice is two cabinets. Sheet, kerf and trim are those of the open project (first file); others are named if theirs differ. Part numbers get the piece first (2-3a) when there are several |
+| 2026-12-02 | furn cutting takes several project files, then an optional PDF file. notPlaced lists objects with piece and part. Cuts have "size" |

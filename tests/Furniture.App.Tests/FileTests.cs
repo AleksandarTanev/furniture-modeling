@@ -35,6 +35,10 @@ public sealed class FakeDialogs : IDialogs
 
     public string? PickOpen() => Path;
 
+    public IReadOnlyList<string> OpenMany { get; set; } = [];
+
+    public IReadOnlyList<string> PickOpenMany() => OpenMany;
+
     public string? ExportPath { get; set; }
 
     public string? PickExport(string suggestedName, string extension) => ExportPath;

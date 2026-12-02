@@ -92,9 +92,7 @@ public sealed partial class MainViewModel
         CommitEdits();
         try
         {
-            _dialogs.ShowCutting(new CuttingViewModel(
-                SheetLayout.Calculate(_document.Parts, _document.Standards),
-                CabinetDrawing.From(_document.Parts, _document.Parameters, _document.Standards), ProjectName, _dialogs, Fonts()));
+            _dialogs.ShowCutting(new CuttingViewModel(_document, ProjectName, _dialogs, Fonts()));
         }
         catch (Exception e) when (e is IOException or InvalidDataException)
         {

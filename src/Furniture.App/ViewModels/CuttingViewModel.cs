@@ -1,21 +1,41 @@
+using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Furniture.App.Resources;
+using Furniture.Core.Cabinets;
+using Furniture.Core.Editing;
+using Furniture.Core.Parts;
 using Furniture.Cutting;
 using Furniture.Output.Drawings;
 using Furniture.Output.Pdf;
+using Furniture.Storage;
 
 namespace Furniture.App.ViewModels;
 
 /// <summary>
-/// The cutting plan of the cabinet as it was when the window opened: one page for each sheet. Nothing here changes the
-/// project.
+/// A piece of furniture in the cutting plan: the open project as it was when the window opened, or a project file that
+/// was added.
+/// </summary>
+/// <param name="Number">From 1, as on the pages.</param>
+/// <param name="CanRemove">The open project stays in the plan.</param>
+public sealed record CuttingPieceRow(
+    int Number, string Name, IReadOnlyList<Part> Parts, CabinetParameters Parameters, WorkshopStandards Standards, bool CanRemove)
+{
+    public string Text => $"{Number}  {Name}";
+
+    public static CuttingPieceRow Of(int number, string name, CabinetDocument d, bool canRemove) =>
+        new(number, name, d.Parts, d.Parameters, d.Standards, canRemove);
+}
+
+/// <summary>
+/// The cutting plan of the cabinet as it was when the window opened, and of other projects that were added: totals and
+/// one page for each sheet. The sheet, kerf and trim are those of the open project. Nothing here changes a project.
 /// </summary>
 public sealed partial class CuttingViewModel : ObservableObject
 {
-    private readonly CabinetDrawing _cabinet;
+    private readonly SheetRules _rules;
     private readonly IDialogs _dialogs;
     private readonly DrawingFonts _fonts;
     private readonly DateTimeOffset _created = DateTimeOffset.Now;
@@ -26,26 +46,31 @@ public sealed partial class CuttingViewModel : ObservableObject
     [ObservableProperty]
     private string _notice = "";
 
-    public CuttingViewModel(CuttingPlan plan, CabinetDrawing cabinet, string projectName, IDialogs dialogs, DrawingFonts fonts)
+    [ObservableProperty]
+    private string _summary = "";
+
+    [ObservableProperty]
+    private string _rulesNotice = "";
+
+    [ObservableProperty]
+    private CuttingPlan _plan = null!;
+
+    public CuttingViewModel(CabinetDocument document, string projectName, IDialogs dialogs, DrawingFonts fonts)
     {
-        Plan = plan;
-        _cabinet = cabinet;
+        _rules = SheetRules.From(document.Standards);
         ProjectName = projectName;
         _dialogs = dialogs;
         _fonts = fonts;
         _paper = PaperOptions[0];
-        Summary = CuttingSheets.Describe(plan, DrawingsViewModel.Words);
+        Pieces.Add(CuttingPieceRow.Of(1, projectName, document, canRemove: false));
         Update();
     }
-
-    public CuttingPlan Plan { get; }
 
     public string ProjectName { get; }
 
     public string Title => $"{ProjectName} - {Text.Get("CuttingTitle")}";
 
-    /// <summary>Such as "2 sheets, waste 27.5 %".</summary>
-    public string Summary { get; }
+    public ObservableCollection<CuttingPieceRow> Pieces { get; } = [];
 
     public IReadOnlyList<PaperOption> PaperOptions { get; } =
         [new(Text.Get("PaperA4"), PaperSize.A4), new(Text.Get("PaperA3"), PaperSize.A3)];
@@ -62,10 +87,56 @@ public sealed partial class CuttingViewModel : ObservableObject
 
     private PaperOption _paper;
 
+    /// <summary>Adds the cabinets of other project files. The same file twice is two cabinets.</summary>
+    [RelayCommand]
+    private void AddProjects()
+    {
+        var added = false;
+        foreach (var path in _dialogs.PickOpenMany())
+        {
+            try
+            {
+                var document = ProjectStore.Load(path).ToDocument();
+                Pieces.Add(CuttingPieceRow.Of(Pieces.Count + 1, Path.GetFileNameWithoutExtension(path), document, canRemove: true));
+                added = true;
+            }
+            catch (ProjectFileException e)
+            {
+                _dialogs.ShowError(string.Format(CultureInfo.CurrentCulture, Text.Get("File" + e.Error), path));
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                _dialogs.ShowError(string.Format(CultureInfo.CurrentCulture, Text.Get("FileCannotOpen"), path, e.Message));
+            }
+        }
+
+        if (added) Update();
+    }
+
+    [RelayCommand]
+    private void RemovePiece(CuttingPieceRow? row)
+    {
+        if (row is not { CanRemove: true } || !Pieces.Remove(row)) return;
+        var rows = Pieces.Select((p, i) => p with { Number = i + 1 }).ToList();
+        Pieces.Clear();
+        foreach (var r in rows) Pieces.Add(r);
+        Update();
+    }
+
     private void Update()
     {
-        var info = new SheetInfo(ProjectName, _paper.Size, _created.LocalDateTime.ToString("d", CultureInfo.CurrentCulture));
-        Pages = CuttingSheets.Layout(Plan, _cabinet, info, DrawingsViewModel.Words, _fonts);
+        Plan = SheetLayout.Calculate(
+            Pieces.Select(p => new CuttingPiece(p.Name, p.Parts, p.Standards.PreMilling)).ToList(), _rules);
+        var planPieces = Pieces.Select(p => PlanPiece.From(p.Name, p.Parts, p.Parameters, p.Standards))
+            .ToList();
+        var project = string.Join(", ", Pieces.Select(p => p.Name).Distinct());
+        var info = new SheetInfo(project, _paper.Size, _created.LocalDateTime.ToString("d", CultureInfo.CurrentCulture));
+        Pages = CuttingSheets.Layout(Plan, planPieces, info, DrawingsViewModel.Words, _fonts);
+        Summary = CuttingSheets.Describe(Plan, DrawingsViewModel.Words);
+
+        var other = Pieces.Skip(1).Where(p => SheetRules.From(p.Standards) != _rules).Select(p => p.Name).Distinct().ToList();
+        RulesNotice = other.Count == 0 ? ""
+            : string.Format(CultureInfo.CurrentCulture, Text.Get("CuttingOtherRules"), string.Join(", ", other), ProjectName);
     }
 
     [RelayCommand]

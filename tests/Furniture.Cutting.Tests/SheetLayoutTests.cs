@@ -28,7 +28,7 @@ public class SheetLayoutTests
     {
         var standards = s ?? S;
         var plan = SheetLayout.Calculate(parts, standards);
-        Verify(plan, parts, standards);
+        Verify(plan, SheetRules.From(standards));
         return plan;
     }
 
@@ -57,7 +57,7 @@ public class SheetLayoutTests
         var tooLong = PartOf(2780.1m, 2050m);
         var tooWide = PartOf(2780m, 2050.1m);
         var plan = Plan([fits, tooLong, tooWide]);
-        Assert.Equal([tooLong, tooWide], plan.NotPlaced);
+        Assert.Equal([tooLong, tooWide], plan.NotPlaced.Select(p => p.Part));
         Assert.Equal(fits, Assert.Single(Assert.Single(plan.Materials).Sheets).Parts.Single().Part);
         Assert.Equal([tooLong, tooWide], CabinetChecks.Find([fits, tooLong, tooWide], S)
             .Where(w => w.Kind == WarningKind.LargerThanSheet).Select(w => w.Part));
@@ -72,7 +72,7 @@ public class SheetLayoutTests
 
         // 2600 across a sheet of 2050 does not fit; with grain the part cannot be turned.
         var withGrain = PartOf(300m, 2600m);
-        Assert.Equal([withGrain], Plan([withGrain]).NotPlaced);
+        Assert.Equal([withGrain], Plan([withGrain]).NotPlaced.Select(p => p.Part));
 
         var plain = PartOf(300m, 2600m, GrainDirection.None);
         var turned = Assert.Single(Plan([plain]).Materials.Single().Sheets.Single().Parts);
@@ -139,8 +139,45 @@ public class SheetLayoutTests
                 return PartOf(random.Next(500, 25_000) / 10m, random.Next(500, 21_000) / 10m, grain, material,
                     random.Next(2) == 0 ? EdgeBanding.FrontOnly(S.Band) : EdgeBanding.None);
             }).ToList();
-            Plan(parts, s);
+            var rules = SheetRules.From(s);
+            var pieces = parts.Chunk(20).Select((c, i) => new CuttingPiece($"P{i}", c, random.Next(2) * 0.5m)).ToList();
+            Verify(SheetLayout.Calculate(pieces, rules, TestContext.Current.CancellationToken), rules);
         }
+    }
+
+    // One part of 1000 × 500 at 10, 10: a cut at 1000 from the left edge of the trimmed sheet, and one at 500 from its
+    // lower edge, in either order.
+    [Fact]
+    public void A_cut_gives_the_size_the_saw_is_set_to()
+    {
+        var sheet = Plan([PartOf(1000m, 500m)]).Materials.Single().Sheets.Single();
+        Assert.Equal([(CutDirection.Across, 1000m), (CutDirection.Along, 500m)],
+            sheet.Cuts.Select(c => (c.Direction, c.Size)).OrderBy(c => c.Direction));
+    }
+
+    // Two cabinets with one part of 1388 × 2050 each share a sheet (see the kerf above).
+    [Fact]
+    public void Pieces_share_sheets()
+    {
+        var part = PartOf(1388m, 2050m);
+        var rules = SheetRules.From(S);
+        var plan = SheetLayout.Calculate([new("A", [part], 0m), new("B", [part], 0m)], rules, TestContext.Current.CancellationToken);
+        Verify(plan, rules);
+        Assert.Equal(1, plan.SheetCount);
+        Assert.Equal([0, 1], plan.Materials.Single().Sheets.Single().Parts.Select(p => p.Piece).Order());
+    }
+
+    // A part of 1000 × 500 with a band of 1 on every edge is cut 998 × 498. If the banding machine mills 1 off first,
+    // it is cut 1000 × 500.
+    [Fact]
+    public void Each_piece_has_its_own_pre_milling()
+    {
+        var banded = PartOf(1000m, 500m, banding: EdgeBanding.All(S.Band));
+        var rules = SheetRules.From(S);
+        var plan = SheetLayout.Calculate([new("A", [banded], 0m), new("B", [banded], 1m)], rules, TestContext.Current.CancellationToken);
+        Verify(plan, rules);
+        Assert.Equal([(0, 998m, 498m), (1, 1000m, 500m)],
+            plan.Materials.Single().Sheets.Single().Parts.Select(p => (p.Piece, p.Length, p.Width)).Order());
     }
 
     [Fact]
@@ -168,51 +205,74 @@ public class SheetLayoutTests
 
     /// <summary>
     /// Checks a plan without the layout code: every part that fits is placed once, with its cut size and its grain along
-    /// the sheet. Then the cuts are made on an empty sheet, in their order: each must run from edge to edge of one piece.
-    /// At the end, every part must be a piece of its own.
+    /// the sheet. Then the cuts are made on an empty sheet, in their order: each must run from edge to edge of one piece,
+    /// and a piece that was cut off is cut into its parts before anything else (the lower or left one first). Its size is
+    /// measured from the lower or left edge of that piece. At the end, every part must be a piece of its own.
     /// </summary>
-    private static void Verify(CuttingPlan plan, IReadOnlyList<Part> parts, WorkshopStandards s)
+    private static void Verify(CuttingPlan plan, SheetRules rules)
     {
+        var all = plan.Pieces.SelectMany((piece, i) => piece.Parts.Select(part => (i, part.Id.Value))).ToList();
         var placed = plan.Materials.SelectMany(m => m.Sheets.SelectMany(x => x.Parts.Select(p => (m.Material, p)))).ToList();
-        Assert.Equal(parts.Count, placed.Count + plan.NotPlaced.Count);
-        Assert.Equal(parts.Select(p => p.Id.Value).Order(), placed.Select(p => p.p.Part.Id.Value).Concat(plan.NotPlaced.Select(p => p.Id.Value)).Order());
-        Assert.All(plan.NotPlaced, p => Assert.False(CabinetChecks.FitsSheet(p, s)));
+        Assert.Equal(all.Order(), placed.Select(p => (p.p.Piece, p.p.Part.Id.Value)).Concat(plan.NotPlaced.Select(p => (p.Piece, p.Part.Id.Value))).Order());
         Assert.Equal(plan.Materials.Count, plan.Materials.Select(m => m.Material).Distinct().Count());
 
         foreach (var (material, p) in placed)
         {
             Assert.Equal(material, p.Part.Material);
-            var cut = CutSizeCalculator.Calculate(p.Part.Size, p.Part.Banding, s.PreMilling);
+            var cut = CutSizeCalculator.Calculate(p.Part.Size, p.Part.Banding, plan.Pieces[p.Piece].PreMilling);
             Assert.Equal(p.Turned ? (cut.Width, cut.Length) : (cut.Length, cut.Width), (p.Length, p.Width));
             if (p.Part.Grain == GrainDirection.AlongLength) Assert.False(p.Turned);
             if (p.Part.Grain == GrainDirection.AlongWidth) Assert.True(p.Turned);
         }
 
+        foreach (var p in plan.NotPlaced)
+        {
+            var cut = CutSizeCalculator.Calculate(p.Part.Size, p.Part.Banding, plan.Pieces[p.Piece].PreMilling);
+            bool Fits(decimal along, decimal across) => along <= rules.UsableLength && across <= rules.UsableWidth;
+            Assert.False(p.Part.Grain switch
+            {
+                GrainDirection.AlongLength => Fits(cut.Length, cut.Width),
+                GrainDirection.AlongWidth => Fits(cut.Width, cut.Length),
+                _ => Fits(cut.Length, cut.Width) || Fits(cut.Width, cut.Length),
+            });
+        }
+
         foreach (var sheet in plan.Materials.SelectMany(m => m.Sheets))
         {
             Assert.NotEmpty(sheet.Parts);
-            var pieces = new List<Region> { new(s.SheetTrim, s.SheetTrim, s.SheetLength - 2 * s.SheetTrim, s.SheetWidth - 2 * s.SheetTrim) };
-            foreach (var c in sheet.Cuts)
+            var stack = new Stack<Region>([new(rules.Trim, rules.Trim, rules.UsableLength, rules.UsableWidth)]);
+            var done = new List<Region>();
+            for (var i = 0; i < sheet.Cuts.Count; i++)
             {
-                var piece = Assert.Single(pieces, r => c.Direction == CutDirection.Across
-                    ? r.Y == c.From && r.Y + r.Width == c.To && r.X < c.Position && c.Position < r.X + r.Length
-                    : r.X == c.From && r.X + r.Length == c.To && r.Y < c.Position && c.Position < r.Y + r.Width);
-                pieces.Remove(piece);
+                var c = sheet.Cuts[i];
+                var later = sheet.Cuts.Skip(i).ToList();
+                while (stack.Count > 0 && !later.Any(l => Divides(l, stack.Peek()))) done.Add(stack.Pop());
+                Assert.NotEmpty(stack);
+                var piece = stack.Pop();
+                Assert.True(Divides(c, piece), $"Cut {i + 1} does not divide the piece that is being cut.");
                 if (c.Direction == CutDirection.Across)
                 {
-                    pieces.Add(piece with { Length = c.Position - piece.X });
-                    var rest = piece.X + piece.Length - c.Position - s.Kerf;
-                    if (rest > 0m) pieces.Add(piece with { X = c.Position + s.Kerf, Length = rest });
+                    Assert.Equal(c.Position - piece.X, c.Size);
+                    var rest = piece.X + piece.Length - c.Position - rules.Kerf;
+                    if (rest > 0m) stack.Push(piece with { X = c.Position + rules.Kerf, Length = rest });
+                    stack.Push(piece with { Length = c.Position - piece.X });
                 }
                 else
                 {
-                    pieces.Add(piece with { Width = c.Position - piece.Y });
-                    var rest = piece.Y + piece.Width - c.Position - s.Kerf;
-                    if (rest > 0m) pieces.Add(piece with { Y = c.Position + s.Kerf, Width = rest });
+                    Assert.Equal(c.Position - piece.Y, c.Size);
+                    var rest = piece.Y + piece.Width - c.Position - rules.Kerf;
+                    if (rest > 0m) stack.Push(piece with { Y = c.Position + rules.Kerf, Width = rest });
+                    stack.Push(piece with { Width = c.Position - piece.Y });
                 }
             }
 
-            foreach (var p in sheet.Parts) Assert.Single(pieces, new Region(p.X, p.Y, p.Length, p.Width));
+            done.AddRange(stack);
+            foreach (var p in sheet.Parts) Assert.Single(done, new Region(p.X, p.Y, p.Length, p.Width));
         }
     }
+
+    /// <summary>The cut runs from edge to edge of the piece, inside it.</summary>
+    private static bool Divides(SheetCut c, Region r) => c.Direction == CutDirection.Across
+        ? r.Y == c.From && r.Y + r.Width == c.To && r.X < c.Position && c.Position < r.X + r.Length
+        : r.X == c.From && r.X + r.Length == c.To && r.Y < c.Position && c.Position < r.Y + r.Width;
 }
